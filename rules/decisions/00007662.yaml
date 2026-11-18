@@ -1,0 +1,14 @@
+- part: '577'
+  question: MARK_MAY_BE_AN_ASSEMBLY
+  answered: assembly_holding:1557
+  value: null
+  teaches: true
+  author: fabricator
+  at: '2026-09-19T19:46:49+00:00'
+- part: '578'
+  question: MARK_MAY_BE_AN_ASSEMBLY
+  answered: standalone_plate
+  value: null
+  teaches: true
+  author: fabricator
+  at: '2026-09-19T19:46:49+00:00'

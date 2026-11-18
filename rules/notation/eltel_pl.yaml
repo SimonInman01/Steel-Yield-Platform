@@ -1,0 +1,48 @@
+# Polish lattice-tower sheets (ELTEL). Confirmed by the fabricator:
+#   BL   is a plate
+#   Poz  is the piece mark - their mark / piece identity
+#
+# Everything the default profile says still holds; this only adds the spellings
+# this issuer uses. A sheet is not a different kind of drawing for being written
+# in Polish.
+name: eltel_pl
+description: Polish lattice tower sheets - Slup / Czlon / Elementy konstrukcyjne
+extends: default
+
+plate_prefixes: [BL]
+
+columns:
+  pos: [poz, "poz.", pozycja]
+  profile: [profil, przekroj, "przekrój"]
+  material: [material, "materiał", gatunek]
+  qty: [ilosc, "ilość", szt, "szt."]
+  length: [dlugosc, "długość", "dlugosc (mm)"]
+  weight: [masa, ciezar, "ciężar", waga]
+
+total_markers: [razem, suma]
+
+view_labels:
+  widok: FRONT
+  przekroj: SECTION
+  "przekrój": SECTION
+  rzut: TOP
+
+# This issuer separates the two plate figures with a hyphen: BL20*180-209.
+# Scoped here rather than added to the default, because a hyphen is a separator
+# on these sheets and could be a range or a minus on somebody else's.
+separators: ["*", "x", "×", "X", "•", "-"]
+
+# BL<t>*<w>-<l> was recorded here as a TAPERED plate, "20 thick running 180 wide
+# to 209". It is not. It is thickness, width, length, confirmed four times
+# against the dimension chains the sheet prints beside each plate:
+#
+#   Poz 1551  BL20*180-209   86 + 123 = 209 long,  160 + 20 = 180 wide
+#   Poz 1552  BL20*178-237  152 +  85 = 237 long,  158 + 20 = 178 wide
+#   Poz 1553  BL20*158-221   78 + 143 = 221 long,  138 + 20 = 158 wide
+#   Poz  578  BL22*200-605   50 x5 + 105 + 50 x5 = 605 long
+#
+# The plates are rectangles with one corner chamfered, which is what the earlier
+# reading mistook for a taper.
+notes:
+  plate_notation: "BL<t>*<w>-<l> is thickness, width, length - verified against
+    the printed chains on drawing 00007662"

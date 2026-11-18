@@ -1,0 +1,94 @@
+{
+  "schema": "fabrication-expectations/2",
+  "sheet": "B22",
+  "family": "merk",
+  "source": "Merk B22 - MERK.pdf",
+  "source_sha256": "a8ff34a0da97293f301f5d3699b9d59b0036e249643da76d967d30d6eecf1aab",
+  "totals": {
+    "parts": 2,
+    "holes": 20,
+    "outlines": 1,
+    "corner_cuts": 0,
+    "end_cuts": 0,
+    "instances": 2,
+    "unresolved_placements": 0
+  },
+  "assemblies": [
+    [
+      "B22",
+      {
+        "quantity": 1,
+        "overall_length_mm": 5613.0,
+        "parts": 2
+      }
+    ]
+  ],
+  "parts": {
+    "B22": {
+      "designation": "HEA140",
+      "part_type": "MAIN_MEMBER",
+      "quantity": 1,
+      "length_mm": 5613.0,
+      "holes": 16,
+      "hole_faces": [
+        ["u", 4],
+        ["v", 12]
+      ],
+      "hole_positions": [
+        ["u", 35.0, 35.0, 18.0],
+        ["u", 35.0, 105.0, 18.0],
+        ["u", 5578.0, 35.0, 18.0],
+        ["u", 5578.0, 105.0, 18.0],
+        ["v", 30.0, 41.5, 18.0],
+        ["v", 30.0, 91.5, 18.0],
+        ["v", 80.0, 41.5, 18.0],
+        ["v", 80.0, 91.5, 18.0],
+        ["v", 711.0, 41.5, 18.0],
+        ["v", 711.0, 91.5, 18.0],
+        ["v", 781.0, 41.5, 18.0],
+        ["v", 781.0, 91.5, 18.0],
+        ["v", 5533.0, 41.5, 18.0],
+        ["v", 5533.0, 91.5, 18.0],
+        ["v", 5583.0, 41.5, 18.0],
+        ["v", 5583.0, 91.5, 18.0]
+      ],
+      "contours": [],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "VALIDATED",
+      "instances": [
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "F42": {
+      "designation": "PLT10*140",
+      "part_type": "PLATE",
+      "quantity": 1,
+      "length_mm": 123.0,
+      "holes": 4,
+      "hole_faces": [
+        ["v", 4]
+      ],
+      "hole_positions": [
+        ["v", 36.5, 35.0, 18.0],
+        ["v", 36.5, 105.1, 18.0],
+        ["v", 86.5, 35.0, 18.0],
+        ["v", 86.5, 105.1, 18.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [746.0, -75.0, 0.0]
+      ]
+    }
+  },
+  "corroborated": {
+    "holes": "all 16 member holes agree with the NC1 export on both face and position"
+  }
+}

@@ -1,0 +1,82 @@
+# Stage 6 - authority hierarchy and conflict resolution policy.
+# Lower rank wins. A lower-authority source may never override a current
+# explicit controlling dimension (hard rule 4).
+
+authority_hierarchy:
+  - rank: 1
+    id: APPROVED_REVISION
+    description: Latest approved revision or change notice.
+  - rank: 2
+    id: PART_DETAIL_EXPLICIT
+    description: Explicit non-reference dimension on the released part detail.
+  - rank: 3
+    id: LOCAL_DETAIL_EXPLICIT
+    description: Explicit enlarged detail or section controlling the feature.
+  - rank: 4
+    id: SCHEDULE
+    description: Part schedule / cutting list on the same approved issue.
+  - rank: 5
+    id: GENERAL_NOTE
+    description: General notes and project specification. Must be scoped before use.
+  - rank: 6
+    id: APPROVED_3D_MODEL
+    description: Authoritative 3D model, where contract policy says it governs.
+  - rank: 7
+    id: DERIVED_CHAIN
+    description: Dimension arithmetic derived from other dimensions.
+  - rank: 8
+    id: VECTOR_GEOMETRY
+    description: Native PDF vector measurement.
+  - rank: 9
+    id: DRAWING_SCALE
+    description: Scale or pixel measurement. Never resolves an explicit dimension.
+  - rank: 10
+    id: OCR_INFERENCE
+    description: OCR or model inference. Never engineering authority.
+
+resolution:
+  allowed_results: [PASS, RESOLVED_BY_RULE, REQUIRES_REVIEW, BLOCKED_RFI, SUPERSEDED]
+  equal_authority: REQUIRES_REVIEW      # never auto-resolve a tie
+  never_average: true
+  never_use_ocr_confidence_as_authority: true
+
+semantic_key:
+  # Two values only conflict when every element below matches.
+  - part
+  - feature
+  - measurement_type
+  - start_reference
+  - end_reference
+  - coordinate_system
+  - qualifier
+  - revision
+
+length_reconciliation:
+  # Assembly overall length minus main member length is not a conflict: it is
+  # the end plates. The two ends need not carry the same plate - B24 is 10 mm
+  # at one end and 8 mm at the other, C13 a 20 mm base plate under a 12 mm cap -
+  # so single, doubled and mixed pairs all count as a reading.
+  # Only plates on the ends extend the envelope; cleats, stiffeners and gussets
+  # sit within it.
+  accept: [one_plate, same_plate_both_ends, two_different_plates]
+  # A residual a millimetre or two off the plates is a drawing question, not a
+  # missing part, and the conflict says so rather than sending a detailer
+  # looking. It still blocks: the rule reports the gap, it does not absorb it.
+  near_miss_note_within_mm: 5.0
+
+tolerances:
+  length_mm: 0.5
+  mass_relative: 0.02          # schedule masses are rounded to 0.1 kg
+  dimension_match_mm: 0.75
+
+general_note_scoping:
+  # A note clause binds only to the part families in its scope.
+  enabled: true
+  scopes:
+    OPEN:
+      matches: [plat, profiel, plate, section, flat, beam]
+      families: [IPE, HEA, HEB, HEM, UPN, UNP, PLT, L]
+    HOLLOW:
+      matches: [koker, buis, hollow, tube, rhs, shs, chs]
+      families: [RHS, SHS, CHS, TUBE]
+  carry_scope_across_note_lines: true

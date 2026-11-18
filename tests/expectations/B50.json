@@ -1,0 +1,72 @@
+{
+  "schema": "fabrication-expectations/2",
+  "sheet": "B50",
+  "family": "merk",
+  "source": "Merk B50 - MERK.pdf",
+  "source_sha256": "c66df53365ba08b80ae8662a6c16d2f58ae4048bf68854518769381841576a44",
+  "totals": {
+    "parts": 2,
+    "holes": 4,
+    "outlines": 1,
+    "corner_cuts": 0,
+    "end_cuts": 0,
+    "instances": 3,
+    "unresolved_placements": 0
+  },
+  "assemblies": [
+    [
+      "B50",
+      {
+        "quantity": 6,
+        "overall_length_mm": 2931.0,
+        "parts": 2
+      }
+    ]
+  ],
+  "parts": {
+    "B50": {
+      "designation": "IPE200",
+      "part_type": "MAIN_MEMBER",
+      "quantity": 1,
+      "length_mm": 2911.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 2,
+      "placement_status": "VALIDATED",
+      "instances": [
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "F76": {
+      "designation": "PLT10*150",
+      "part_type": "PLATE",
+      "quantity": 2,
+      "length_mm": 210.0,
+      "holes": 4,
+      "hole_faces": [
+        ["v", 4]
+      ],
+      "hole_positions": [
+        ["v", 95.0, 35.0, 22.0],
+        ["v", 95.0, 115.0, 22.0],
+        ["v", 175.0, 35.0, 22.0],
+        ["v", 175.0, 115.0, 22.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "VALIDATED",
+      "instances": [
+        [-10.0, -0.0, 65.0],
+        [2911.0, -0.0, 65.0]
+      ]
+    }
+  }
+}

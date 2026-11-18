@@ -1,0 +1,32 @@
+# Client material. These are a named customer's shop drawings and the models
+# built from them, so they stay out of any hosted repository - private or not.
+# The tests that need them skip cleanly when they are absent, and say so.
+drawings/
+examples/
+out/
+nc1/
+*.ifc
+*.nc1
+
+# The reviewer decision register: a local working database, not source.
+rules/register.sqlite
+rules/register.sqlite-*
+
+# Build output
+*.zip
+dist/
+build/
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

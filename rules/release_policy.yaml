@@ -1,0 +1,52 @@
+# Stage 9 - geometry status and NC release gating.
+# Geometry status and NC release are separate axes: a part may hold fully
+# validated geometry while NC stays blocked on document control.
+
+geometry_status:
+  - BASE_SOLID_ONLY
+  - CANDIDATE_FEATURES
+  - VALIDATED_FEATURE_GEOMETRY
+  - FINAL_MANUFACTURING_GEOMETRY
+
+release_states:
+  - EXTRACTED
+  - VALIDATED
+  - REVIEW_REQUIRED
+  - BLOCKED_RFI
+  - APPROVED_FOR_NC
+  - SUPERSEDED
+
+document_control:
+  placeholder_tokens: [XXX, XX, X, TBA, TBC, "N/A", NA, "???", "-", "--"]
+  approved_status_tokens: [APPROVED, GOEDGEKEURD, "FOR CONSTRUCTION", RELEASED, DEFINITIEF]
+  unknown_status_blocks_nc: true
+  unknown_revision_blocks_nc: true
+  placeholder_execution_class_blocks_nc: true
+
+nc_release:
+  # APPROVED_FOR_NC is never reachable automatically.
+  requires_named_reviewer: true
+  requires_zero_blockers: true
+  boolean_cut_requires_all_holes_validated: true
+  blockers:
+    - PROFILE_NOT_RESOLVED_AGAINST_CATALOGUE
+    - MANUFACTURING_LENGTH_UNRESOLVED
+    - MEMBER_DATUM_CONVENTION_UNRESOLVED
+    - PROFILE_ROTATION_UNRESOLVED
+    - PART_PLACEMENT_UNRESOLVED
+    - PLATE_CONTOUR_NOT_RECONSTRUCTED
+    - PLATE_CONTOUR_NOT_CLOSED
+    - PLATE_CONTOUR_SELF_INTERSECTING
+    - HOLE_UNVALIDATED
+    - HOLE_FACE_SEMANTICS_UNRESOLVED
+    - OPEN_CONFLICT
+    - DRAWING_STATUS_UNKNOWN
+    - DRAWING_REVISION_UNKNOWN
+    - REVIEWER_APPROVAL_NOT_RECORDED
+
+outputs_never_auto_released:
+  - DSTV/NC1
+  - plate DXF for manufacture
+  - final Boolean holes in authoritative solid presented as final geometry
+  - machine-specific operation data
+  - production IFC status

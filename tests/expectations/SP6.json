@@ -1,0 +1,70 @@
+{
+  "schema": "fabrication-expectations/2",
+  "sheet": "SP6",
+  "family": "merk",
+  "source": "Merk SP6 - MERK.pdf",
+  "source_sha256": "75ba7e6eac16f417ba602e4847f23236255f8a62b09ce01255fb9148610879fc",
+  "totals": {
+    "parts": 1,
+    "holes": 0,
+    "outlines": 1,
+    "corner_cuts": 2,
+    "end_cuts": 0,
+    "instances": 1,
+    "unresolved_placements": 0
+  },
+  "assemblies": [
+    [
+      "SP6",
+      {
+        "quantity": 1,
+        "overall_length_mm": null,
+        "parts": 1
+      }
+    ]
+  ],
+  "parts": {
+    "SP6": {
+      "designation": "PLT10*71.4",
+      "part_type": "PLATE",
+      "quantity": 1,
+      "length_mm": 279.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["OUT", 24]
+      ],
+      "corner_cuts": [
+        {
+          "end": "FINISH",
+          "corner": "BOTTOM",
+          "face": "PLATE",
+          "kind": "RADIUS",
+          "radius_mm": 15.0,
+          "along_mm": 15.3,
+          "across_mm": 15.0
+        },
+        {
+          "end": "START",
+          "corner": "BOTTOM",
+          "face": "PLATE",
+          "kind": "RADIUS",
+          "radius_mm": 15.0,
+          "along_mm": 15.0,
+          "across_mm": 15.0
+        }
+      ],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "VALIDATED",
+      "instances": [
+        [0.0, 0.0, 0.0]
+      ]
+    }
+  },
+  "corroborated": {
+    "corner_cuts": "both corners read 15 mm against the R 15 printed beside each of them",
+    "outline": "the traced outline measures 279 x 71.4, the size the schedule states, at one scale on both sides"
+  }
+}

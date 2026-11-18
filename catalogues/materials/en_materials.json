@@ -1,0 +1,23 @@
+{
+  "_meta": {
+    "source": "EN 10025-2 / EN 10210-1 / EN 10219-1 structural steels",
+    "density_units": "kg/m3"
+  },
+  "grades": {
+    "S235":    {"standard": "NEN-EN 10025-2", "density_kg_m3": 7850.0},
+    "S235JR":  {"standard": "NEN-EN 10025-2", "density_kg_m3": 7850.0},
+    "S235J0":  {"standard": "NEN-EN 10025-2", "density_kg_m3": 7850.0},
+    "S235J2":  {"standard": "NEN-EN 10025-2", "density_kg_m3": 7850.0},
+    "S275":    {"standard": "NEN-EN 10025-2", "density_kg_m3": 7850.0},
+    "S275JR":  {"standard": "NEN-EN 10025-2", "density_kg_m3": 7850.0},
+    "S275J0":  {"standard": "NEN-EN 10025-2", "density_kg_m3": 7850.0},
+    "S275J2":  {"standard": "NEN-EN 10025-2", "density_kg_m3": 7850.0},
+    "S355":    {"standard": "NEN-EN 10025-2", "density_kg_m3": 7850.0},
+    "S355JR":  {"standard": "NEN-EN 10025-2", "density_kg_m3": 7850.0},
+    "S355J0":  {"standard": "NEN-EN 10025-2", "density_kg_m3": 7850.0},
+    "S355J2":  {"standard": "NEN-EN 10025-2", "density_kg_m3": 7850.0},
+    "S355J2H": {"standard": "NEN-EN 10210-1", "density_kg_m3": 7850.0},
+    "S275J0H": {"standard": "NEN-EN 10219-1", "density_kg_m3": 7850.0},
+    "S460":    {"standard": "NEN-EN 10025-2", "density_kg_m3": 7850.0}
+  }
+}

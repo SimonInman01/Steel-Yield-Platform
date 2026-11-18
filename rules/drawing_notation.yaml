@@ -1,0 +1,205 @@
+# Stage 3 - notation normalisation. Dutch/English Tekla and US SDS2 templates.
+#
+# Notation only. How a sheet writes a number is a presentation matter and is
+# normalised away here; what the number means is a detailing convention and
+# lives in machine_capabilities.yaml.
+
+glyph_repairs:
+  "�": "Ø"     # PDFsharp emits the replacement char for the diameter sign
+  "∅": "Ø"
+  "Φ": "Ø"
+  "ø": "Ø"
+
+decimal:
+  accept_comma: true
+  accept_point: true
+
+imperial:
+  # Feet-inches-fractions, normalised to millimetres at parse. Detailing in
+  # imperial is identical to metric detailing; only the way the number is
+  # written differs.
+  patterns: ["27-3 11/16", "5 1/2", "3/4", "6-0"]
+  feet_inch_separator: "-"
+  run_on_fraction:
+    problem: >
+      A fraction set as a separate raised path can come back joined to the inches
+      before it, and "27-113/16" then reads as plausibly 27 ft 11 3/16 in as
+      27 ft 1 13/16 in - 4 3/4 inches apart, with nothing downstream able to tell.
+    resolved_by: NUMERATOR_IS_LESS_THAN_DENOMINATOR
+    note: 113/16 is not a fraction, so the split can only be 1 and 13/16.
+  normalise_to: mm
+
+dimension_qualifiers:
+  reference: ["(", ")", "[", "]", REF, TYP, NTS]
+  limit: [MAX, MIN, "±"]
+
+plate_notation:
+  patterns: ["PLT<t>*<w>", "PL<t>x<w>", "PLATE<t>X<w>", "FL<t>*<w>"]
+
+hole_notation:
+  patterns: ["4Ø22", "4 x Ø22", "4 No. Ø22", "4st Ø22", "Ø22"]
+
+view_labels:
+  nl:
+    bovenaanzicht: TOP
+    vooraanzicht: FRONT
+    onderaanzicht: BOTTOM
+    zijaanzicht: SIDE
+    achteraanzicht: REAR
+  en:
+    top view: TOP
+    front view: FRONT
+    side view: SIDE
+    plan: TOP
+    elevation: FRONT
+  section_pattern: "<A> - <A>"
+
+schedule_columns:
+  pos: [pos, positie, mark, part, merk, stuk]
+  profile: [profiel, profile, section, sectie, doorsnede]
+  material: [materiaal, material, grade, kwaliteit, staalsoort]
+  qty: [aantal, qty, quantity, number, stuks]
+  length: ["lengte (mm)", lengte, "length (mm)", length]
+  weight: ["gewicht (kg)", gewicht, "weight (kg)", weight, massa, mass]
+  total_markers: [totaal, total, sum, som]
+
+title_block_keys:
+  assembly_mark: [merk, mark, assembly]
+  overall_length: ["lengte (mm)", lengte, "length (mm)", length]
+  assembly_qty: [aantal, quantity, qty]
+  finish: [conservering, finish, coating]
+  status: [status]
+  drawing_number: [tekening, drawing, dwg]
+  revision: [revisie, revision, rev]
+  date: [datum, date]
+  drawn_by: [getekend, drawn]
+  scale: [schaal, scale]
+  sheet_format: [formaat, format]
+  project_number: [project, projectnummer, werknummer]
+  project_name: [werk, "project name"]
+  client: [opdrachtgever, client, customer]
+  execution_class: [uitvoeringsklasse, "execution class"]
+  tolerance_class: ["functionele tolerantie klasse", "tolerance class"]
+
+line_conventions:
+  # BS 8888 (which superseded BS 308, and points at ISO 128) sets line type and
+  # thickness as the way a drawing says what a stroke means: a thick continuous
+  # line is the visible outline, a thin one is dimensions and hatching, dashed is
+  # hidden, chain is a centre line or a cutting plane.
+  #
+  # Measured on these sheets, that distinction is NOT carried through the export.
+  # Every stroke comes out 0.8 or 0.0 wide whatever it represents, so thickness
+  # discriminates nothing here. What does survive is the dash pattern and the
+  # colour. Dash is standard and portable; colour is Tekla's own and is recorded
+  # below as the vendor fallback it is - the first thing to re-derive against any
+  # other exporter, because an SDS2 or Advance Steel sheet will not use it.
+  standard: BS 8888 / ISO 128 line types
+  carried_by_this_export: [dash_pattern, stroke_colour]
+  not_carried_by_this_export: [line_thickness]
+
+stroke_colour:
+  # A Tekla sheet draws the part outline in black and everything that talks
+  # *about* the part in its own colour. That is notation, not detailing, and it
+  # is the only thing that separates a contour cut from a dimension running
+  # along one: a 105 mm dimension line standing off a flange face, with its
+  # 72 mm extension line back to the member end, draws exactly the L a cope
+  # draws. Read without colour, B50 gains a notch it does not have - or, with
+  # the test the other way round, loses the two it does.
+  contour: [black, unset]          # max channel <= 0.12 counts as black
+  annotation:
+    dimension_and_extension: [0.2, 0.2, 0.6]
+    centre_and_leader:       [0.0, 0.502, 0.502]
+    section_arrow_and_weld:  [0.769, 0.0, 0.804]
+    hidden_detail:           [0.439, 0.42, 0.439]
+
+end_copes:
+  # A relief cut into a flange at a member end. Three readings have to agree
+  # before one is recorded, because each alone is ambiguous:
+  #   1. a gap between the member end and that flange's drawn run
+  #   2. a contour vertical closing the notch, standing on the flange face
+  #   3. a contour horizontal at that depth, spanning the gap
+  # The member's own ends come from the flange runs rather than the band, since
+  # a section elsewhere on the sheet puts its flange on the same levels - B50's
+  # A-A sits 162 mm clear of the elevation and would otherwise move the datum.
+  requires: [flange_run_gap, closing_vertical, cut_face_horizontal]
+  contour_strokes_only: true
+  # A shortened elevation breaks each flange into pieces; B50's break is 5 mm.
+  view_break_max_mm: 40
+  reject_depth_at_or_over: SECTION_DEPTH    # that is the member stopping
+  affects:
+    - solid: cut as an IfcOpeningElement void spanning the full section width
+    - welds: the end-plate contact perimeter stops at the cope
+    - mass: the schedule figure is nominal kg/m x length, i.e. before the cut
+
+end_plate_pair:
+  # A different plate mark at each end closes the same length chain as one mark
+  # with a quantity of two - B34 is 10 + 3810 + 10 across F63 and F52 - but the
+  # chain cannot say which mark is at which end, and the two stop being
+  # interchangeable the moment their bolt groups differ.
+  # The sections say it: the mark labelled inside the view titled "A - A" sits
+  # where the elevation's pair of A marks stand. Ordering the marks along the
+  # member orders the plates. Never read A as the start and B as the finish -
+  # B41 carries B34's two marks the other way round.
+  requires: [chain_closes, one_mark_named_per_section, marks_at_different_x]
+  # The view title "A - A" is set at the same size as the cutting marks. Only
+  # the marks come in pairs sharing an x, one above the member and one below.
+  cutting_mark_is_a_pair_sharing_x: true
+  when_the_sheet_does_not_say: LEAVE_UNPLACED
+  # Left unplaced the plate never meets the member, the end-plate weld rule
+  # finds no contact, and the assembly is delivered with no weld on it.
+  cost_of_getting_it_wrong: NO_WELD_GENERATED
+
+bolt_runs:
+  # A detailer dimensions a run of holes end to end, not gap by gap. B34 prints
+  # 70 | 160 | 70 across three rows at 80 centres and never prints the 80.
+  # A pitch is therefore corroborated by any printed dimension spanning a run of
+  # equal gaps: 160 across two equal gaps can only be 80 each. The span must
+  # cover at least two gaps - with one, the span is the pitch and the check
+  # would only confirm itself - and every gap inside it must match.
+  pitch_corroborated_by: [printed_pitch, printed_span_over_equal_gaps]
+  minimum_gaps_in_a_span: 2
+
+view_breaks:
+  # Stated by the fabricator: a section is detected where each of the view's
+  # contour vectors is broken, generally with a wavy or zigzag line. The symbol
+  # can occur many times on one view - it is how a detailer drops the stretches
+  # that carry no detail and keeps the scale up on the stretches that do.
+  drawn_as: a pair of parallel slanted contour strokes crossing the outline
+  requires: [two_parallel_strokes, contour_colour]
+  # Hatching is parallel strokes as well, only many more of them. C13 reported
+  # fourteen breaks and C6 nineteen before this; they were section hatching.
+  reject_if_more_than_n_parallel_strokes_nearby: 4
+  consequences:
+    # Measured on B48, whose stations are printed: 0.5375 pt/mm between two
+    # holes in one section against the sheet's own 0.5350, and 0.3370 across a
+    # break - the same wrong figure every time, because each break drops the
+    # same 341 mm.
+    within_a_section: TRUE_SCALE, so page position and station march together
+    across_a_break: NOT_MEASURABLE, no scale repairs it
+    along_a_broken_view: read the printed dimensions; never measure
+  # The mark is the only reading that does not need the scale. Inferring a
+  # shortened view from a drawn-length mismatch needs one, and on a shortened
+  # sheet the scale is exactly what is not settled yet - the break moved the
+  # anchors that would settle it.
+  detect_before: scale_calibration
+
+printed_holes:
+  # On a broken view nothing may be measured, and those are exactly the sheets
+  # the band search refuses - so the printed numbers are not a fallback, they
+  # are the only reading. AN1 prints all four stations, the diameter and the
+  # edge distance, and delivered bare stock until this route existed.
+  stations_from: a printed chain whose run closes on the member's own length
+  diameter_from: the printed callout
+  across_the_face_from: |
+    the printed edge distance, read against the span the profile code gives that
+    face. A distance equal to half the span is the centreline, which is how one
+    line of holes down a leg or a web is dimensioned - AN1's 35 is meaningless
+    until it is known to be half of a 70 mm leg, and B17's 45 half of 90.
+  corroborated_by: the drawn circles, whose count must equal the chain's
+  # Circles are de-duplicated first: a sheet strokes each hole twice and the
+  # title block holds a projection symbol of its own.
+  refuse_when:
+    - the chain and the circles disagree on how many holes there are
+    - more than one printed distance could be the edge distance
+    - no view label says which face the row is on
+  on_refusal: place nothing and prompt

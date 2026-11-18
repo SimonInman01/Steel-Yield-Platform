@@ -1,0 +1,14 @@
+# Runtime dependencies. Versions this was built and tested against, on
+# Python 3.14.7 / Windows.
+#
+# shapely and numpy are imported directly by the reader (geometry_reconstruct
+# and tekla_source), and are pinned here rather than left to arrive on
+# ifcopenshell's coat-tails. They do install transitively today, so the app
+# happens to work without them listed - but a dependency you rely on and do not
+# declare is one an upstream release can take away without warning.
+pymupdf==1.28.2
+ifcopenshell==0.8.5
+pydantic==2.13.5
+PyYAML==6.0.3
+shapely==2.1.2
+numpy==2.5.1

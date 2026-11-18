@@ -1,0 +1,23 @@
+[project]
+name = "pdf-fabrication-interpreter"
+version = "0.1.0"
+description = "Convert structural steel fabrication PDFs into an auditable IFC Fabrication Manufacturing View draft"
+requires-python = ">=3.11"
+dependencies = [
+    "ifcopenshell>=0.8",
+    "pymupdf>=1.24",
+    "pdfplumber>=0.11",
+    "pydantic>=2.0",
+    "shapely>=2.0",
+    "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+ocr = ["pytesseract", "pillow", "opencv-python"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+pdf2fmv = "src.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

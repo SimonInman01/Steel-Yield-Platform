@@ -1,0 +1,52 @@
+# The vocabulary a sheet is written in.
+#
+# Every fabricator writes the same facts with different words: a plate is PLT
+# here and BL there, a piece mark is Merk on one sheet and Poz on another. None
+# of that is a detailing difference - it is spelling - so it belongs in a file
+# that can be extended for a company rather than in the reader.
+name: default
+description: Dutch and English Tekla sheets, as issued on the MERK set.
+
+# What introduces a plate in a profile string: PLT10*150.
+plate_prefixes: [PL, PLT, PLATE, FL]
+
+# Schedule column headings, by what the column means.
+columns:
+  pos: [pos, positie, mark, part, "part mark", merk, stuk]
+  profile: [profiel, profile, section, sectie, doorsnede]
+  material: [materiaal, material, grade, kwaliteit, staalsoort]
+  qty: [aantal, qty, quantity, number, "no.", stuks, n]
+  length: ["lengte (mm)", lengte, "length (mm)", length, "lengte(mm)"]
+  weight: ["gewicht (kg)", gewicht, "weight (kg)", weight, massa, mass]
+
+total_markers: [totaal, total, sum, som]
+
+# View titles, by the face or direction they name.
+view_labels:
+  bovenaanzicht: TOP
+  vooraanzicht: FRONT
+  onderaanzicht: BOTTOM
+  zijaanzicht: SIDE
+  achteraanzicht: REAR
+  "top view": TOP
+  "front view": FRONT
+  "side view": SIDE
+  plan: TOP
+  elevation: FRONT
+
+# Words this reader did not recognise are asked about, not guessed at. The answer
+# is recorded in the decisions file as a NOTATION decision - keyed
+# "column:Ilosc", "plate_prefix:BL", "view:Widok" - and applied before the sheet
+# is read on the next run, because not recognising a word is what stopped the
+# sheet being read.
+#
+# Asked only where not knowing it cost something: a schedule header needs three
+# known column names, so an unfamiliar vocabulary means no schedule and no parts
+# at all. That near miss is the question.
+unrecognised_words:
+  asked_as: NOTATION decisions, scoped to the job
+  answers_allowed:
+    column: [pos, profile, material, qty, length, weight]
+    plate_prefix: [plate]
+    view: [TOP, FRONT, BOTTOM, SIDE, REAR, SECTION]
+  refuse_answer_outside_the_list: true

@@ -1,0 +1,48 @@
+# How this issuer marks assemblies and parts.
+#
+# STATED BY A REVIEWER, VALIDATED AGAINST THE SHEET. It is not a reading, and
+# the fabricator was explicit that it is a trend their drawing office follows
+# rather than a rule of the trade:
+#
+#   "This is not a solid rule but one you should be able to identify and
+#    validate what is an assembly and what is a part id"
+#
+# So it is written down where it can be seen, and `src/mark_rules.py` checks it
+# against every mark on the sheet before any of it is used. A convention that
+# does not hold is reported and refused, not applied anyway.
+#
+# Confirmed on drawing 00007662: "Assemblies 552 - parts 1552".
+
+issuer: eltel_pl
+
+assembly_mark:
+  digits: 3
+  # Marks are set larger than the body text, which is 5.7 pt. This band is the
+  # first filter and it is what keeps dimension values - also three digits -
+  # from being read as marks.
+  text_height_pt: [13.0, 15.5]
+
+part_mark:
+  digits: 4
+  text_height_pt: [8.5, 10.5]
+
+# The relation between the two, stated as an example rather than a formula so a
+# reviewer can read it back. A part mark is its assembly mark carrying a leading
+# "1": assembly 552 holds part 1552.
+related:
+  example: {assembly: "552", part: "1552"}
+  rule: part_is_assembly_with_prefix
+  prefix: "1"
+
+# A mark is set to be read left to right. Vertical dimensions on this sheet are
+# set on their side at the same size and the same digit count - 200, 230, 330 -
+# and without this they are read as assembly marks. Measured on 00007662: every
+# real mark runs 2.25 to 2.47 wide for its height, every sideways value 0.47.
+set_horizontally: true
+min_width_over_height: 1.5
+
+# What has to hold on the sheet before this convention may be used.
+validation:
+  # Every part mark found must resolve to an assembly mark that is also on the
+  # sheet. If it does not, the convention is wrong or the reading is.
+  every_part_resolves_to_an_assembly: true

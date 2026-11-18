@@ -1,0 +1,154 @@
+{
+  "schema": "fabrication-expectations/2",
+  "sheet": "C1",
+  "family": "merk",
+  "source": "Merk C1 - MERK.pdf",
+  "source_sha256": "6260c00bdab2607a3853deb78240ac7a8e5a9eb1849c78512c9b85e3202db69d",
+  "totals": {
+    "parts": 5,
+    "holes": 12,
+    "outlines": 4,
+    "corner_cuts": 0,
+    "end_cuts": 1,
+    "instances": 7,
+    "unresolved_placements": 0
+  },
+  "assemblies": [
+    [
+      "C1",
+      {
+        "quantity": 1,
+        "overall_length_mm": 5817.0,
+        "parts": 5
+      }
+    ]
+  ],
+  "parts": {
+    "C1": {
+      "designation": "HEA240",
+      "part_type": "MAIN_MEMBER",
+      "quantity": 1,
+      "length_mm": 5785.0,
+      "holes": 4,
+      "hole_faces": [
+        ["o", 4]
+      ],
+      "hole_positions": [
+        ["o", 2260.0, 70.0, 22.0],
+        ["o", 2260.0, 170.0, 22.0],
+        ["o", 2420.0, 70.0, 22.0],
+        ["o", 2420.0, 170.0, 22.0]
+      ],
+      "contours": [],
+      "corner_cuts": [],
+      "end_cuts": [
+        {
+          "end": "FINISH",
+          "angle_deg": 9.38,
+          "x_at_centre": 5766.0
+        }
+      ],
+      "copes": 0,
+      "placement_status": "VALIDATED",
+      "instances": [
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "F17": {
+      "designation": "PLT20*480",
+      "part_type": "PLATE",
+      "quantity": 1,
+      "length_mm": 280.0,
+      "holes": 4,
+      "hole_faces": [
+        ["v", 4]
+      ],
+      "hole_positions": [
+        ["v", 65.0, 40.0, 26.0],
+        ["v", 65.0, 440.0, 26.0],
+        ["v", 215.0, 40.0, 26.0],
+        ["v", 215.0, 440.0, 26.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [-20.0, 0.0, 0.0]
+      ]
+    },
+    "F23": {
+      "designation": "PLT10*240",
+      "part_type": "PLATE",
+      "quantity": 1,
+      "length_mm": 243.0,
+      "holes": 4,
+      "hole_faces": [
+        ["v", 4]
+      ],
+      "hole_positions": [
+        ["v", 61.6, 150.0, 18.0],
+        ["v", 61.6, 220.0, 18.0],
+        ["v", 161.6, 150.0, 18.0],
+        ["v", 161.6, 220.0, 18.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "VALIDATED_FROM_DRAWN_FACE_PAIR",
+      "instances": [
+        [5766.0, 0.0, 0.0]
+      ]
+    },
+    "F53": {
+      "designation": "PLT15*110",
+      "part_type": "PLATE",
+      "quantity": 2,
+      "length_mm": 206.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [2074.0, -58.8, 0.0],
+        [2074.0, 58.8, 0.0]
+      ]
+    },
+    "F54": {
+      "designation": "PLT10*110",
+      "part_type": "PLATE",
+      "quantity": 2,
+      "length_mm": 206.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [2470.1, -58.8, 0.0],
+        [2470.1, 58.8, 0.0]
+      ]
+    }
+  },
+  "corroborated": {
+    "length": "the parts close the printed 5817 mm envelope to 5817.34",
+    "end_cuts": "the raked end is read twice over - from the offset height and from the printed 80.5 degrees - and the cap plate seats on it to 0.004 mm"
+  }
+}

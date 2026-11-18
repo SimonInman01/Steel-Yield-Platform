@@ -1,0 +1,101 @@
+{
+  "schema": "fabrication-expectations/2",
+  "sheet": "B34",
+  "family": "merk",
+  "source": "Merk B34 - MERK.pdf",
+  "source_sha256": "8f5047433a4f19c863e2d8c862591cede8a94880177c98813197d4253bd0d1f6",
+  "totals": {
+    "parts": 3,
+    "holes": 12,
+    "outlines": 2,
+    "corner_cuts": 0,
+    "end_cuts": 0,
+    "instances": 3,
+    "unresolved_placements": 0
+  },
+  "assemblies": [
+    [
+      "B34",
+      {
+        "quantity": 3,
+        "overall_length_mm": 3830.0,
+        "parts": 3
+      }
+    ]
+  ],
+  "parts": {
+    "B34": {
+      "designation": "IPE300",
+      "part_type": "MAIN_MEMBER",
+      "quantity": 1,
+      "length_mm": 3810.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "VALIDATED",
+      "instances": [
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "F52": {
+      "designation": "PLT10*150",
+      "part_type": "PLATE",
+      "quantity": 1,
+      "length_mm": 286.0,
+      "holes": 6,
+      "hole_faces": [
+        ["v", 6]
+      ],
+      "hole_positions": [
+        ["v", 63.0, 25.0, 18.0],
+        ["v", 63.0, 125.0, 18.0],
+        ["v", 143.0, 25.0, 18.0],
+        ["v", 143.0, 125.0, 18.0],
+        ["v", 223.0, 25.0, 18.0],
+        ["v", 223.0, 125.0, 18.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "VALIDATED",
+      "instances": [
+        [3810.0, 0.0, 0.0]
+      ]
+    },
+    "F63": {
+      "designation": "PLT10*150",
+      "part_type": "PLATE",
+      "quantity": 1,
+      "length_mm": 286.0,
+      "holes": 6,
+      "hole_faces": [
+        ["v", 6]
+      ],
+      "hole_positions": [
+        ["v", 63.0, 25.0, 18.0],
+        ["v", 63.0, 125.0, 18.0],
+        ["v", 143.0, 25.0, 18.0],
+        ["v", 143.0, 125.0, 18.0],
+        ["v", 223.0, 25.0, 18.0],
+        ["v", 223.0, 125.0, 18.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "VALIDATED",
+      "instances": [
+        [-10.0, 0.0, 0.0]
+      ]
+    }
+  }
+}

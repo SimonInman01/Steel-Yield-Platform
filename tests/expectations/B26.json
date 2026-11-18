@@ -1,0 +1,250 @@
+{
+  "schema": "fabrication-expectations/2",
+  "sheet": "B26",
+  "family": "merk",
+  "source": "Merk B26 - MERK.pdf",
+  "source_sha256": "c0bb47744adfd5b0a0d11b5807b5087b1e0cbdc390695323f24dd0f9c7b91d7a",
+  "totals": {
+    "parts": 8,
+    "holes": 54,
+    "outlines": 5,
+    "corner_cuts": 0,
+    "end_cuts": 0,
+    "instances": 16,
+    "unresolved_placements": 6
+  },
+  "assemblies": [
+    [
+      "SP4?",
+      {
+        "quantity": 1,
+        "overall_length_mm": null,
+        "parts": 9
+      }
+    ]
+  ],
+  "parts": {
+    "B26": {
+      "designation": "IPE300",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 1,
+      "length_mm": 11570.0,
+      "holes": 36,
+      "hole_faces": [
+        ["v", 36]
+      ],
+      "hole_positions": [
+        ["v", 735.0, 70.0, 18.0],
+        ["v", 735.0, 150.0, 18.0],
+        ["v", 735.0, 230.0, 18.0],
+        ["v", 835.0, 70.0, 18.0],
+        ["v", 835.0, 150.0, 18.0],
+        ["v", 835.0, 230.0, 18.0],
+        ["v", 2735.0, 70.0, 18.0],
+        ["v", 2735.0, 150.0, 18.0],
+        ["v", 2735.0, 230.0, 18.0],
+        ["v", 2835.0, 70.0, 18.0],
+        ["v", 2835.0, 150.0, 18.0],
+        ["v", 2835.0, 230.0, 18.0],
+        ["v", 4735.0, 70.0, 18.0],
+        ["v", 4735.0, 150.0, 18.0],
+        ["v", 4735.0, 230.0, 18.0],
+        ["v", 4835.0, 70.0, 18.0],
+        ["v", 4835.0, 150.0, 18.0],
+        ["v", 4835.0, 230.0, 18.0],
+        ["v", 6735.0, 70.0, 18.0],
+        ["v", 6735.0, 150.0, 18.0],
+        ["v", 6735.0, 230.0, 18.0],
+        ["v", 6835.0, 70.0, 18.0],
+        ["v", 6835.0, 150.0, 18.0],
+        ["v", 6835.0, 230.0, 18.0],
+        ["v", 7120.0, 70.0, 18.0],
+        ["v", 7120.0, 150.0, 18.0],
+        ["v", 7120.0, 230.0, 18.0],
+        ["v", 10450.0, 70.0, 18.0],
+        ["v", 10450.0, 150.0, 18.0],
+        ["v", 10450.0, 230.0, 18.0],
+        ["v", 10735.0, 70.0, 18.0],
+        ["v", 10735.0, 150.0, 18.0],
+        ["v", 10735.0, 230.0, 18.0],
+        ["v", 10835.0, 70.0, 18.0],
+        ["v", 10835.0, 150.0, 18.0],
+        ["v", 10835.0, 230.0, 18.0]
+      ],
+      "contours": [],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "VALIDATED",
+      "instances": [
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "F13": {
+      "designation": "PLT10*70",
+      "part_type": "PLATE",
+      "quantity": 6,
+      "length_mm": 278.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ALONG_MEMBER",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "F46": {
+      "designation": "PLT10*170",
+      "part_type": "PLATE",
+      "quantity": 5,
+      "length_mm": 286.0,
+      "holes": 6,
+      "hole_faces": [
+        ["v", 6]
+      ],
+      "hole_positions": [
+        ["v", 63.0, 35.0, 18.0],
+        ["v", 63.0, 135.0, 18.0],
+        ["v", 143.0, 35.0, 18.0],
+        ["v", 143.0, 135.0, 18.0],
+        ["v", 223.0, 35.0, 18.0],
+        ["v", 223.0, 135.0, 18.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "PARTIAL_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [785.0, -70.0, 0.0],
+        [2785.0, -70.0, 0.0],
+        [4785.0, -70.0, 0.0],
+        [6785.0, -70.0, 0.0]
+      ]
+    },
+    "F59": {
+      "designation": "PLT10*170",
+      "part_type": "PLATE",
+      "quantity": 2,
+      "length_mm": 286.0,
+      "holes": 6,
+      "hole_faces": [
+        ["v", 6]
+      ],
+      "hole_positions": [
+        ["v", 63.0, 35.0, 18.0],
+        ["v", 63.0, 135.0, 18.0],
+        ["v", 143.0, 35.0, 18.0],
+        ["v", 143.0, 135.0, 18.0],
+        ["v", 223.0, 35.0, 18.0],
+        ["v", 223.0, 135.0, 18.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ALONG_MEMBER",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "F60": {
+      "designation": "PLT10*71.4",
+      "part_type": "PLATE",
+      "quantity": 1,
+      "length_mm": 279.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ALONG_MEMBER",
+      "instances": [
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "Pos": {
+      "designation": "PROFIEL",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": null,
+      "length_mm": null,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED",
+      "instances": []
+    },
+    "SP4": {
+      "designation": "PLT10*170",
+      "part_type": "PLATE",
+      "quantity": 1,
+      "length_mm": 286.0,
+      "holes": 6,
+      "hole_faces": [
+        ["v", 6]
+      ],
+      "hole_positions": [
+        ["v", 63.0, 35.0, 18.0],
+        ["v", 63.0, 135.0, 18.0],
+        ["v", 143.0, 35.0, 18.0],
+        ["v", 143.0, 135.0, 18.0],
+        ["v", 223.0, 35.0, 18.0],
+        ["v", 223.0, 135.0, 18.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ALONG_MEMBER",
+      "instances": [
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "conservering:": {
+      "designation": "FINISH",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": null,
+      "length_mm": null,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED",
+      "instances": []
+    }
+  },
+  "known_open": {
+    "placement": "4 plates UNRESOLVED_ALONG_MEMBER (F13, F59, F60, SP4)",
+    "schedule": "two schedule heading rows are read as parts - 'Pos' (PROFIEL) and 'conservering:' (FINISH) - and the real member is typed SECONDARY_MEMBER as a result"
+  }
+}

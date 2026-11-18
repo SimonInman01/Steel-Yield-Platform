@@ -1,0 +1,267 @@
+# Candidate machine routing. A route is only ever a candidate: it is offered
+# when the geometry is proven, and consumed only at APPROVED_FOR_NC.
+
+routes:
+  V-632:
+    description: Beam line drilling.
+    applies_to: [MAIN_MEMBER, SECONDARY_MEMBER]
+    requires: [hole_face, hole_x, hole_y, hole_diameter, member_datum, approved_status]
+  V-325:
+    description: Plate processing - profiling and holes.
+    applies_to: [PLATE]
+    requires: [closed_outer_contour, verified_hole_geometry, plate_datum, approved_status]
+  V-807:
+    description: Coping / notching / mitre cutting.
+    applies_to: [MAIN_MEMBER, SECONDARY_MEMBER]
+    requires: [member_orientation, member_datum, cut_geometry, approved_status]
+
+unresolved_feature_policy:
+  action: CONSERVATIVE_FALLBACK_WITH_WARNING
+  note: An unresolved feature must never be treated as confirmed machine geometry.
+
+conventions:
+  # Left UNRESOLVED until confirmed against the postprocessor in use.
+  member_datum: UNRESOLVED
+  profile_rotation: UNRESOLVED
+  dstv_faces: [v, o, u, h]
+
+# Detailing conventions used as defaults when the drawing does not dimension a
+# position. A default is only ever applied when no explicit dimension exists;
+# a measured value always wins (authority rank 2 over rank 5).
+# Detailing conventions.
+#
+# These are units-free and package-free on purpose. Imperial detailing is the
+# same detailing as metric - only the notation differs - so feet-inches-fractions
+# are normalised to millimetres at the parse boundary (src/imperial.py) and
+# nothing downstream ever sees an inch. A rule is therefore never stated twice,
+# once per unit system, and a convention proven on a Tekla sheet holds on an SDS2
+# one unless the evidence says otherwise.
+#
+# The "observed" lines quote each sheet in the notation it was drawn in, because
+# that is what a reader has to recognise on the page. The rule above them is the
+# thing that governs.
+detailing_conventions:
+  plate_transverse_placement:
+    rule: CENTRED_ON_MEMBER_CENTRELINE
+    applies_to: [PLATE]
+    axes: [across_depth, across_width]
+    unless: an explicit dimension locates the plate
+    status_when_applied: CENTRED_BY_CONVENTION
+    status_when_measured: VALIDATED
+    verified_against:
+      - "Tekla IFC2x3 export, assembly B35: every plate centre on the beam centre"
+      - "B50: dimensioned exception, measured +65 mm, confirmed by the model"
+      - "B48: dimensioned exception, measured -15 mm, confirmed by the model"
+  hole_transverse_datum:
+    beams: TOP_FLANGE
+    columns: CENTRELINE
+    note: >
+      Stated by the fabricator as holding ~99% of the time. Used only to interpret
+      a dimension's reference, never to invent a position.
+  longitudinal_dimensions:
+    style: INCREMENTAL_CHAIN
+    datum: LEFT_FACE_OF_MEMBER
+    note: >
+      Positions along the member are given as incremental chain dimensions from
+      the left face and must be accumulated. They cannot be measured off the
+      elevation, which is length-compressed.
+
+  end_plate_fit:
+    rule: END_PLATE_SET_DOWN_FOR_WELD_LAND
+    description: >
+      A fitted end plate is deliberately made shorter than the member's section
+      depth and centred, leaving a land at each flange tip for the fillet weld to
+      run out onto. The plate is therefore MEANT not to cover the full depth, and
+      the shortfall must not be reported as missing coverage or a contact defect.
+    max_normal_land_mm: 20
+    classes:
+      FITTED_END_PLATE_WITH_WELD_LAND: land at both flanges, within the limit
+      EXTENDED_END_PLATE: projects past a flange, moment connection
+      PARTIAL_DEPTH_END_PLATE: clearance larger than a weld land
+    observed:
+      - "B35 F46/F59: 286 on IPE300, centred -> 7 mm land top and bottom"
+      - "B48 F74: 260 on IPE300 at dz -15 -> 5 mm bottom land, 35 mm top clearance"
+      - "B50 F76: 210 on IPE200 at dz +65 -> extended, projects 70 mm above the top flange"
+
+  welding:
+    rule: A_WELD_FOLLOWS_THE_PERIMETER_OF_THE_CONTACT
+    description: >
+      Stated by the fabricator, and sketched. Wherever two parts bear on one
+      another - in direct contact, or within a close tolerance gap of 0 to 4 mm -
+      the perimeter of that contact carries a fillet of the specified size. What
+      is welded is therefore decided by which faces touch, not by what kind of
+      fitting it is; the cases below are only what that comes to in practice.
+    a_weld_needs_two_faces: >
+      A run is real only where both parts are present. Perimeter that crosses
+      steel which is not there - a plate that stops short of a flange - is not a
+      short weld, it is no weld.
+    cases:
+      END_PLATE:
+        contact: the member's whole section perimeter, both flange faces, all
+          four tips, all four undersides and both web faces
+        deductions: each root radius, once per run end that dies into the fillet
+        note: >
+          The plate is routinely smaller than the section - set down to leave a
+          weld land, radiused at the corners so it tucks inside the flange tips -
+          and the weld still runs the profile. The land is where the weld runs
+          out, not where it stops.
+        cope_radius: >
+          A cope routed round is followed round: the straight runs stop at the
+          tangent points and the quarter arc is laid as its own run. Only where
+          the radius fits - a 12.7 mm radius cannot be followed across a 7.1 mm
+          web at the end face.
+        coped_end: >
+          A coped flange is not there to be welded to. With one flange coped the
+          contact is a tee, with both it is the bare web - a run down each web
+          face and a short return across the top and bottom, the return being the
+          web thickness. The copes counted are the ones at the plate's own end.
+      STIFFENER:
+        is_an_isolated_member: >
+          It stiffens the section and nothing bolts to it, so it carries no bolt
+          holes. A plate with holes is a connection fitting however neatly its
+          dimensions fit between the flanges - test for the holes, not the fit.
+        contact: three edges - down the web, and out along each flange
+        both_faces: >
+          Every run is laid on both faces of the plate - six in all. A stiffener
+          welded down one side only is half a joint.
+        free_edge: the flange tip edge touches nothing and carries no run
+        deductions: >
+          The corner relief, at each relieved end of each run. A stiffener is
+          never cut square into the root fillet, and which of the three
+          treatments is used changes the weld: MITRE, a 45 degree snipe, sets
+          the run back by the mitre leg; RADIUS, a routed notch, by the notch
+          radius; ROOT_RADIUS, a plate fitted round the fillet, by the section's
+          own root radius. The relief itself is never welded - there is no
+          contact across it. A size stated without a treatment, or a treatment
+          stated without a size, falls back to the root radius rather than
+          inventing a number.
+        set_off_square: >
+          A stiffener set to match an opposing member leans, and its square end
+          then meets the flange on a corner: a wedge opens across the thickness,
+          t * tan(lean), on the leading side at one flange and the trailing side
+          at the other. Inside the 0-4 mm close-contact limit it stays the plain
+          fillet. Past that the weld bridges the gap. Past 20 degrees off square
+          the wedge is not something a fillet closes and the joint wants a
+          preparation, not a larger leg - reported, not laid.
+        part_height: >
+          A stiffener that reaches one flange gets one flange run, and its run
+          down the web stops with the plate rather than carrying on to the far
+          root radius.
+      WEB_LAP_PLATE:
+        contact: the edges of the plate that lie over the web
+        free_edges: >
+          An edge past the end of the web, or standing out over a cope, is over
+          fresh air and carries no run. A plate lapping a coped end and running
+          on to take the bolts is welded on three edges, not four.
+        told_apart_by: >
+          The offset across the member. A lapped web plate sits a web
+          half-thickness off the axis; a cover plate sits half the section's
+          width off it.
+      COVER_PLATE:
+        contact: both sides of each flange edge the plate actually reaches
+      BOLTED:
+        contact: none - the joint is made with bolts
+        note: >
+          A clip angle and an end plate both arrive full of holes, so holes alone
+          decide nothing. The angle's bolts pass through the member's own web, so
+          the member is drilled inside the fitting's footprint; the end plate is
+          drilled for the next member along and this one is solid where it lands.
+          Where the member is drilled under the fitting, no weld is laid.
+    sizes:
+      general_note: a=4
+      note: taken from the sheet's own note where one is given
+      max_skew_deg: 20
+      reinforcement_maximum:
+        form: 1 mm + fraction * a, as ISO 5817 states excess weld metal
+        fraction_by_quality_level: {B: 0.1, C: 0.15, D: 0.25}
+        assumed_level: C
+        note: >
+          ASSUMPTION, not yet confirmed by the fabricator: which quality level
+          the job is built to. A fill past the limit is reported rather than
+          laid, because over-welding a skewed joint is how the throat gets faked.
+
+  cap_end_and_base_plates:
+    rule: THEY_ALWAYS_SIT_ON_THE_END_OF_THE_MEMBER
+    description: >
+      Stated by the fabricator. A cap plate, an end plate or a baseplate fits the
+      extremity of the cross-sectional area, so a plate as wide as the flange and
+      as deep as the section is one of those three - allowing for the set-down
+      that leaves a weld land and for corners radiused inside the flange tips -
+      and it belongs at an end of the member wherever it was drawn.
+    away_from_an_end: >
+      Report PART_PLACEMENT_FITS_EXTREMITY_BUT_NOT_AT_AN_END. It is the placement
+      that is wrong, not the plate, so it is not quietly re-read as a stiffener.
+    narrower_plates: >
+      A fin or a partial end plate may still sit at an end, but nothing about its
+      size says it has to, and nothing is inferred from it.
+
+  features_bound_in_the_shape:
+    rule: A_FEATURE_MUST_LIE_IN_THE_PART
+    description: >
+      Holes, cuts and copes are cut into steel, never floating in fresh air. A
+      derived feature whose position falls outside its part's solid is wrong by
+      definition, and is to be reported rather than emitted.
+    why: >
+      Stated by the fabricator. It is also the check that caught a 40.8 degree
+      mitre invented on a square-cut beam: nothing on the sheet was drawn on the
+      slant, so nothing bound the cut to the shape.
+    enforced_by: >
+      validation.check_features_bound, which is run into the validation report.
+      Holes off the end of a part, inside a flange when the face says web, off
+      the edge of a plate, or in steel a cope has already removed; copes deeper
+      than half the section or longer than half the member; cuts that cross the
+      axis further in than their own rake accounts for, or at an implausible
+      angle. It reports; it never corrects, because a check that quietly fixes
+      what it finds hides the fault.
+    rake_allowance: >
+      A raked cut crosses the axis inboard of the corner the length is measured
+      to, by the rake over half the section. C1's HEA240 at 9.382 degrees crosses
+      19.00 mm in, which is (230/2)*tan(9.382) exactly - allowed, and no more.
+
+  end_cut_corroboration:
+    rule: A_CUT_MUST_BE_CORROBORATED_BEFORE_IT_IS_BELIEVED
+    accept_when_either:
+      - two independent statements agree within 0.5 deg (ordinate pair and an angle callout)
+      - an edge is actually drawn on the slant at that angle, about a section deep
+    reject_otherwise: true
+    observed:
+      - "C1: 5747/5785 over 230 deep -> 9.382 deg, and an 80.5 deg callout. Accepted."
+      - "B22: nearest numerals 5498 and 5613 are feature dimensions, not end
+         ordinates. Nothing corroborates. Square, correctly."
+
+  member_length:
+    cut_length: the BOM length; this is the member solid
+    point_to_point: the work-point span; positions the piece, is not its length
+    difference: end setback
+    observed:
+      - "44B1: cut 27-3 11/16, P/P 27-6 1/8, so 2 7/16 of setback"
+
+  sloping_members:
+    end_cuts: PLUMB_IN_THE_ERECTED_POSITION
+    consequence: >
+      The cuts rake off square by the erected slope and are parallel to each
+      other. The member is drawn horizontal in the elevation; the slope shows
+      only as the work line through the two work-point elevations.
+    observed:
+      - "44B1: 126-9 1/2 to 126-0 over 27-6 1/8 -> 1.648 deg"
+
+  copes:
+    denotation: W / F / K under the piece mark are cope dimensions - web, flange, k-area
+    drawn_extent: >
+      The step drawn in the flange line is the FLAT of the cope. It stops at the
+      fillet that turns back up to the flange, so the drawn run is short of the
+      callout by the radius.
+    callout_matching: BY_PROXIMITY_NOT_BY_BEST_FIT
+    why: >
+      Against a 133 mm flat both 5 1/2 and 5 3/4 leave a plausible fillet, so the
+      closer number labels the wrong cope. Matching each cope to the callout
+      beside it makes both radii come out equal, which is the check that it is right.
+    observed:
+      - "44B1: 5 3/4 x 1 1/8 at the start, 5 1/2 x 1 1/8 at the finish, both r 1/2"
+
+  holes_in_the_piece:
+    rule: CUT_ONLY_HOLES_IN_THIS_PIECE
+    note: >
+      Bolt marks for the supporting members are drawn as context. A bolt group at
+      a sloping beam's end is set plumb, so its holes drift across the page and
+      must be measured as one column, not three.

@@ -1,0 +1,852 @@
+"""The review page: a part, the sheet it came from, and what needs deciding.
+
+Corrections point at the part; identifications point at the ink. So the face
+views and the drawing are shown together, and selecting a hole highlights both.
+
+The first version of this page listed the reader's validation messages verbatim
+and called that a worklist. It was not one. A message like
+
+    PLATE_OUTLINE_IS_THE_GROSS_BLANK: no plate detail matched this designation
+
+states a fact in the reader's own terms and asks nothing: it does not say what
+is wrong with the part, what the alternatives are, or which one the reviewer is
+being asked to pick. Every question here therefore carries what happened, what
+it costs, and the options - each option concrete, each leading to a different
+model, and the ones that teach a rule marked as such.
+"""
+
+from __future__ import annotations
+
+import base64
+import html
+import json
+from pathlib import Path
+
+from .faces import to_svg
+from .model_load import Sheet
+from .resolve import as_dict, questions_for
+
+CROP_DPI = 240
+
+#: The wide crop is for finding a detail, not reading its figures.
+WIDE_DPI = 150
+
+
+def crop(pdf_path: str, ink, pad: float = 90.0, dpi: int = CROP_DPI):
+    """A PNG of the sheet around some ink, and the box it covers.
+
+    A data URI, so the page is one file that works from anywhere with no
+    server and no relative path to break.
+    """
+    import pymupdf
+    page = pymupdf.open(pdf_path)[0]
+    x0, y0, x1, y1 = ink
+    box = pymupdf.Rect(max(x0 - pad, 0), max(y0 - pad, 0),
+                       min(x1 + pad, page.rect.x1), min(y1 + pad, page.rect.y1))
+    pix = page.get_pixmap(clip=box, dpi=dpi)
+    return ("data:image/png;base64," +
+            base64.b64encode(pix.tobytes("png")).decode(),
+            (box.x0, box.y0, box.x1, box.y1))
+
+
+def _safe_crop(pdf_path, ink, pad=90.0):
+    if not (pdf_path and ink):
+        return "", (0.0, 0.0, 1.0, 1.0)
+    try:
+        return crop(pdf_path, ink, pad, WIDE_DPI if pad > 200 else CROP_DPI)
+    except Exception:
+        return "", (0.0, 0.0, 1.0, 1.0)
+
+
+def _payload(part, pdf_path, details, siblings, sheet_id=""):
+    holes = [h for h in part.holes if h.ink]
+    ink = part.ink
+    if holes:
+        xs = [h.ink for h in holes]
+        ink = (min(b[0] for b in xs), min(b[1] for b in xs),
+               max(b[2] for b in xs), max(b[3] for b in xs))
+    uri, box = _safe_crop(pdf_path, ink)
+
+    questions = []
+    wants_region = False
+    for q in questions_for(part, details, siblings):
+        d = as_dict(q)
+        wants_region = wants_region or any(o["picks_region"] for o in d["options"])
+        # An option that points at ink is shown, not described. "429 x 100 mm,
+        # 2 holes" means nothing next to a picture of the thing.
+        for o in d["options"]:
+            o["crop"] = _safe_crop(pdf_path, o["ink"], pad=26.0)[0] if o["ink"] else ""
+        questions.append(d)
+
+    # A second, wider crop to point at - the tight one is framed on what was
+    # read, and a reviewer showing the reader something it *missed* needs to
+    # see around it. Only made where a question actually asks for a region:
+    # generated for every part it took the page from 2 MB to 13 MB, almost all
+    # of it pictures nobody would ever open.
+    wide_uri, wide_box = (_safe_crop(pdf_path, ink, pad=300.0)
+                          if wants_region else ("", [0.0, 0.0, 1.0, 1.0]))
+
+    return {
+        "mark": part.part_mark,
+        "identity": part.identity,
+        "own_mark": part.has_own_mark,
+        "kind": part.kind,
+        # The sheet number is the drawing, not an assembly. Presented as one it
+        # tells a reader that every plate belongs to something called 00007662,
+        # which is not a thing anybody builds.
+        "assembly": (part.assembly_mark
+                     if part.assembly_mark not in ("", sheet_id) else None),
+        "parent": part.parent_mark,
+        "designation": part.designation or "",
+        "type": part.part_type,
+        "qty": part.quantity,
+        "length": part.length_mm,
+        "svg": to_svg(part),
+        "crop": uri,
+        "box": list(box),
+        "wide": wide_uri,
+        "widebox": list(wide_box),
+        "holes": [
+            {"id": h.feature_id, "d": h.diameter_mm, "x": h.x_mm, "y": h.y_mm,
+             "face": h.face, "status": h.coordinate_status, "raw": h.raw_value,
+             "ink": list(h.ink) if h.ink else None}
+            for h in part.holes
+        ],
+        "cuts": [
+            {"id": c.cut_id, "end": c.end, "corner": c.corner,
+             "kind": c.kind, "radius": c.radius_mm,
+             "along": c.along_mm, "across": c.across_mm,
+             # The reader's own word for the leg, shown as the reader said it.
+             # The view it is drawn on is a layout decision; this is the fact.
+             "leg": (c.face or "").replace("_", " ").lower(),
+             "label": c.label, "raw": c.raw_value, "note": c.note,
+             "ink": list(c.ink) if c.ink else None}
+            for c in part.corner_cuts
+        ],
+        "ends": [
+            {"id": e.cut_id, "end": e.end, "angle": e.angle_deg,
+             "x": e.x_at_centre, "source": e.source,
+             "known": e.direction_read, "label": e.label,
+             "raw": e.raw_value, "note": e.note,
+             "ink": list(e.ink) if e.ink else None}
+            for e in part.end_cuts
+        ],
+        "questions": questions,
+    }
+
+
+_CSS = """
+:root{--bg:#f7f7f5;--ink:#1a1a18;--line:#c9c7c0;--pick:#c8102e;--soft:#6b6862;
+--panel:#fff;--warn:#7a4f00;--warnbg:#fdf3e0;--ok:#1d6b3f;--okbg:#e8f4ec;
+--teach:#1b4f8a;--teachbg:#e8f0f9}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+--bg:#16171a;--ink:#e9e8e4;--line:#3a3c41;--pick:#ff6b80;--soft:#9a978f;
+--panel:#1e2024;--warn:#e3b457;--warnbg:#2a2415;--ok:#6fd398;--okbg:#14261b;
+--teach:#7db4ec;--teachbg:#141f2c}}
+:root[data-theme="dark"]{--bg:#16171a;--ink:#e9e8e4;--line:#3a3c41;
+--pick:#ff6b80;--soft:#9a978f;--panel:#1e2024;--warn:#e3b457;--warnbg:#2a2415;
+--ok:#6fd398;--okbg:#14261b;--teach:#7db4ec;--teachbg:#141f2c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+font:14px/1.55 ui-sans-serif,-apple-system,"Segoe UI",system-ui,sans-serif}
+header{padding:12px 16px;border-bottom:1px solid var(--line);
+display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+h1{font-size:15px;margin:0;font-weight:650}
+.sub{color:var(--soft);font-size:12.5px}
+.wrap{display:grid;grid-template-columns:225px minmax(0,1fr) minmax(0,400px)}
+@media (max-width:980px){.wrap{grid-template-columns:1fr}
+nav,aside{max-height:none!important;border:0!important;
+border-bottom:1px solid var(--line)!important}}
+nav{border-right:1px solid var(--line);overflow:auto;
+max-height:calc(100vh - 49px)}
+nav button{display:block;width:100%;text-align:left;padding:7px 14px;border:0;
+background:none;color:var(--ink);font:inherit;cursor:pointer;
+border-bottom:1px solid var(--line)}
+nav button:hover{background:var(--panel)}
+nav button[aria-current="true"]{background:var(--panel);font-weight:650;
+box-shadow:inset 3px 0 0 var(--pick)}
+nav .mk{font-variant-numeric:tabular-nums}
+.badge{display:inline-block;font-size:11px;border-radius:9px;padding:0 7px;
+margin-top:3px}
+.badge.ask{background:var(--warnbg);color:var(--warn)}
+.badge.done{background:var(--okbg);color:var(--ok)}
+main{padding:16px;overflow:auto;min-width:0}
+aside{border-left:1px solid var(--line);padding:0;overflow:auto;
+max-height:calc(100vh - 49px);min-width:0}
+.pad{padding:16px}
+.viewscroll{overflow-x:auto;overflow-y:hidden;background:var(--panel);
+border:1px solid var(--line);border-radius:3px;max-width:100%}
+svg.part{display:block}
+.station{stroke:var(--soft);stroke-width:1}
+.stationlabel{fill:var(--soft);font:10px ui-monospace,monospace;
+text-anchor:middle}
+.stamp{fill:var(--ink);font:600 12px ui-monospace,monospace}
+.kind{display:inline-block;margin-left:7px;font:500 10.5px ui-sans-serif,
+system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;
+color:var(--soft);vertical-align:middle}
+h1 .kind{margin-left:9px}
+.outline{fill:none;stroke:var(--ink);stroke-width:1.1}
+.hole{fill:none;stroke:var(--ink);stroke-width:1.1;cursor:pointer}
+.hole:hover{stroke:var(--pick);stroke-width:2}
+.hole[data-on="1"]{fill:var(--pick);fill-opacity:.3;stroke:var(--pick);
+stroke-width:2.4}
+/* A clip is steel that goes away, so it is drawn as removed material rather
+   than as another line on the part: hatched out, not outlined. At the corner
+   of a rectangle an outline sits on top of the outline already there and
+   reads as nothing. */
+.cut{fill:var(--ink);fill-opacity:.17;stroke:var(--ink);stroke-width:1;
+stroke-dasharray:4 2;cursor:pointer}
+.cut:hover{fill-opacity:.3;stroke:var(--pick);stroke-width:1.8}
+.cut[data-on="1"]{fill:var(--pick);fill-opacity:.42;stroke:var(--pick);
+stroke-width:2.2;stroke-dasharray:none}
+/* A raked end: the wedge is what comes off, the heavier line is where the saw
+   goes. Drawn apart from a corner clip because they are different features -
+   one is dimensioned in two legs, the other is an angle. */
+.endcut{cursor:pointer}
+.endwedge{fill:var(--ink);fill-opacity:.1;stroke:none}
+.endplane{stroke:var(--ink);stroke-width:1.6}
+.endcut:hover .endwedge{fill-opacity:.24}
+.endcut:hover .endplane{stroke:var(--pick);stroke-width:2.2}
+.endcut[data-on="1"] .endwedge{fill:var(--pick);fill-opacity:.34}
+.endcut[data-on="1"] .endplane{stroke:var(--pick);stroke-width:2.8}
+.facelabel{fill:var(--soft);font:11px ui-monospace,monospace}
+table{border-collapse:collapse;width:100%;font-size:13px;
+font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:4px 8px 4px 0;border-bottom:1px solid var(--line)}
+th{color:var(--soft);font-weight:600}
+tr[data-id]{cursor:pointer}
+tr.on td{color:var(--pick);font-weight:650}
+.crop{width:100%;display:block;border:1px solid var(--line);border-radius:3px;
+background:#fff}
+.cropwrap{position:relative;margin:8px 0 4px}
+.mark{position:absolute;border:2px solid var(--pick);border-radius:2px;
+pointer-events:none;opacity:0;transition:opacity .1s}
+.mark[data-on="1"]{opacity:1}
+.picking .crop{cursor:crosshair}
+.picking{outline:2px solid var(--pick);outline-offset:3px;border-radius:4px}
+.sel{position:absolute;border:2px dashed var(--pick);
+background:rgba(200,16,46,.12);pointer-events:none}
+.pickbar{background:var(--warnbg);color:var(--warn);border-radius:4px;
+padding:9px 12px;margin:8px 0;font-size:13px;display:flex;gap:10px;
+align-items:center;flex-wrap:wrap}
+.pickbar button{padding:5px 10px;border:1px solid var(--warn);border-radius:4px;
+background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}
+.pickbar b{font-variant-numeric:tabular-nums}
+.editbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+margin:9px 0 2px;font-size:12.5px;color:var(--soft)}
+.editbar button{padding:5px 10px;border:1px solid var(--line);
+border-radius:4px;background:var(--panel);color:var(--ink);font:inherit;
+cursor:pointer}
+.editbar button:hover{border-color:var(--pick)}
+.editbar button[disabled]{opacity:.45;cursor:default}
+.editbar .on{border-color:var(--pick);color:var(--pick);font-weight:650}
+.hole[data-added="1"]{stroke-dasharray:3 2}
+.none{color:var(--soft);font-size:12.5px}
+h2{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;
+color:var(--soft);margin:18px 0 6px;font-weight:650}
+h2:first-child{margin-top:0}
+code{font:12px ui-monospace,monospace;color:var(--soft)}
+.ask{border-top:3px solid var(--warn);background:var(--panel);
+padding:14px 16px;border-bottom:1px solid var(--line)}
+.ask h3{margin:0 0 8px;font-size:14.5px;font-weight:650}
+.ask p{margin:0 0 8px;font-size:13px}
+.ask .cost{color:var(--warn)}
+.opts{display:flex;flex-direction:column;gap:7px;margin-top:11px}
+.opt{display:flex;gap:10px;align-items:flex-start;text-align:left;width:100%;
+padding:9px 11px;border:1px solid var(--line);border-radius:4px;
+background:var(--bg);color:var(--ink);font:inherit;cursor:pointer}
+.opt:hover{border-color:var(--pick)}
+.opt img{width:66px;height:auto;border:1px solid var(--line);border-radius:2px;
+background:#fff;flex:none}
+.opt b{display:block;font-weight:650;font-size:13px}
+.opt span{display:block;color:var(--soft);font-size:12px;margin-top:1px}
+.tag{display:inline-block;font-size:10.5px;border-radius:8px;padding:0 6px;
+margin-top:4px;background:var(--teachbg);color:var(--teach)}
+.done{border-top-color:var(--ok);background:var(--okbg)}
+.done .answer{color:var(--ok);font-weight:650;font-size:13px}
+.help{background:var(--panel);border:1px solid var(--line);border-radius:4px;
+padding:12px 14px;margin-bottom:14px;font-size:12.5px;color:var(--soft)}
+.readonly{background:var(--warnbg);color:var(--warn);border:1px solid var(--warn);
+border-radius:4px;padding:11px 14px;margin-bottom:14px;font-size:13px}
+.readonly b{display:block;margin-bottom:3px}
+.readonly code{display:inline-block;background:var(--bg);color:var(--ink);
+padding:2px 6px;border-radius:3px;margin-top:5px}
+.readonly button{margin-top:9px;padding:7px 12px;border:1px solid var(--warn);
+border-radius:4px;background:var(--bg);color:var(--ink);font:inherit;
+cursor:pointer}
+.readonly button:hover{border-color:var(--pick)}
+.readonly button[disabled]{opacity:.5;cursor:default}
+.help b{color:var(--ink)}
+.help ol{margin:6px 0 0;padding-left:18px}
+details>summary{cursor:pointer;color:var(--soft);font-size:12px;
+margin-top:8px}
+"""
+
+_JS = r"""
+const D = window.__PARTS__, SHEET = window.__SHEET__, LIVE = window.__LIVE__;
+let cur = 0, pick = null, given = {};
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g,
+  c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const key = (p, c) => p + '|' + c;
+
+function counts(p) {
+  const total = p.questions.length;
+  const done = p.questions.filter(q => given[key(p.mark, q.code)]).length;
+  return { total, done, left: total - done };
+}
+
+function nav() {
+  $('#nav').innerHTML = D.map((p, i) => {
+    const c = counts(p);
+    let badge = '';
+    if (c.total && c.left) badge =
+      '<div><span class="badge ask">' + c.left + ' to answer</span></div>';
+    else if (c.total) badge = '<div><span class="badge done">answered</span></div>';
+    const kind = p.kind;
+    return '<button data-i="' + i + '" aria-current="' + (i === cur) + '">' +
+      '<span class="mk">' + esc(p.identity) + '</span>' +
+      '<span class="kind">' + kind + '</span>' +
+      '<div class="sub">' + esc(p.designation) + ' &#215;' + p.qty + '</div>' +
+      badge + '</button>';
+  }).join('');
+}
+
+function askHTML(p, q) {
+  const a = given[key(p.mark, q.code)];
+  if (a) {
+    const chosen = q.options.find(o => o.key === a.option);
+    return '<div class="ask done"><h3>' + esc(q.heading) + '</h3>' +
+      '<p class="answer">Answered: ' + esc(chosen ? chosen.label : a.option) +
+      (a.value ? ' &#8212; ' + esc(a.value) : '') + '</p>' +
+      '<button class="opt" data-undo="' + esc(q.code) + '"><div><b>Change this answer</b>' +
+      '<span>The previous answer is kept in the record.</span></div></button></div>';
+  }
+  return '<div class="ask"><h3>' + esc(q.heading) + '</h3>' +
+    '<p>' + esc(q.happened) + '</p>' +
+    (q.costs ? '<p class="cost"><b>As it stands:</b> ' + esc(q.costs) + '</p>' : '') +
+    '<div class="opts">' + q.options.map(o =>
+      '<button class="opt" data-q="' + esc(q.code) + '" data-o="' + esc(o.key) +
+      '" data-t="' + (o.teaches ? 1 : 0) + '"' +
+      (o.picks_region ? ' data-pick="1"' : '') + '>' +
+      (o.crop ? '<img src="' + o.crop + '" alt="">' : '') +
+      '<div><b>' + esc(o.label) + '</b>' +
+      (o.detail ? '<span>' + esc(o.detail) + '</span>' : '') +
+      (o.teaches ? '<span class="tag">teaches a rule for every future sheet</span>' : '') +
+      '</div></button>').join('') + '</div>' +
+    '<details><summary>What the reader actually said</summary>' +
+    '<p><code>' + esc(q.raw) + '</code></p></details></div>';
+}
+
+function draw() {
+  const p = D[cur];
+  $('#views').innerHTML = '<div class="viewscroll">' + p.svg + '</div>';
+  $('#title').innerHTML = esc(p.identity) +
+    '<span class="kind">' + esc(p.kind) + ' mark</span>';
+  $('#meta').textContent =
+    [p.assembly ? 'in assembly ' + p.assembly : null,
+     p.own_mark ? null : 'no mark of its own on the sheet',
+     p.designation, p.type.toLowerCase().replace(/_/g, ' '),
+     '×' + p.qty,
+     p.length ? p.length + ' mm' : null,
+     p.parent ? 'inside ' + p.parent : null]
+    .filter(Boolean).join('  ·  ');
+
+  picking = null;
+  drawCrop(false);
+
+  $('#asks').innerHTML = p.questions.length
+    ? p.questions.map(q => askHTML(p, q)).join('')
+    : '<div class="pad"><p class="none">Nothing to decide on this part. ' +
+      'Everything drawn on the sheet was read and placed.</p></div>';
+
+  $('#holes').innerHTML = p.holes.length
+    ? '<table><thead><tr><th>id</th><th>&#216;</th><th>along</th>' +
+      '<th>across</th><th>face</th></tr></thead><tbody>' +
+      p.holes.map(h => '<tr data-id="' + h.id + '"><td>' + esc(h.id) +
+        '</td><td>' + esc(h.d) + '</td><td>' + esc(h.x) + '</td><td>' +
+        esc(h.y) + '</td><td>' + esc(h.face) + '</td></tr>').join('') +
+      '</tbody></table>'
+    : '<p class="none">No holes read on this part.</p>';
+
+  // Cuts get their own table rather than a line in the holes one: a clip is
+  // dimensioned along and across from an end, not from a datum, so its two
+  // numbers do not mean what the hole columns mean.
+  $('#cuts').innerHTML = p.cuts.length
+    ? '<table><thead><tr><th>end</th><th>edge</th><th>along</th>' +
+      '<th>across</th><th>leg</th></tr></thead><tbody>' +
+      p.cuts.map(c => '<tr data-id="' + c.id + '"><td>' + esc(c.end.toLowerCase()) +
+        '</td><td>' + esc(c.corner.toLowerCase()) + '</td><td>' + esc(c.along) +
+        '</td><td>' + esc(c.across) + '</td><td>' + esc(c.leg || '—') +
+        '</td></tr>').join('') + '</tbody></table>'
+    : '<p class="none">No clipped corners read on this part.</p>';
+
+  $('#ends').innerHTML = p.ends.length
+    ? '<table><thead><tr><th>end</th><th>off square</th><th>on the axis</th>' +
+      '<th>direction</th></tr></thead><tbody>' +
+      p.ends.map(e => '<tr data-id="' + e.id + '"><td>' + esc(e.end.toLowerCase()) +
+        '</td><td>' + esc(e.angle) + '&#176;</td><td>' + esc(e.x) +
+        '</td><td>' + (e.known ? esc(e.source.toLowerCase().replace(/_/g, ' '))
+                               : '<b>not read</b>') +
+        '</td></tr>').join('') + '</tbody></table>'
+    : '<p class="none">No raked or mitred end read on this part.</p>';
+
+  $('#ev').innerHTML = '';
+  editbar();
+  wire();
+}
+
+function select(id) {
+  pick = (pick === id) ? null : id;
+  document.querySelectorAll('[data-id]').forEach(e => {
+    if (e.tagName === 'TR') e.classList.toggle('on', e.dataset.id === pick);
+    else e.dataset.on = (e.dataset.id === pick) ? '1' : '0';
+  });
+  editbar();
+  const h = D[cur].holes.find(x => x.id === pick);
+  const k = D[cur].cuts.find(x => x.id === pick);
+  const e = D[cur].ends.find(x => x.id === pick);
+  $('#ev').innerHTML = h
+    ? '<h2>Read from</h2><p><code>' + esc(h.raw || '—') + '</code></p>' +
+      '<p class="none">' + esc(h.status || '') + '</p>'
+    : k
+    ? '<h2>Read from</h2><p><code>' + esc(k.raw || '—') + '</code></p>' +
+      '<p class="none">' + esc(k.note || '') + '</p>' +
+      // The leg is what was read; the view it is drawn on is not. Saying so
+      // here stops a reviewer taking the placement as a claim about the
+      // section, which is the one thing the reader did not establish.
+      (k.leg === 'second leg'
+        ? '<p class="none">The sheet details this leg separately; which face ' +
+          'of the section it is was not read, so it is drawn on the second ' +
+          'view.</p>' : '')
+    : e
+    ? '<h2>Read from</h2><p><code>' + esc(e.raw || '—') + '</code></p>' +
+      '<p class="none">' + esc(e.note || '') + '</p>' +
+      // The angle is corroborated; the direction is not read at all. Saying
+      // which is which is the whole value of showing this here.
+      (e.known ? '' :
+        '<p class="none"><b>Which flange the long side is on was not read.</b> ' +
+        'The angle is measured and agreed; the lean drawn here is the ' +
+        'a convention of the model. Flip it if the sheet says otherwise.</p>')
+    : '';
+
+  // A 9 m member is wider than the pane, so a feature selected from the table
+  // is usually off screen. Selecting it and leaving it there looks like
+  // nothing happened. Any drawn feature, not only a hole - a clip is at an
+  // end, which is the furthest off screen anything gets.
+  if (pick) {
+    const c = document.querySelector('.part [data-on="1"]');
+    const box = document.querySelector('.viewscroll');
+    if (c && box && box.scrollWidth > box.clientWidth) {
+      box.scrollTo({ left: c.getBBox().x - box.clientWidth / 2,
+                     behavior: 'smooth' });
+    }
+  }
+}
+
+// -- pointing at the drawing ---------------------------------------------
+//
+// A shortlist can only offer what the extractor found, and the whole reason
+// 1558 is being asked about is that it found nothing. So the answer for that
+// one is a place, not a choice: drag a box round the detail and the box is
+// the answer, in PDF points, which is the same coordinate space every piece
+// of evidence in the model already uses.
+
+let picking = null;   // { code, teaches }
+let adding = false;   // click a face to put a hole there
+
+// -- correcting a part ---------------------------------------------------
+//
+// These are corrections, not identifications: they settle one hole on one
+// part and teach nothing. Kept visibly apart from the question panel for
+// exactly that reason - a fix and a rule must never look like the same act.
+
+function editbar() {
+  const p = D[cur];
+  // What is selected decides what can be done to it. Offering "Move" on a
+  // clipped corner sends a hole correction naming a cut, which finds no hole
+  // and is quietly ignored - the reviewer sees a button, presses it, and
+  // nothing happens anywhere.
+  const cut = p.cuts.find(x => x.id === pick) || null;
+  const end = p.ends.find(x => x.id === pick) || null;
+  const has = pick !== null && !cut && !end;
+  $('#editbar').className = 'editbar';
+  $('#editbar').innerHTML = end
+    ? '<span>Correct this end:</span>' +
+      '<button id="ef">Flip which side is long</button>' +
+      '<button id="ea">Angle is ' + esc(end.angle) + '&#176;</button>' +
+      '<span class="none">' +
+      (end.known ? 'the direction came from the detailer'
+                 : 'the direction was never read - the sheet settles it') +
+      '</span>'
+    : cut
+    ? '<span>Correct this clip:</span>' +
+      '<button id="cr">Resize ' +
+      (cut.kind === 'RADIUS' ? 'R' + esc(cut.radius)
+                             : esc(cut.along) + ' &#215; ' + esc(cut.across)) +
+      '</button>' +
+      '<button id="cx">Not a clip &#8212; remove it</button>' +
+      '<span class="none">the corner is square, or the figures are wrong</span>'
+    : '<span>Correct this part:</span>' +
+      '<button id="mv"' + (has ? '' : ' disabled') + '>' +
+      (has ? 'Move ' + pick : 'Move a hole') + '</button>' +
+      '<button id="rm"' + (has ? '' : ' disabled') + '>' +
+      (has ? 'Remove ' + pick : 'Remove a hole') + '</button>' +
+      '<button id="ad" class="' + (adding ? 'on' : '') + '">' +
+      (adding ? 'Click a face to place it' : 'Add a hole') + '</button>' +
+      (has ? '' : '<span class="none">select a hole first</span>');
+
+  if (end) {
+    $('#ef').onclick = () => {
+      if (!window.confirm(
+        'Say the long side of the ' + end.end.toLowerCase() + ' end of ' +
+        p.mark + ' is on the other flange?')) return;
+      answer('END:' + pick, 'flip:' + pick, false, null);
+    };
+    $('#ea').onclick = () => {
+      const v = window.prompt(
+        'The ' + end.end.toLowerCase() + ' end is raked, off square by (deg):',
+        end.angle);
+      if (!v) return;
+      const a = parseFloat(v);
+      if (isNaN(a) || a < 0 || a >= 90) return;
+      answer('END:' + pick, 'rake:' + pick + '@' + a, false, null);
+    };
+    return;
+  }
+
+  if (cut) {
+    $('#cr').onclick = () => {
+      const v = window.prompt(
+        'The clip at the ' + cut.end.toLowerCase() + ' ' +
+        cut.corner.toLowerCase() + ' measures (along, across) in mm:',
+        cut.along + ', ' + cut.across);
+      if (!v) return;
+      const [a, b] = v.split(',').map(t => parseFloat(t));
+      if (isNaN(a) || isNaN(b) || a <= 0 || b <= 0) return;
+      answer('CUT:' + pick, 'resize:' + pick + '@' + a + ',' + b, false, null);
+    };
+    $('#cx').onclick = () => {
+      if (!window.confirm(
+        'Say the ' + cut.end.toLowerCase() + ' ' + cut.corner.toLowerCase() +
+        ' of ' + p.mark + ' is square, and this clip was misread?')) return;
+      answer('CUT:' + pick, 'remove:' + pick, false, null);
+    };
+    return;
+  }
+
+  $('#mv').onclick = () => {
+    const h = p.holes.find(x => x.id === pick);
+    const v = window.prompt(
+      'Move ' + pick + ' to (along, across) in mm:', h.x + ', ' + h.y);
+    if (!v) return;
+    const [x, y] = v.split(',').map(t => parseFloat(t));
+    if (isNaN(x) || isNaN(y)) return;
+    answer('HOLE', 'move:' + pick + '@' + x + ',' + y, false, null);
+  };
+  $('#rm').onclick = () => {
+    if (!window.confirm('Remove ' + pick + ' from ' + p.mark + '?')) return;
+    answer('HOLE', 'remove:' + pick, false, null);
+  };
+  $('#ad').onclick = () => { adding = !adding; editbar(); };
+}
+
+function addHoleAt(face, xmm, ymm) {
+  const dia = window.prompt(
+    'Diameter of the hole at ' + Math.round(xmm) + ', ' + Math.round(ymm) +
+    ' on face ' + face + '?');
+  if (!dia) return;
+  const d = parseFloat(dia);
+  if (isNaN(d)) return;
+  adding = false;
+  answer('HOLE', 'add:' + face + ',' + xmm.toFixed(1) + ',' +
+         ymm.toFixed(1) + ',' + d, false, null);
+}
+
+function startPicking(code, teaches) {
+  picking = { code, teaches };
+  drawCrop(true);
+  $('#crop').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function stopPicking() {
+  picking = null;
+  drawCrop(false);
+}
+
+function drawCrop(wide) {
+  const p = D[cur];
+  const src = wide ? p.wide : p.crop;
+  const box = wide ? p.widebox : p.box;
+  if (!src) {
+    $('#crop').innerHTML =
+      '<p class="none">No crop &#8212; this part carries no ink coordinates.</p>';
+    return;
+  }
+  const bar = wide
+    ? '<div class="pickbar"><span>Drag a box round the detail.</span>' +
+      '<b id="selsize"></b>' +
+      '<button id="cancelpick">Cancel</button></div>'
+    : '';
+  $('#crop').innerHTML = bar +
+    '<div class="cropwrap' + (wide ? ' picking' : '') + '" id="cw">' +
+    '<img class="crop" src="' + src + '" alt="the part as drawn on the sheet" ' +
+    'draggable="false">' +
+    (wide ? '' : p.holes.filter(h => h.ink).map(h => {
+      const k = h.ink;
+      return '<i class="mark" data-id="' + h.id + '" style="left:' +
+        (k[0]-box[0])/(box[2]-box[0])*100 + '%;top:' +
+        (k[1]-box[1])/(box[3]-box[1])*100 + '%;width:' +
+        (k[2]-k[0])/(box[2]-box[0])*100 + '%;height:' +
+        (k[3]-k[1])/(box[3]-box[1])*100 + '%"></i>';
+    }).join('')) + '</div>' +
+    (wide ? '' : '<p class="none">Red boxes are the ink each hole was read from.</p>');
+
+  if (wide) armPicker(box);
+}
+
+function armPicker(box) {
+  const wrap = $('#cw'), img = wrap.querySelector('img');
+  let sel = null, from = null;
+
+  const toPdf = (px, py) => {
+    const r = img.getBoundingClientRect();
+    return [box[0] + (px - r.left) / r.width * (box[2] - box[0]),
+            box[1] + (py - r.top) / r.height * (box[3] - box[1])];
+  };
+
+  wrap.onmousedown = e => {
+    e.preventDefault();
+    from = [e.clientX, e.clientY];
+    sel = document.createElement('i');
+    sel.className = 'sel';
+    wrap.appendChild(sel);
+  };
+  wrap.onmousemove = e => {
+    if (!from) return;
+    const r = wrap.getBoundingClientRect();
+    const x0 = Math.min(from[0], e.clientX) - r.left;
+    const y0 = Math.min(from[1], e.clientY) - r.top;
+    sel.style.left = x0 + 'px';
+    sel.style.top = y0 + 'px';
+    sel.style.width = Math.abs(e.clientX - from[0]) + 'px';
+    sel.style.height = Math.abs(e.clientY - from[1]) + 'px';
+    const a = toPdf(Math.min(from[0], e.clientX), Math.min(from[1], e.clientY));
+    const b = toPdf(Math.max(from[0], e.clientX), Math.max(from[1], e.clientY));
+    const el = $('#selsize');
+    if (el) el.textContent =
+      Math.round(b[0]-a[0]) + ' x ' + Math.round(b[1]-a[1]) + ' pt';
+  };
+  wrap.onmouseup = e => {
+    if (!from) return;
+    const a = toPdf(Math.min(from[0], e.clientX), Math.min(from[1], e.clientY));
+    const b = toPdf(Math.max(from[0], e.clientX), Math.max(from[1], e.clientY));
+    from = null;
+    // A stray click is not a region. Without this the answer becomes a box of
+    // nothing and the reader is told the detail is a point.
+    if (b[0] - a[0] < 4 || b[1] - a[1] < 4) { sel.remove(); return; }
+    const region = [a[0], a[1], b[0], b[1]].map(v => v.toFixed(1)).join(',');
+    const what = picking;
+    stopPicking();
+    answer(what.code, 'point_at_detail', what.teaches, region);
+  };
+  const c = $('#cancelpick');
+  if (c) c.onclick = stopPicking;
+}
+
+async function answer(code, option, teaches, value) {
+  const p = D[cur];
+  if (value === undefined) value = null;
+  if (option === 'type_value' || option === 'type_mark' ||
+      option === 'retype' || option === 'pick_diameter') {
+    value = window.prompt('Type the value:');
+    if (value === null) return;
+  }
+  given[key(p.mark, code)] = { option, value };
+  nav(); draw(); tally();
+  if (!LIVE) return;
+  try {
+    await fetch('/answer', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ part: p.mark, code, option, value, teaches })
+    });
+  } catch (e) {
+    $('#saved').textContent = 'not saved — the review server is not running';
+  }
+}
+
+function tally() {
+  let total = 0, done = 0;
+  D.forEach(p => { const c = counts(p); total += c.total; done += c.done; });
+  $('#tally').textContent = total
+    ? done + ' of ' + total + ' questions answered' : 'nothing outstanding';
+  const ex = $('#export');
+  if (ex) {
+    ex.disabled = done === 0;
+    ex.textContent = done
+      ? 'Download the ' + done + ' answer' + (done > 1 ? 's' : '') + ' made here'
+      : 'Download the answers made here';
+  }
+}
+
+function wire() {
+  document.querySelectorAll('.hole, .cut, tr[data-id]').forEach(
+    e => e.onclick = ev => { ev.stopPropagation(); select(e.dataset.id); });
+
+  // Placing a hole: the face view is true to scale in both directions, so a
+  // click on it is a position in millimetres and not an approximation.
+  document.querySelectorAll('g.face rect.outline').forEach(r => {
+    r.onclick = ev => {
+      if (!adding) return;
+      const svg = r.ownerSVGElement;
+      const pt = svg.createSVGPoint();
+      pt.x = ev.clientX; pt.y = ev.clientY;
+      const at = pt.matrixTransform(svg.getScreenCTM().inverse());
+      const box = r.getBBox();
+      const face = r.closest('g.face').dataset.face;
+      const scale = parseFloat(svg.dataset.scale);
+      addHoleAt(face, (at.x - box.x) / scale, (at.y - box.y) / scale);
+    };
+  });
+  document.querySelectorAll('.opt[data-q]').forEach(e => e.onclick = () => {
+    if (e.dataset.pick) startPicking(e.dataset.q, e.dataset.t === '1');
+    else answer(e.dataset.q, e.dataset.o, e.dataset.t === '1');
+  });
+  document.querySelectorAll('.opt[data-undo]').forEach(e => e.onclick = () => {
+    delete given[key(D[cur].mark, e.dataset.undo)]; nav(); draw(); tally();
+  });
+}
+
+$('#nav').onclick = e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  cur = +b.dataset.i; pick = null; nav(); draw();
+};
+
+function exportable() {
+  return Object.entries(given).map(([k, a]) => {
+    const [part, code] = k.split('|');
+    return { part, question: code, answered: a.option, value: a.value,
+             teaches: false, author: 'reviewer' };
+  });
+}
+
+if (!LIVE) {
+  $('#ro').hidden = false;
+  $('#export').onclick = () => {
+    const blob = new Blob([JSON.stringify(exportable(), null, 1)],
+                          { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = SHEET + '.answers.json';
+    a.click();
+  };
+}
+
+(async () => {
+  if (LIVE) {
+    try {
+      const prior = await (await fetch('/answers')).json();
+      prior.forEach(a => { given[a.part + '|' + a.question] =
+        { option: a.answered, value: a.value }; });
+    } catch (e) { /* no server - the page still reviews, it just cannot save */ }
+  }
+  nav(); draw(); tally();
+})();
+"""
+
+
+def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False) -> str:
+    """One page showing every part, with the open questions put as questions.
+
+    Parts needing a decision come first: the reader already knows which those
+    are, so a reviewer should never have to hunt for them.
+    """
+    order = sorted(sheet.parts,
+                   key=lambda p: (not p.open_questions, p.assembly_mark,
+                                  p.part_mark))
+    parts = [_payload(p, pdf_path, sheet.plate_details, sheet.parts,
+                      sheet.sheet_id) for p in order]
+    asking = sum(len(p["questions"]) for p in parts)
+    holes = sum(len(p.holes) for p in order)
+    cuts = sum(len(p.corner_cuts) for p in order)
+    ends = sum(len(p.end_cuts) for p in order)
+    saved = ("Answers are saved as you make them."
+             if live else
+             "Read-only — start the review server to save answers.")
+
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{html.escape(sheet.sheet_id)} review</title>
+<style>{_CSS}</style></head><body>
+<header>
+  <h1>{html.escape(sheet.sheet_id)}</h1>
+  <span class="sub">{len(order)} parts &#183; {holes} holes &#183;
+    {cuts} clipped corners &#183; {ends} raked ends &#183;
+    {asking} questions</span>
+  <span class="sub" id="tally"></span>
+  <span class="sub" id="saved">{saved}</span>
+</header>
+<div class="wrap">
+  <nav id="nav"></nav>
+  <main>
+    <div class="readonly" id="ro" hidden>
+      <b>This copy cannot save your answers.</b>
+      It is a file, not the tool. You can still read it and try answers out,
+      but nothing is recorded. To answer for real, run:
+      <code>py tools/review.py &lt;model.ifc&gt;</code>
+      <div><button id="export" disabled>Download the answers made here</button></div>
+    </div>
+    <div class="help">
+      <b>What you are looking at.</b> Each part is drawn flat, one view per
+      face, exactly as an NC file describes it &#8212; then the piece of the
+      drawing it was read from, underneath.
+      <ol>
+        <li>The list on the left is every part. Ones needing a decision are
+            first and say how many.</li>
+        <li>Click a hole, on the drawing or in the table, and it lights up in
+            all three places with the printed text it came from.</li>
+        <li>Clipped corners are shaded at the end they are cut from. Click one
+            to see which end and edge it bites into, and what it was read
+            from.</li>
+        <li>A raked end is drawn with the wedge that comes off and the line the
+            saw follows. Its angle is read and corroborated; which flange the
+            long side is on is not, so check it against the sheet.</li>
+        <li>The panel on the right asks what the reader could not settle.
+            Pick an option &#8212; some fix this part, some teach a rule that
+            applies to every sheet this issuer sends.</li>
+      </ol>
+    </div>
+    <h1 id="title"></h1>
+    <p class="sub" id="meta"></p>
+    <div id="views"></div>
+    <div id="editbar"></div>
+    <h2>As drawn on the sheet</h2>
+    <div id="crop"></div>
+  </main>
+  <aside>
+    <div id="asks"></div>
+    <div class="pad">
+      <h2>Holes</h2><div id="holes"></div>
+      <h2>Clipped corners</h2><div id="cuts"></div>
+      <h2>Raked ends</h2><div id="ends"></div>
+      <div id="ev"></div>
+    </div>
+  </aside>
+</div>
+<script>
+window.__PARTS__ = {json.dumps(parts)};
+window.__SHEET__ = {json.dumps(sheet.sheet_id)};
+window.__LIVE__ = {json.dumps(bool(live))};
+</script>
+<script>{_JS}</script>
+</body></html>"""
+
+
+def write(sheet: Sheet, out: str | Path, pdf_path: str | None = None,
+          live: bool = False) -> Path:
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(build(sheet, pdf_path, live), encoding="utf-8")
+    return out

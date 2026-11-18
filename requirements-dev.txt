@@ -1,0 +1,12 @@
+# Everything in requirements.txt, plus what only the tests and the one-off
+# build tools need. Not required to read a drawing or run the review tool.
+-r requirements.txt
+
+pytest==9.1.1          # the test suite
+pillow==12.3.0         # tools/render_glyphs.py - renders glyph shapes for naming
+xlrd==2.0.2            # tools/build_aisc_catalogue.py - one-off catalogue build
+
+# opencv-python is imported by src/raster_glyphs.py, which nothing currently
+# imports. Install it only if the raster-drawing path is brought back into use;
+# without it that one module will not import and its test skips.
+# opencv-python==5.0.0.93

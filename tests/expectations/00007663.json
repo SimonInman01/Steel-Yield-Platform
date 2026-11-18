@@ -1,0 +1,1221 @@
+{
+  "schema": "fabrication-expectations/2",
+  "sheet": "00007663",
+  "family": "eltel",
+  "source": "threat_extracted_C21. 00007663 Słup SC34 PNL - Człon VII - Elementy konstrukcyjne (1).pdf",
+  "source_sha256": "709a2e9d26082a2768a5725f3e24c5fd8c3118a94ce4e998b1a0836b4cfe82cb",
+  "totals": {
+    "parts": 30,
+    "holes": 183,
+    "outlines": 30,
+    "corner_cuts": 25,
+    "end_cuts": 0,
+    "instances": 128,
+    "unresolved_placements": 30
+  },
+  "assemblies": [
+    [
+      "00007663",
+      {
+        "quantity": 1,
+        "overall_length_mm": null,
+        "parts": 30
+      }
+    ]
+  ],
+  "parts": {
+    "1601": {
+      "designation": "BL18*180-206",
+      "part_type": "PLATE",
+      "quantity": 4,
+      "length_mm": 206.0,
+      "holes": 2,
+      "hole_faces": [
+        ["v", 2]
+      ],
+      "hole_positions": [
+        ["v", 132.6, 101.4, 26.0],
+        ["v", 166.1, 40.0, 26.0]
+      ],
+      "contours": [
+        ["C001", 5]
+      ],
+      "corner_cuts": [
+        {
+          "end": "START",
+          "corner": "BOTTOM",
+          "face": "PLATE",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 119.6,
+          "across_mm": 160.5
+        }
+      ],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "1602": {
+      "designation": "BL18*179-239",
+      "part_type": "PLATE",
+      "quantity": 4,
+      "length_mm": 239.0,
+      "holes": 2,
+      "hole_faces": [
+        ["v", 2]
+      ],
+      "hole_positions": [
+        ["v", 161.0, 80.7, 26.0],
+        ["v", 199.2, 139.4, 26.0]
+      ],
+      "contours": [
+        ["C001", 5]
+      ],
+      "corner_cuts": [
+        {
+          "end": "START",
+          "corner": "TOP",
+          "face": "PLATE",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 153.7,
+          "across_mm": 159.1
+        }
+      ],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "1603": {
+      "designation": "BL18*150-187",
+      "part_type": "PLATE",
+      "quantity": 4,
+      "length_mm": 187.0,
+      "holes": 3,
+      "hole_faces": [
+        ["v", 3]
+      ],
+      "hole_positions": [
+        ["v", 35.0, 35.1, 22.0],
+        ["v", 63.7, 87.8, 22.0],
+        ["v", 139.6, 119.9, 22.0]
+      ],
+      "contours": [
+        ["C001", 5]
+      ],
+      "corner_cuts": [
+        {
+          "end": "FINISH",
+          "corner": "BOTTOM",
+          "face": "PLATE",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 108.4,
+          "across_mm": 129.9
+        }
+      ],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "1604": {
+      "designation": "BL18*149-268",
+      "part_type": "PLATE",
+      "quantity": 4,
+      "length_mm": 268.0,
+      "holes": 3,
+      "hole_faces": [
+        ["v", 3]
+      ],
+      "hole_positions": [
+        ["v", 149.9, 63.7, 22.0],
+        ["v", 182.6, 114.0, 22.0],
+        ["v", 227.6, 30.0, 22.0]
+      ],
+      "contours": [
+        ["C001", 6]
+      ],
+      "corner_cuts": [
+        {
+          "end": "FINISH",
+          "corner": "TOP",
+          "face": "PLATE",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 50.4,
+          "across_mm": 129.0
+        },
+        {
+          "end": "START",
+          "corner": "TOP",
+          "face": "PLATE",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 139.8,
+          "across_mm": 129.1
+        }
+      ],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "1605": {
+      "designation": "BL8*100-213",
+      "part_type": "PLATE",
+      "quantity": 4,
+      "length_mm": 213.0,
+      "holes": 1,
+      "hole_faces": [
+        ["v", 1]
+      ],
+      "hole_positions": [
+        ["v", 106.7, 30.0, 18.0]
+      ],
+      "contours": [
+        ["C001", 6]
+      ],
+      "corner_cuts": [
+        {
+          "end": "FINISH",
+          "corner": "BOTTOM",
+          "face": "PLATE",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 13.8,
+          "across_mm": 14.2
+        },
+        {
+          "end": "FINISH",
+          "corner": "TOP",
+          "face": "PLATE",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 85.1,
+          "across_mm": 85.8
+        },
+        {
+          "end": "START",
+          "corner": "BOTTOM",
+          "face": "PLATE",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 14.2,
+          "across_mm": 14.1
+        },
+        {
+          "end": "START",
+          "corner": "TOP",
+          "face": "PLATE",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 85.6,
+          "across_mm": 85.9
+        }
+      ],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "1606": {
+      "designation": "BL8*100-454",
+      "part_type": "PLATE",
+      "quantity": 2,
+      "length_mm": 454.0,
+      "holes": 2,
+      "hole_faces": [
+        ["v", 2]
+      ],
+      "hole_positions": [
+        ["v", 157.2, 40.0, 22.0],
+        ["v", 297.2, 40.0, 22.0]
+      ],
+      "contours": [
+        ["C001", 6]
+      ],
+      "corner_cuts": [
+        {
+          "end": "FINISH",
+          "corner": "BOTTOM",
+          "face": "PLATE",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 89.6,
+          "across_mm": 90.0
+        },
+        {
+          "end": "START",
+          "corner": "BOTTOM",
+          "face": "PLATE",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 90.0,
+          "across_mm": 90.0
+        }
+      ],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "1608": {
+      "designation": "BL8*100-394",
+      "part_type": "PLATE",
+      "quantity": 2,
+      "length_mm": 394.0,
+      "holes": 2,
+      "hole_faces": [
+        ["v", 2]
+      ],
+      "hole_positions": [
+        ["v", 127.1, 40.0, 22.0],
+        ["v", 267.1, 40.0, 22.0]
+      ],
+      "contours": [
+        ["C001", 6]
+      ],
+      "corner_cuts": [
+        {
+          "end": "FINISH",
+          "corner": "BOTTOM",
+          "face": "PLATE",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 89.9,
+          "across_mm": 90.0
+        },
+        {
+          "end": "START",
+          "corner": "BOTTOM",
+          "face": "PLATE",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 90.0,
+          "across_mm": 90.0
+        }
+      ],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "1609": {
+      "designation": "BL6*62-130",
+      "part_type": "PLATE",
+      "quantity": 4,
+      "length_mm": 130.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["C001", 6]
+      ],
+      "corner_cuts": [
+        {
+          "end": "FINISH",
+          "corner": "BOTTOM",
+          "face": "PLATE",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 6.4,
+          "across_mm": 7.2
+        },
+        {
+          "end": "FINISH",
+          "corner": "TOP",
+          "face": "PLATE",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 57.5,
+          "across_mm": 54.8
+        },
+        {
+          "end": "START",
+          "corner": "BOTTOM",
+          "face": "PLATE",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 6.9,
+          "across_mm": 7.2
+        },
+        {
+          "end": "START",
+          "corner": "TOP",
+          "face": "PLATE",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 58.0,
+          "across_mm": 54.8
+        }
+      ],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "624": {
+      "designation": "BL10*315-454",
+      "part_type": "PLATE",
+      "quantity": 2,
+      "length_mm": 454.0,
+      "holes": 10,
+      "hole_faces": [
+        ["v", 10]
+      ],
+      "hole_positions": [
+        ["v", 45.0, 45.0, 26.0],
+        ["v", 45.0, 270.1, 26.0],
+        ["v", 104.5, 81.8, 26.0],
+        ["v", 104.5, 233.3, 26.0],
+        ["v", 164.1, 118.6, 26.0],
+        ["v", 290.3, 196.5, 26.0],
+        ["v", 349.9, 81.8, 26.0],
+        ["v", 349.9, 233.3, 26.0],
+        ["v", 409.4, 45.0, 26.0],
+        ["v", 409.4, 270.1, 26.0]
+      ],
+      "contours": [
+        ["C001", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "626": {
+      "designation": "BL10*274-394",
+      "part_type": "PLATE",
+      "quantity": 2,
+      "length_mm": 394.0,
+      "holes": 10,
+      "hole_faces": [
+        ["v", 10]
+      ],
+      "hole_positions": [
+        ["v", 40.0, 40.0, 22.0],
+        ["v", 40.0, 234.1, 22.0],
+        ["v", 91.1, 71.5, 22.0],
+        ["v", 91.1, 202.5, 22.0],
+        ["v", 142.1, 171.0, 22.0],
+        ["v", 252.1, 103.0, 22.0],
+        ["v", 303.2, 71.5, 22.0],
+        ["v", 303.2, 202.5, 22.0],
+        ["v", 354.2, 40.0, 22.0],
+        ["v", 354.2, 234.1, 22.0]
+      ],
+      "contours": [
+        ["C001", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "627": {
+      "designation": "BL24*210-605",
+      "part_type": "PLATE",
+      "quantity": 8,
+      "length_mm": 605.0,
+      "holes": 10,
+      "hole_faces": [
+        ["v", 10]
+      ],
+      "hole_positions": [
+        ["v", 50.0, 70.0, 33.0],
+        ["v", 100.0, 140.0, 33.0],
+        ["v", 150.0, 70.0, 33.0],
+        ["v", 200.0, 140.0, 33.0],
+        ["v", 250.0, 70.0, 33.0],
+        ["v", 355.0, 140.0, 33.0],
+        ["v", 405.0, 70.0, 33.0],
+        ["v", 454.9, 140.0, 33.0],
+        ["v", 504.9, 70.0, 33.0],
+        ["v", 554.9, 140.0, 33.0]
+      ],
+      "contours": [
+        ["C001", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "628": {
+      "designation": "BL18*50-50",
+      "part_type": "PLATE",
+      "quantity": 4,
+      "length_mm": 50.0,
+      "holes": 1,
+      "hole_faces": [
+        ["v", 1]
+      ],
+      "hole_positions": [
+        ["v", 25.0, 25.0, 22.0]
+      ],
+      "contours": [
+        ["C001", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "L100*8..3773": {
+      "designation": "L100*8..3773",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 2,
+      "length_mm": 3773.0,
+      "holes": 7,
+      "hole_faces": [
+        ["v", 7]
+      ],
+      "hole_positions": [
+        ["v", 40.0, 49.9, 26.0],
+        ["v", 110.0, 49.9, 26.0],
+        ["v", 1801.0, 60.0, 18.0],
+        ["v", 1891.0, 60.0, 18.0],
+        ["v", 1971.0, 60.0, 13.0],
+        ["v", 3663.0, 49.9, 26.0],
+        ["v", 3733.0, 49.9, 26.0]
+      ],
+      "contours": [
+        ["LEG2", 5],
+        ["OUT", 5]
+      ],
+      "corner_cuts": [
+        {
+          "end": "FINISH",
+          "corner": "TOE",
+          "face": "DRILLED_LEG",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 19.9,
+          "across_mm": 20.1
+        },
+        {
+          "end": "FINISH",
+          "corner": "HEEL",
+          "face": "SECOND_LEG",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 49.9,
+          "across_mm": 49.9
+        }
+      ],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "L100*8..4282": {
+      "designation": "L100*8..4282",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 2,
+      "length_mm": 4282.0,
+      "holes": 7,
+      "hole_faces": [
+        ["v", 7]
+      ],
+      "hole_positions": [
+        ["v", 40.0, 42.0, 26.0],
+        ["v", 110.0, 42.0, 26.0],
+        ["v", 1943.0, 42.0, 13.0],
+        ["v", 2023.0, 42.0, 18.0],
+        ["v", 2113.0, 42.0, 18.0],
+        ["v", 4139.0, 42.0, 26.0],
+        ["v", 4242.0, 42.0, 26.0]
+      ],
+      "contours": [
+        ["OUT", 5]
+      ],
+      "corner_cuts": [
+        {
+          "end": "START",
+          "corner": "HEEL",
+          "face": "DRILLED_LEG",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 19.9,
+          "across_mm": 19.9
+        }
+      ],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "L100*8..8264": {
+      "designation": "L100*8..8264",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 2,
+      "length_mm": 8264.0,
+      "holes": 16,
+      "hole_faces": [
+        ["v", 16]
+      ],
+      "hole_positions": [
+        ["v", 40.0, 50.0, 26.0],
+        ["v", 110.0, 50.0, 26.0],
+        ["v", 1801.0, 60.0, 18.0],
+        ["v", 1891.0, 60.0, 18.0],
+        ["v", 1971.0, 60.0, 13.0],
+        ["v", 3663.0, 50.0, 26.0],
+        ["v", 3733.0, 50.0, 26.0],
+        ["v", 3803.0, 50.0, 26.0],
+        ["v", 3952.0, 50.0, 26.0],
+        ["v", 4022.0, 50.0, 26.0],
+        ["v", 4092.0, 50.0, 26.0],
+        ["v", 5924.0, 50.0, 13.0],
+        ["v", 6004.0, 50.0, 18.0],
+        ["v", 6094.0, 50.0, 18.0],
+        ["v", 8120.0, 50.0, 26.0],
+        ["v", 8224.0, 50.0, 26.0]
+      ],
+      "contours": [
+        ["LEG2", 5],
+        ["OUT", 4]
+      ],
+      "corner_cuts": [
+        {
+          "end": "FINISH",
+          "corner": "HEEL",
+          "face": "SECOND_LEG",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 50.1,
+          "across_mm": 49.9
+        }
+      ],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "L100*8..8660": {
+      "designation": "L100*8..8660",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 4,
+      "length_mm": 8660.0,
+      "holes": 11,
+      "hole_faces": [
+        ["v", 11]
+      ],
+      "hole_positions": [
+        ["v", 40.0, 49.9, 26.0],
+        ["v", 136.0, 49.9, 26.0],
+        ["v", 2136.0, 60.0, 18.0],
+        ["v", 2226.0, 60.0, 18.0],
+        ["v", 2306.0, 60.0, 13.0],
+        ["v", 4317.0, 49.9, 22.0],
+        ["v", 6467.0, 49.9, 13.0],
+        ["v", 6547.0, 49.9, 18.0],
+        ["v", 6637.0, 49.9, 18.0],
+        ["v", 8550.0, 49.9, 26.0],
+        ["v", 8620.0, 49.9, 26.0]
+      ],
+      "contours": [
+        ["LEG2", 4],
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "L250*18..9020": {
+      "designation": "L250*18..9020",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 2,
+      "length_mm": 9020.0,
+      "holes": 35,
+      "hole_faces": [
+        ["v", 35]
+      ],
+      "hole_positions": [
+        ["v", 50.0, 110.0, 33.0],
+        ["v", 100.0, 180.0, 33.0],
+        ["v", 150.0, 110.0, 33.0],
+        ["v", 200.0, 180.0, 33.0],
+        ["v", 250.0, 110.0, 33.0],
+        ["v", 421.0, 159.9, 22.0],
+        ["v", 1148.0, 159.9, 22.0],
+        ["v", 1167.0, 39.9, 18.0],
+        ["v", 1875.0, 159.9, 22.0],
+        ["v", 2200.0, 39.9, 18.0],
+        ["v", 2290.0, 39.9, 18.0],
+        ["v", 2597.0, 159.9, 22.0],
+        ["v", 3314.0, 159.9, 22.0],
+        ["v", 3323.0, 39.9, 18.0],
+        ["v", 4031.0, 159.9, 22.0],
+        ["v", 4401.0, 39.9, 26.0],
+        ["v", 4460.0, 125.1, 26.0],
+        ["v", 4560.0, 125.1, 26.0],
+        ["v", 4604.0, 39.9, 26.0],
+        ["v", 4758.0, 159.9, 22.0],
+        ["v", 5495.0, 159.9, 22.0],
+        ["v", 5693.0, 39.9, 18.0],
+        ["v", 6232.0, 159.9, 22.0],
+        ["v", 6726.0, 39.9, 18.0],
+        ["v", 6816.0, 39.9, 18.0],
+        ["v", 6964.0, 159.9, 22.0],
+        ["v", 7691.0, 159.9, 22.0],
+        ["v", 7850.0, 39.9, 18.0],
+        ["v", 8418.0, 159.9, 22.0],
+        ["v", 8720.0, 80.0, 33.0],
+        ["v", 8770.0, 159.9, 33.0],
+        ["v", 8820.0, 80.0, 33.0],
+        ["v", 8870.0, 159.9, 33.0],
+        ["v", 8920.0, 80.0, 33.0],
+        ["v", 8970.0, 159.9, 33.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "L50*4..2112": {
+      "designation": "L50*4..2112",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 8,
+      "length_mm": 2112.0,
+      "holes": 2,
+      "hole_faces": [
+        ["v", 2]
+      ],
+      "hole_positions": [
+        ["v", 20.0, 25.0, 13.0],
+        ["v", 2092.0, 25.0, 13.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "L50*4..2117": {
+      "designation": "L50*4..2117",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 8,
+      "length_mm": 2117.0,
+      "holes": 2,
+      "hole_faces": [
+        ["v", 2]
+      ],
+      "hole_positions": [
+        ["v", 20.0, 25.0, 13.0],
+        ["v", 2097.0, 25.0, 13.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "L60*4..2115": {
+      "designation": "L60*4..2115",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 8,
+      "length_mm": 2115.0,
+      "holes": 2,
+      "hole_faces": [
+        ["v", 2]
+      ],
+      "hole_positions": [
+        ["v", 25.0, 29.9, 18.0],
+        ["v", 2090.0, 29.9, 18.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "L60*4..2141": {
+      "designation": "L60*4..2141",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 8,
+      "length_mm": 2141.0,
+      "holes": 2,
+      "hole_faces": [
+        ["v", 2]
+      ],
+      "hole_positions": [
+        ["v", 25.0, 30.1, 18.0],
+        ["v", 2115.0, 30.1, 18.0]
+      ],
+      "contours": [
+        ["LEG2", 4],
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "L60*4..2474": {
+      "designation": "L60*4..2474",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 4,
+      "length_mm": 2474.0,
+      "holes": 2,
+      "hole_faces": [
+        ["v", 2]
+      ],
+      "hole_positions": [
+        ["v", 25.0, 26.1, 18.0],
+        ["v", 2449.0, 26.1, 18.0]
+      ],
+      "contours": [
+        ["LEG2", 4],
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "L60*5..1716": {
+      "designation": "L60*5..1716",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 8,
+      "length_mm": 1716.0,
+      "holes": 2,
+      "hole_faces": [
+        ["v", 2]
+      ],
+      "hole_positions": [
+        ["v", 25.0, 30.1, 18.0],
+        ["v", 1691.0, 30.1, 18.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "L60*5..1718": {
+      "designation": "L60*5..1718",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 8,
+      "length_mm": 1718.0,
+      "holes": 2,
+      "hole_faces": [
+        ["v", 2]
+      ],
+      "hole_positions": [
+        ["v", 25.0, 29.9, 18.0],
+        ["v", 1693.0, 29.9, 18.0]
+      ],
+      "contours": [
+        ["LEG2", 4],
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "L60*5..1835": {
+      "designation": "L60*5..1835",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 8,
+      "length_mm": 1835.0,
+      "holes": 2,
+      "hole_faces": [
+        ["v", 2]
+      ],
+      "hole_positions": [
+        ["v", 25.0, 29.9, 18.0],
+        ["v", 1810.0, 29.9, 18.0]
+      ],
+      "contours": [
+        ["LEG2", 4],
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "L75*5..3991": {
+      "designation": "L75*5..3991",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 2,
+      "length_mm": 3991.0,
+      "holes": 4,
+      "hole_faces": [
+        ["v", 4]
+      ],
+      "hole_positions": [
+        ["v", 35.0, 37.5, 18.0],
+        ["v", 145.0, 37.5, 22.0],
+        ["v", 3846.0, 37.5, 22.0],
+        ["v", 3956.0, 37.5, 18.0]
+      ],
+      "contours": [
+        ["LEG2", 4],
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "L90*7..3802": {
+      "designation": "L90*7..3802",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 2,
+      "length_mm": 3802.0,
+      "holes": 7,
+      "hole_faces": [
+        ["v", 7]
+      ],
+      "hole_positions": [
+        ["v", 35.0, 45.0, 22.0],
+        ["v", 95.0, 45.0, 22.0],
+        ["v", 1815.0, 54.9, 18.0],
+        ["v", 1905.0, 54.9, 18.0],
+        ["v", 1985.0, 54.9, 13.0],
+        ["v", 3707.0, 45.0, 22.0],
+        ["v", 3767.0, 45.0, 22.0]
+      ],
+      "contours": [
+        ["LEG2", 5],
+        ["OUT", 5]
+      ],
+      "corner_cuts": [
+        {
+          "end": "FINISH",
+          "corner": "TOE",
+          "face": "DRILLED_LEG",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 20.1,
+          "across_mm": 20.1
+        },
+        {
+          "end": "FINISH",
+          "corner": "HEEL",
+          "face": "SECOND_LEG",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 50.1,
+          "across_mm": 50.1
+        }
+      ],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "L90*7..4292": {
+      "designation": "L90*7..4292",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 2,
+      "length_mm": 4292.0,
+      "holes": 7,
+      "hole_faces": [
+        ["v", 7]
+      ],
+      "hole_positions": [
+        ["v", 35.0, 45.0, 22.0],
+        ["v", 95.0, 45.0, 22.0],
+        ["v", 1957.0, 45.0, 13.0],
+        ["v", 2037.0, 45.0, 18.0],
+        ["v", 2127.0, 45.0, 18.0],
+        ["v", 4153.0, 45.0, 22.0],
+        ["v", 4257.0, 45.0, 22.0]
+      ],
+      "contours": [
+        ["OUT", 5]
+      ],
+      "corner_cuts": [
+        {
+          "end": "START",
+          "corner": "HEEL",
+          "face": "DRILLED_LEG",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 19.9,
+          "across_mm": 19.9
+        }
+      ],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "L90*7..8273": {
+      "designation": "L90*7..8273",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 2,
+      "length_mm": 8273.0,
+      "holes": 16,
+      "hole_faces": [
+        ["v", 16]
+      ],
+      "hole_positions": [
+        ["v", 35.0, 45.0, 22.0],
+        ["v", 95.0, 45.0, 22.0],
+        ["v", 1815.0, 54.9, 18.0],
+        ["v", 1905.0, 54.9, 18.0],
+        ["v", 1985.0, 54.9, 13.0],
+        ["v", 3707.0, 45.0, 22.0],
+        ["v", 3767.0, 45.0, 22.0],
+        ["v", 3827.0, 45.0, 22.0],
+        ["v", 3956.0, 45.0, 22.0],
+        ["v", 4016.0, 45.0, 22.0],
+        ["v", 4076.0, 45.0, 22.0],
+        ["v", 5939.0, 45.0, 13.0],
+        ["v", 6019.0, 45.0, 18.0],
+        ["v", 6109.0, 45.0, 18.0],
+        ["v", 8135.0, 45.0, 22.0],
+        ["v", 8238.0, 45.0, 22.0]
+      ],
+      "contours": [
+        ["LEG2", 5],
+        ["OUT", 4]
+      ],
+      "corner_cuts": [
+        {
+          "end": "FINISH",
+          "corner": "HEEL",
+          "face": "SECOND_LEG",
+          "kind": "CHAMFER",
+          "radius_mm": null,
+          "along_mm": 45.2,
+          "across_mm": 45.0
+        }
+      ],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "L90*8..8671": {
+      "designation": "L90*8..8671",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 4,
+      "length_mm": 8671.0,
+      "holes": 11,
+      "hole_faces": [
+        ["v", 11]
+      ],
+      "hole_positions": [
+        ["v", 35.0, 45.0, 22.0],
+        ["v", 131.0, 45.0, 22.0],
+        ["v", 2131.0, 55.1, 18.0],
+        ["v", 2221.0, 55.1, 18.0],
+        ["v", 2301.0, 55.1, 13.0],
+        ["v", 4312.0, 45.0, 22.0],
+        ["v", 6462.0, 45.0, 13.0],
+        ["v", 6542.0, 45.0, 18.0],
+        ["v", 6632.0, 45.0, 18.0],
+        ["v", 8576.0, 45.0, 22.0],
+        ["v", 8636.0, 45.0, 22.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "UNRESOLVED_ON_THIS_SHEET",
+      "instances": [
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0]
+      ]
+    }
+  },
+  "corroborated": {
+    "corner_cuts": "each clip matches the dimension printed beside it on the sheet (20, 45, 50 and 75 mm)"
+  },
+  "known_open": {
+    "placement": "the ELTEL reader does not place parts along the member at all - every part is UNRESOLVED_ON_THIS_SHEET and its instances are padded at the datum, so the zeros here are a count, not a position"
+  }
+}

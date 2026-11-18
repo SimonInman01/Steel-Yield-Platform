@@ -1,0 +1,56 @@
+{
+  "schema": "fabrication-expectations/2",
+  "sheet": "SP7",
+  "family": "merk",
+  "source": "Merk SP7 - MERK.pdf",
+  "source_sha256": "7c5be2008e5aa9bc680515acea98180771e2ee1932a19779a93384faed942928",
+  "totals": {
+    "parts": 1,
+    "holes": 6,
+    "outlines": 1,
+    "corner_cuts": 0,
+    "end_cuts": 0,
+    "instances": 1,
+    "unresolved_placements": 0
+  },
+  "assemblies": [
+    [
+      "SP7",
+      {
+        "quantity": 1,
+        "overall_length_mm": 286.0,
+        "parts": 1
+      }
+    ]
+  ],
+  "parts": {
+    "SP7": {
+      "designation": "PLT10*150",
+      "part_type": "PLATE",
+      "quantity": 1,
+      "length_mm": 286.0,
+      "holes": 6,
+      "hole_faces": [
+        ["v", 6]
+      ],
+      "hole_positions": [
+        ["v", 63.0, 25.0, 18.0],
+        ["v", 63.0, 125.0, 18.0],
+        ["v", 143.0, 25.0, 18.0],
+        ["v", 143.0, 125.0, 18.0],
+        ["v", 223.0, 25.0, 18.0],
+        ["v", 223.0, 125.0, 18.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "placement_status": "VALIDATED",
+      "instances": [
+        [0.0, 0.0, 0.0]
+      ]
+    }
+  }
+}
