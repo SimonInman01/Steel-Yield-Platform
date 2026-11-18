@@ -132,8 +132,14 @@ def written(sheet):
 
 
 def test_the_sub_assembly_is_its_own_assembly_in_the_file(written):
+    """576 holds 1556 and 1558, so it is an assembly and is written as one.
+
+    00007662 is not. It is the drawing these were detailed on, and an
+    assembly of that name is a thing nobody builds - see
+    tests/test_ifc_assemblies_only.py.
+    """
     names = {a.Name for a in written.by_type("IfcElementAssembly")}
-    assert names == {"00007662", "576"}
+    assert names == {"576"}
 
 
 def _under(f, name):
@@ -165,8 +171,23 @@ def test_no_element_hangs_under_two_parents(written):
     assert [k for k, v in seen.items() if v > 1] == []
 
 
-def test_the_top_assembly_does_not_also_list_the_nested_parts(written):
-    top = _under(written, "00007662")
-    assert "1556" not in top and "1558" not in top
-    assert "576" in top          # the nest itself, not the plate inside it
-    assert "578" in top          # a standalone plate still hangs at the top
+def test_a_nested_part_is_not_also_loose(written):
+    """There is no top assembly now, so the rule has to hold without one.
+
+    1556 and 1558 belong to 576 and must appear nowhere else; 578 belongs to
+    nothing and must still be in the file in its own right, not dropped for
+    want of an assembly to sit in.
+    """
+    aggregated = {o.Name.rsplit("-", 1)[0]
+                  for r in written.by_type("IfcRelAggregates")
+                  for o in r.RelatedObjects}
+    assert {"1556", "1558"} <= aggregated
+    assert "578" not in aggregated, "a loose plate is not inside anything"
+
+    named = {e.Name.rsplit("-", 1)[0] for e in written.by_type("IfcPlate")}
+    assert "578" in named, "the loose plate has gone missing entirely"
+    held = {r.RelatingObject.Name
+            for r in written.by_type("IfcRelAggregates")
+            for o in r.RelatedObjects
+            if o.Name.rsplit("-", 1)[0] in ("1556", "1558")}
+    assert held == {"576"}

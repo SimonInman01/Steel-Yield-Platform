@@ -717,10 +717,32 @@ class FmvWriter:
                 ("End", cut.end, "label"),
                 ("Corner", cut.corner, "label"),
                 ("Face", cut.face, "label"),
+                # A chamfer is sawn or sheared, a radius is profiled. Without
+                # these two the two operations write identically and SP6's
+                # printed R15 arrives as a square clip.
+                ("Relief", cut.kind, "label"),
+                ("Radius", cut.radius_mm, "length"),
                 ("AlongMember", cut.along_mm, "length"),
                 ("AcrossEdge", cut.across_mm, "length"),
                 ("SourceOfRecord", cut.source, "label"),
                 ("Evidence", cut.evidence.raw_value if cut.evidence else None, "label"),
+            ])
+
+        # A notch is a different operation again: material taken out of an
+        # edge with full-width part either side of it, which on a member is
+        # the web cut back against the flange so the beam fits past another.
+        for n, nch in enumerate(part.features.notch_features or [], 1):
+            self._pset(element, f"Pset_FabricationNotch_{n:02d}", [
+                ("Edge", nch.edge, "label"),
+                ("Face", nch.face, "label"),
+                # Measured along the edge that is bitten, so on a flange this
+                # runs along the member and on an end it runs across it.
+                ("StartAlongEdge", nch.start_mm, "length"),
+                ("LengthAlongEdge", nch.length_mm, "length"),
+                ("DepthIntoPart", nch.depth_mm, "length"),
+                ("Radius", nch.radius_mm, "length"),
+                ("SourceOfRecord", nch.source, "label"),
+                ("Evidence", nch.evidence.raw_value if nch.evidence else None, "label"),
             ])
 
         self._pset(element, "Pset_FabricationIdentity", [
@@ -1131,22 +1153,81 @@ class FmvWriter:
         return out
 
     # ------------------------------------------------------------------
+    @staticmethod
+    def _is_assembly(asm, sheet) -> bool:
+        """Whether this is a thing somebody builds, or just a row of parts.
+
+        An ``IfcElementAssembly`` says "these pieces are welded or bolted into
+        one item that leaves the shop together". Two cases in the model are
+        not that and were being written as one anyway:
+
+        **The sheet.** A drawing that details twenty loose angles has them all
+        under its own number, so the IFC claimed every angle belonged to an
+        assembly called 00007662 - which is a drawing, not a thing anybody
+        builds.
+
+        **A single piece.** SP6 is one plate. Wrapping it in an assembly of
+        one adds a level of nesting that says nothing and has to be clicked
+        through in every viewer.
+
+        Loose parts stay standalone and are grouped by the project number
+        instead, which is the only thing they genuinely have in common.
+        """
+        mark = (asm.assembly_mark or "").strip()
+        if mark and mark == (sheet.sheet_id or "").strip():
+            return False
+        pieces = [p for p in asm.parts if not p.parent_mark]
+        if len(asm.parts) <= 1:
+            return False
+        return len(pieces) > 1 or any(p.parent_mark for p in asm.parts)
+
+    def _group_loose(self, loose: list) -> None:
+        """Gather the standalone parts under the project number.
+
+        Not an assembly and not a spatial storey: an ``IfcGroup`` says these
+        belong together administratively without claiming they are assembled
+        together, which is exactly the relationship a job number describes.
+        """
+        if not loose:
+            return
+        name = (self.p.project_number or self.p.project_name or "").strip()
+        if not name:
+            # Standalone is still right - they are loose parts and they are
+            # written as such. They simply have nothing to be grouped by, and
+            # saying so beats grouping them under the drawing number, which
+            # would claim they belong to a thing nobody builds.
+            self.p.warnings.append(
+                f"LOOSE_PARTS_UNGROUPED: {len(loose)} standalone part(s) are "
+                f"written in their own right, but the title block gives no "
+                f"project number to group them by")
+            return
+        group = self.f.create_entity(
+            "IfcGroup", GlobalId=_guid(), OwnerHistory=self.owner,
+            Name=name, Description="Loose parts on this project - standalone "
+                                   "items, grouped by project number only")
+        self.f.create_entity(
+            "IfcRelAssignsToGroup", GlobalId=_guid(), OwnerHistory=self.owner,
+            Name="ProjectLooseParts", RelatedObjects=loose, RelatingGroup=group)
+
     def build(self) -> ifcopenshell.file:
-        elements = []
+        elements, standalone = [], []
         for sheet in self.p.sheets:
             for asm in sheet.assemblies:
                 asm_placement = self._placement(self.storey.ObjectPlacement)
-                assembly = self.f.create_entity(
-                    "IfcElementAssembly",
-                    GlobalId=_guid(), OwnerHistory=self.owner,
-                    Name=asm.assembly_mark,
-                    Description=f"Fabrication assembly {asm.assembly_mark}",
-                    ObjectPlacement=asm_placement,
-                    Tag=asm.assembly_mark,
-                    AssemblyPlace="FACTORY",
-                    PredefinedType="NOTDEFINED",
-                )
-                self._assembly_psets(assembly, asm, sheet)
+                real = self._is_assembly(asm, sheet)
+                assembly = None
+                if real:
+                    assembly = self.f.create_entity(
+                        "IfcElementAssembly",
+                        GlobalId=_guid(), OwnerHistory=self.owner,
+                        Name=asm.assembly_mark,
+                        Description=f"Fabrication assembly {asm.assembly_mark}",
+                        ObjectPlacement=asm_placement,
+                        Tag=asm.assembly_mark,
+                        AssemblyPlace="FACTORY",
+                        PredefinedType="NOTDEFINED",
+                    )
+                    self._assembly_psets(assembly, asm, sheet)
 
                 # A part that holds other parts is a sub-assembly, and IFC says
                 # so with a nested IfcElementAssembly rather than a flat list.
@@ -1188,15 +1269,25 @@ class FmvWriter:
                     nests.append(nest)
                     nested.extend(inner)
 
-                welds = self._write_welds(assembly, asm, asm_placement)
-                if loose or nests or welds:
-                    self._aggregate(assembly, loose + nests + welds,
-                                    f"{asm.assembly_mark}Parts")
-                elements.append(assembly)
+                welds = self._write_welds(assembly or self.storey, asm,
+                                          asm_placement)
+                if real:
+                    if loose or nests or welds:
+                        self._aggregate(assembly, loose + nests + welds,
+                                        f"{asm.assembly_mark}Parts")
+                    elements.append(assembly)
+                else:
+                    # Standalone: placed in the structure in its own right and
+                    # gathered under the project number, never nested inside
+                    # an assembly that does not exist.
+                    standalone.extend(loose + nests + welds)
                 elements.extend(nests)
                 elements.extend(loose)
                 elements.extend(nested)
+                elements.extend(welds)
 
+        self._group_loose(standalone)
+        elements = list(dict.fromkeys(elements))
         if elements:
             self.f.create_entity(
                 "IfcRelContainedInSpatialStructure",
