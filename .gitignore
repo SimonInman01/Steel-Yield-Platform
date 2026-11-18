@@ -30,3 +30,10 @@ venv/
 .idea/
 .DS_Store
 Thumbs.db
+
+# The frozen application and its scratch directory: 245 MB of binaries
+# that are rebuilt from source by tools/build_exe.py.
+installer/
+_exe_build/
+selftest.txt
+review_pack/

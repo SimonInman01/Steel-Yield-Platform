@@ -21,7 +21,8 @@ from .fabrication_schema import (Contour, EndCut, Hole, ReleaseState,
                                  Resolution, SourceEvidence)
 from .tekla_source import adopt_placements, adopt_welds, audit_placements, load_assembly
 from .weld_rules import generate_welds
-from .weld_symbols import apply_to_welds, dedupe, extract_symbols
+from .weld_symbols import (apply_to_welds, dedupe, extract_symbols,
+                           fillet_sizes)
 from .ifc_fmv_writer import FmvWriter
 from .intake import intake
 from .decisions import DecisionStore
@@ -48,17 +49,25 @@ from .validation import (
 )
 
 
-_WELD_LEG_RE = re.compile(r"a\s*=\s*(\d+(?:[.,]\d+)?)", re.IGNORECASE)
+_WELD_SIZE_RE = re.compile(r"([az])\s*=\s*(\d+(?:[.,]\d+)?)", re.IGNORECASE)
 
 
+def _weld_size_from_notes(notes):
+    """The sheet's default fillet size, and which dimension it is.
 
-def _weld_leg_from_notes(notes) -> float | None:
-    """Default fillet size from the general note, e.g. 'Lassen a=4, tenzij ...'."""
+    "Lassen a=4, tenzij anders vermeld, volgens NEN-EN-ISO 2553" states a 4 mm
+    *throat*. Reading that number as a leg - which is what this did - recorded
+    a 2.83 mm throat and specified every weld about thirty per cent under on
+    the dimension that carries the load.
+
+    Returns ``(kind, value)`` so the letter the sheet used travels with the
+    number instead of being discarded at the first step.
+    """
     for note in notes or []:
-        m = _WELD_LEG_RE.search(note)
+        m = _WELD_SIZE_RE.search(note)
         if m:
             try:
-                return float(m.group(1).replace(",", "."))
+                return m.group(1).lower(), float(m.group(2).replace(",", "."))
             except ValueError:
                 return None
     return None
@@ -1057,16 +1066,23 @@ def convert(pdf: Path, out_dir: Path, schema: str = "IFC2X3", page: int = 0,
         }
     for sheet in (() if skip_welds else project.sheets):
         for asm in sheet.assemblies:
-            leg = _weld_leg_from_notes(sheet.general_notes) or 4.0
-            info = generate_welds(asm, leg)
+            kind, size = _weld_size_from_notes(sheet.general_notes) or ("a", 4.0)
+            info = generate_welds(asm, size, kind)
             # The note gives the default; a weld symbol overrides it per joint.
-            symbols = dedupe(extract_symbols(idx_for_symbols, drawings_for_symbols))
+            # The sheet's own letter is the default for a bare numeral beside
+            # a symbol, so one drawing cannot be read in two conventions.
+            symbols = dedupe(extract_symbols(idx_for_symbols,
+                                             drawings_for_symbols, kind))
             info["symbols"] = apply_to_welds(
                 asm, symbols, idx_for_symbols, None, None,
                 member_band=_member_page_extent(idx_for_symbols, asm),
                 elevation_scale=_elevation_scale(diag),
             )
-            info["default_leg_from_note_mm"] = leg
+            # Both, and which the sheet actually stated. Recording only one
+            # number is how the two got confused in the first place.
+            info["default_size_from_note"] = {"kind": kind, "value": size}
+            info["default_throat_a_mm"], info["default_leg_z_mm"] = \
+                fillet_sizes(kind, size)
             diag.setdefault("weld_rules", {})[asm.assembly_mark] = info
 
     # Decisions a reviewer already made, applied before release is graded so a

@@ -318,10 +318,14 @@ def _stiffener_rect(part, i, tw: float, lean: float = 0.0):
 
 def _weld(idx, mark, rule, mid, direction, length, leg, note,
           leg_axis=None, leg_axis2=None):
+    # ``leg`` is the real leg by the time it reaches here: generate_welds
+    # converts the sheet's stated size once, at the top, because the geometry
+    # below sizes the weld solid by its leg and a throat put in its place
+    # draws the weld root-two too small as well as recording it wrong.
     return Weld(
         weld_id=f"{mark}-W{idx:03d}",
         weld_type="FILLET",
-        leg_z_mm=leg,
+        leg_z_mm=round(leg, 2),
         throat_a_mm=round(leg / math.sqrt(2.0), 2),
         length_mm=round(length, 2),
         xyz=tuple(round(v, 3) for v in mid),        # midpoint, as the writer expects
@@ -1338,8 +1342,20 @@ def close_proximity_welds(assembly, member, leg_mm, start_index) -> list[Weld]:
     return welds
 
 
-def generate_welds(assembly, leg_mm: float = 4.0) -> dict:
-    """Build every weld in the assembly from the rules above."""
+def generate_welds(assembly, size_mm: float = 4.0,
+                   size_kind: str = "a") -> dict:
+    """Build every weld in the assembly from the rules above.
+
+    ``size_kind`` is the ISO 2553 letter the drawing used: ``a`` for the
+    design throat, ``z`` for the leg. It is not a detail - they differ by
+    root two, the throat is the dimension that carries the load, and reading
+    "a=4" as a leg specified every weld here about thirty per cent under.
+
+    Converted once, here, into the leg the geometry below works in.
+    """
+    from .weld_symbols import fillet_sizes
+
+    _throat, leg_mm = fillet_sizes(size_kind, size_mm)
     member = assembly.main_part
     if not member:
         return {"welds": 0, "by_rule": {}}

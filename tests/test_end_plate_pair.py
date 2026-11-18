@@ -144,7 +144,7 @@ def test_b34_plates_are_welded_once_they_reach_the_member(b34):
     from src.weld_rules import generate_welds
 
     asm = b34.project.sheets[0].assemblies[0]
-    res = generate_welds(asm, leg_mm=4.0)
+    res = generate_welds(asm, 4.0, 'z')
     assert res["welds"] == 16
     assert res["by_rule"]["END_PLATE"] == 16
     assert res["total_length_mm"] > 2000.0
