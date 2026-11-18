@@ -10,6 +10,7 @@
     "outlines": 7,
     "corner_cuts": 0,
     "end_cuts": 0,
+    "notches": 0,
     "instances": 10,
     "unresolved_placements": 6
   },
@@ -51,6 +52,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "VALIDATED",
       "instances": [
         [0.0, 0.0, 0.0]
@@ -70,6 +72,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "UNRESOLVED_ALONG_MEMBER",
       "instances": [
         [0.0, 0.0, 0.0],
@@ -90,6 +93,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "UNRESOLVED_ALONG_MEMBER",
       "instances": [
         [0.0, 0.0, 0.0]
@@ -116,6 +120,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "UNRESOLVED_ALONG_MEMBER",
       "instances": [
         [0.0, -0.0, -57.5]
@@ -144,6 +149,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "PARTIAL_FROM_ORDINATE_CHAIN",
       "instances": [
         [0.0, 0.0, 0.0],
@@ -164,6 +170,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "UNRESOLVED_ALONG_MEMBER",
       "instances": [
         [0.0, 0.0, 0.0]
@@ -190,6 +197,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "UNRESOLVED_ALONG_MEMBER",
       "instances": [
         [0.0, -0.0, 0.0]
@@ -209,6 +217,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "UNRESOLVED_ALONG_MEMBER",
       "instances": [
         [0.0, 0.0, 0.0]

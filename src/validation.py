@@ -723,6 +723,7 @@ def reconcile_features(project, path: str | Path) -> dict:
     f = ifcopenshell.open(str(path))
 
     expected = {"holes": 0, "copes": 0, "end_cuts": 0, "corner_cuts": 0,
+                "notches": 0,
                 "welds": 0, "part_instances": 0}
     locatable_holes = 0
     for _asm, part in project.all_parts():
@@ -734,6 +735,8 @@ def reconcile_features(project, path: str | Path) -> dict:
         expected["end_cuts"] += len(getattr(part.features, "end_cuts", None) or [])
         expected["copes"] += len(getattr(part.features, "cope_features", None) or [])
         expected["corner_cuts"] += len(getattr(part.features, "corner_cuts", None) or [])
+        expected["notches"] += len(
+            getattr(part.features, "notch_features", None) or [])
     for sheet in project.sheets:
         for asm in sheet.assemblies:
             expected["welds"] += len(asm.welds or [])
@@ -747,6 +750,8 @@ def reconcile_features(project, path: str | Path) -> dict:
         "holes": len(f.by_type("IfcOpeningElement")) - cope_openings + voids,
         "copes": cope_openings,
         "end_cuts": len(f.by_type("IfcBooleanClippingResult")),
+        "notches": sum(1 for p in f.by_type("IfcPropertySet")
+                       if (p.Name or "").startswith("Pset_FabricationNotch_")),
         "corner_cuts": sum(1 for p in f.by_type("IfcPropertySet")
                            if (p.Name or "").startswith("Pset_FabricationCornerCut")),
         "welds": len(f.by_type("IfcFastener")),

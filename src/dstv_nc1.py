@@ -217,7 +217,52 @@ def contour_rows(part):
     # Start the walk at the datum corner's exit, so the list begins where the
     # bottom edge does, then close by repeating it.
     rows = rows[1:] + rows[:1] if reliefs[0] else rows
+    rows = _insert_notches(rows, part, L, W)
     return rows + [rows[0]]
+
+
+def _insert_notches(rows, part, L: float, W: float):
+    """Put each notch into the contour it is cut out of.
+
+    A notch is not an annotation on the part, it is the part's own outline -
+    the machine follows the contour into the bite and back out. So it belongs
+    in AK, as four vertices on the edge it cuts, in the order the walk meets
+    them.
+
+    Only notches on the long edges are placed here. One at an end rewrites a
+    corner the corner reliefs already own, and two readings of one corner is
+    how a part gets cut twice; those are left to the gate to refuse until the
+    two are reconciled.
+    """
+    notches = [n for n in (part.features.notch_features or [])
+               if (n.edge or "").upper() in ("TOP", "BOTTOM", "HEEL", "TOE")]
+    if not notches:
+        return rows
+    out = []
+    for i, row in enumerate(rows):
+        out.append(row)
+        nxt = rows[(i + 1) % len(rows)]
+        # The bottom edge is walked left to right, the top right to left.
+        on_bottom = abs(row[1]) < 0.5 and abs(nxt[1]) < 0.5
+        on_top = abs(row[1] - W) < 0.5 and abs(nxt[1] - W) < 0.5
+        if not (on_bottom or on_top):
+            continue
+        here = [n for n in notches
+                if (n.edge or "").upper() in (("BOTTOM", "TOE") if on_bottom
+                                              else ("TOP", "HEEL"))]
+        lo, hi = sorted((row[0], nxt[0]))
+        here = [n for n in here if lo - 0.5 <= n.start_mm <= hi + 0.5]
+        here.sort(key=lambda n: n.start_mm, reverse=row[0] > nxt[0])
+        y = 0.0 if on_bottom else W
+        into = 1.0 if on_bottom else -1.0
+        for n in here:
+            a, b = n.start_mm, n.start_mm + n.length_mm
+            if row[0] > nxt[0]:
+                a, b = b, a
+            r = float(n.radius_mm or 0.0)
+            out += [(a, y, 0.0), (a, y + into * n.depth_mm, r),
+                    (b, y + into * n.depth_mm, 0.0), (b, y, 0.0)]
+    return out
 
 
 def part_to_nc1(part, assembly, project, source_file: str = "") -> str:

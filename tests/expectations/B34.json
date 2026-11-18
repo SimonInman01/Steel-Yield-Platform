@@ -10,6 +10,7 @@
     "outlines": 2,
     "corner_cuts": 0,
     "end_cuts": 0,
+    "notches": 0,
     "instances": 3,
     "unresolved_placements": 0
   },
@@ -36,6 +37,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "VALIDATED",
       "instances": [
         [0.0, 0.0, 0.0]
@@ -64,6 +66,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "VALIDATED",
       "instances": [
         [3810.0, 0.0, 0.0]
@@ -92,6 +95,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "VALIDATED",
       "instances": [
         [-10.0, 0.0, 0.0]

@@ -10,6 +10,7 @@
     "outlines": 1,
     "corner_cuts": 0,
     "end_cuts": 0,
+    "notches": 0,
     "instances": 2,
     "unresolved_placements": 0
   },
@@ -56,6 +57,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "VALIDATED",
       "instances": [
         [0.0, 0.0, 0.0]
@@ -82,6 +84,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
         [746.0, -75.0, 0.0]

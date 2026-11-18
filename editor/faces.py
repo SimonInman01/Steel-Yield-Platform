@@ -203,6 +203,24 @@ def corner_path(cut, length_mm: float, depth_mm: float, pad_px: float,
             f"A{r:.2f},{r:.2f} 0 0,{sweep} {px(xb, yb)} Z")
 
 
+def notch_polygon(notch, length_mm: float, depth_mm: float):
+    """The rectangle of steel a notch removes, in millimetres of face space.
+
+    The bite is measured along the edge it cuts into, so on a top or bottom
+    edge it runs along the part and on an end it runs across the face. Drawing
+    it the wrong way round puts a beam's end notch in the middle of its web.
+    """
+    s0 = float(notch.start_mm or 0.0)
+    run = float(notch.length_mm or 0.0)
+    d = float(notch.depth_mm or 0.0)
+    edge = (notch.edge or "TOP").upper()
+    if edge in ("START", "FINISH"):
+        x0 = 0.0 if edge == "START" else length_mm - d
+        return [(x0, s0), (x0 + d, s0), (x0 + d, s0 + run), (x0, s0 + run)]
+    y0 = 0.0 if edge in ("TOP", "HEEL") else depth_mm - d
+    return [(s0, y0), (s0 + run, y0), (s0 + run, y0 + d), (s0, y0 + d)]
+
+
 @dataclass
 class FaceView:
     """One face, and where it sits in the laid-out drawing."""
@@ -365,6 +383,16 @@ def to_svg(part, width_px: int = 1180, pad_px: int = 46) -> str:
                 f"<path class='cut' data-kind='{getattr(cut, 'kind', 'CHAMFER')}' "
                 f"data-id='{cut.cut_id}' data-face='{v.face}' d='{d}'>"
                 f"<title>{cut.label}</title></path>")
+
+        # Notches: material taken out of an edge.
+        for nch in getattr(part, "notches", None) or []:
+            pts = notch_polygon(nch, length_mm, v.depth_mm)
+            xy = " ".join(f"{pad_px + x * scale:.2f},{top + y * scale:.2f}"
+                          for x, y in pts)
+            out.append(
+                f"<polygon class='notch' data-id='{nch.notch_id}' "
+                f"data-face='{v.face}' points='{xy}'>"
+                f"<title>{nch.label}</title></polygon>")
 
         # A raked end. Drawn on the faces the rake actually shows on, with the
         # cut face itself picked out - the wedge says how much comes off, the

@@ -278,6 +278,9 @@ def _part_entry(part) -> dict:
         "corner_cuts": cuts,
         "end_cuts": ends,
         "copes": len(f.cope_features or []),
+        "notches": sorted(
+            [n.edge, _r(n.start_mm), _r(n.length_mm), _r(n.depth_mm)]
+            for n in (f.notch_features or [])),
         # Where each physical instance of this schedule row ended up. A plate
         # left at the origin reads as (0, 0, 0) here, which is what a collapsed
         # instance looks like and why the figures are recorded rather than the
@@ -334,6 +337,7 @@ def read(sheet_id: str, pdf: Path, sheet: Sheet | None = None) -> dict:
             "outlines": sum(1 for p in parts.values() if p["contours"]),
             "corner_cuts": sum(len(p["corner_cuts"]) for p in parts.values()),
             "end_cuts": sum(len(p["end_cuts"]) for p in parts.values()),
+            "notches": sum(len(p["notches"]) for p in parts.values()),
             "instances": sum(len(p["instances"]) for p in parts.values()),
             "unresolved_placements": sum(
                 1 for p in parts.values()
@@ -426,7 +430,7 @@ def differences(want: dict, got: dict, tol_mm: float = 0.3) -> list[str]:
                     "placement_status"):
             if a.get(key) != b.get(key):
                 out.append(f"{mark}.{key}: expected {a.get(key)!r}, read {b.get(key)!r}")
-        for key in ("contours", "hole_faces"):
+        for key in ("contours", "hole_faces", "notches"):
             av = [list(x) for x in a.get(key) or []]
             bv = [list(x) for x in b.get(key) or []]
             if av != bv:

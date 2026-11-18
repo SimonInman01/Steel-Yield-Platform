@@ -10,6 +10,7 @@
     "outlines": 8,
     "corner_cuts": 0,
     "end_cuts": 1,
+    "notches": 0,
     "instances": 15,
     "unresolved_placements": 3
   },
@@ -67,6 +68,7 @@
         }
       ],
       "copes": 0,
+      "notches": [],
       "placement_status": "VALIDATED",
       "instances": [
         [0.0, 0.0, 0.0]
@@ -86,6 +88,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "UNRESOLVED_ALONG_MEMBER",
       "instances": [
         [0.0, 0.0, 0.0]
@@ -112,6 +115,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
         [-20.0, 0.0, 0.0]
@@ -138,6 +142,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "VALIDATED_FROM_DRAWN_FACE_PAIR",
       "instances": [
         [5766.0, 0.0, 0.0]
@@ -162,6 +167,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
         [4554.4, -125.0, 68.5]
@@ -181,6 +187,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "UNRESOLVED_ALONG_MEMBER",
       "instances": [
         [0.0, 0.0, 0.0]
@@ -200,6 +207,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
         [1074.0, -58.8, 0.0],
@@ -222,6 +230,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
         [1470.1, -58.8, 0.0],
@@ -244,6 +253,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "UNRESOLVED_ALONG_MEMBER",
       "instances": [
         [0.0, 0.0, 0.0]

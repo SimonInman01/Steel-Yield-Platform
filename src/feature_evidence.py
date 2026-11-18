@@ -112,6 +112,31 @@ def _end_cut(c) -> dict:
     }
 
 
+def _notch(n) -> dict:
+    """A bite out of an edge, in the terms it is cut in.
+
+    Everything runs along the edge that is bitten, so on a flange it runs
+    along the member and on an end it runs across it. Carried for the same
+    reason a hole is: the IFC holds it as a property set, which can say a part
+    has a notch but not what ink it was read from.
+    """
+    ev = n.evidence
+    return {
+        "edge": n.edge,
+        "start_mm": n.start_mm,
+        "length_mm": n.length_mm,
+        "depth_mm": n.depth_mm,
+        "radius_mm": n.radius_mm,
+        "face": n.face,
+        "source": n.source,
+        "evidence": {
+            "raw_value": ev.raw_value if ev else None,
+            "note": ev.note if ev else None,
+            "ink": list(ev.ink) if ev and ev.ink else None,
+        },
+    }
+
+
 def _part(p) -> dict:
     ev = p.evidence
     return {
@@ -142,6 +167,7 @@ def _part(p) -> dict:
         },
         "holes": [_hole(h) for h in p.features.holes],
         "end_cuts": [_end_cut(c) for c in p.features.end_cuts],
+        "notches": [_notch(n) for n in p.features.notch_features],
         "corner_cuts": [_corner_cut(c, p.part_mark, n)
                         for n, c in enumerate(p.features.corner_cuts, 1)],
         "contours": [

@@ -124,6 +124,34 @@ class EndCut:
 
 
 @dataclass
+class Notch:
+    """A bite out of an edge, with full-width material either side of it.
+
+    Not a corner cut: a corner relief leaves one edge and arrives at the
+    adjacent one, a notch leaves an edge and comes back to it. On a member
+    that is the web cut back against the flange so the beam fits past another.
+    Everything is measured along the edge that is bitten.
+    """
+
+    notch_id: str
+    edge: str
+    start_mm: float
+    length_mm: float
+    depth_mm: float
+    radius_mm: float | None = None
+    face: str | None = None
+    source: str = "DRAWING"
+    raw_value: str | None = None
+    note: str | None = None
+    ink: tuple[float, float, float, float] | None = None
+
+    @property
+    def label(self) -> str:
+        size = f"{self.length_mm:g} x {self.depth_mm:g}"
+        return f"{size} notch in the {self.edge.lower()} edge at {self.start_mm:g}"
+
+
+@dataclass
 class Part:
     part_mark: str
     assembly_mark: str
@@ -144,6 +172,7 @@ class Part:
     holes: list[Hole] = field(default_factory=list)
     corner_cuts: list[CornerCut] = field(default_factory=list)
     end_cuts: list[EndCut] = field(default_factory=list)
+    notches: list[Notch] = field(default_factory=list)
     contours: list[dict] = field(default_factory=list)
     messages: list[str] = field(default_factory=list)
     ink: tuple[float, float, float, float] | None = None
@@ -291,6 +320,21 @@ def _end_cut(d: dict, mark: str, n: int) -> EndCut:
                   ink=tuple(ink) if ink else None)
 
 
+def _notch(d: dict, mark: str, n: int) -> Notch:
+    ev = d.get("evidence") or {}
+    ink = ev.get("ink")
+    return Notch(notch_id=f"{mark}-NOTCH-{d.get('edge', '?')}-{n}",
+                 edge=d.get("edge") or "TOP",
+                 start_mm=float(d.get("start_mm") or 0.0),
+                 length_mm=float(d.get("length_mm") or 0.0),
+                 depth_mm=float(d.get("depth_mm") or 0.0),
+                 radius_mm=d.get("radius_mm"),
+                 face=d.get("face"),
+                 source=d.get("source") or "DRAWING",
+                 raw_value=ev.get("raw_value"), note=ev.get("note"),
+                 ink=tuple(ink) if ink else None)
+
+
 def _part(d: dict) -> Part:
     ev = d.get("evidence") or {}
     ink = ev.get("ink")
@@ -311,6 +355,8 @@ def _part(d: dict) -> Part:
                              for n, c in enumerate(d.get("corner_cuts") or [], 1)],
                 end_cuts=[_end_cut(c, d["part_mark"], n)
                           for n, c in enumerate(d.get("end_cuts") or [], 1)],
+                notches=[_notch(c, d["part_mark"], n)
+                         for n, c in enumerate(d.get("notches") or [], 1)],
                 contours=list(d.get("contours") or []),
                 messages=list(d.get("validation_messages") or []),
                 ink=tuple(ink) if ink else None)
