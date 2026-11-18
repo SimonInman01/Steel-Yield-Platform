@@ -146,12 +146,23 @@ def _part(p) -> dict:
         "assembly_mark": p.assembly_mark,
         "part_type": p.part_type,
         "designation": p.profile.designation if p.profile else None,
+        # The grade as the sheet states it. Checked, not trusted: a grade and
+        # a thickness are each read separately and one changes what the other
+        # means, so the editor confirms them together.
+        "grade": p.material.grade if p.material else None,
         # The section's own dimensions, not just its name. A face view has to
         # be drawn the true width of the leg it represents: drawn nominal, a
         # gauge lands in the wrong place by eye even though its number is right.
         "profile_width_mm": p.profile.width_mm if p.profile else None,
         "profile_depth_mm": p.profile.depth_mm if p.profile else None,
         "profile_family": p.profile.family if p.profile else None,
+        # The material thicknesses. A face view without them shows the outline
+        # of a part and not the steel: a fabricator reads the leg or web
+        # thickness off the view to know what is being cut.
+        "web_thickness_mm": p.profile.web_thickness_mm if p.profile else None,
+        "flange_thickness_mm": (p.profile.flange_thickness_mm
+                                if p.profile else None),
+        "fillet_radius_mm": p.profile.fillet_radius_mm if p.profile else None,
         "length_mm": p.manufacturing_length_mm,
         "thickness_mm": p.thickness_mm,
         "width_mm": p.width_mm,

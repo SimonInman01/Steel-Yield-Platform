@@ -53,6 +53,29 @@ MAX_STACK_PX = 560.0
 STATION_PX = 150.0
 
 
+def thickness_of(part, face: str) -> float | None:
+    """The material thickness seen on one face view, in millimetres.
+
+    A face view drawn as a bare rectangle is the outline of a part, not the
+    steel. A fabricator reads the thickness off the view - it is what is
+    being cut - and for a rolled section it is not one number: the web and
+    the flange differ, and on an angle each leg has its own.
+
+    Returned as None where the section was not resolved, so the view can say
+    nothing rather than draw a line at a thickness nobody read.
+    """
+    if part.part_type == "PLATE":
+        return part.thickness_mm
+    fam = (part.profile_family or "").upper()
+    if fam.startswith("L"):
+        # An angle's legs are the same thickness, and it is the one the
+        # designation states - L90*6 is 6 mm in both legs.
+        return part.thickness_mm or part.web_thickness_mm
+    if face in ("v", "h"):
+        return part.web_thickness_mm
+    return part.flange_thickness_mm
+
+
 def face_for_cut(part, cut) -> str | None:
     """Which drawn view carries a corner cut.
 
@@ -350,6 +373,18 @@ def to_svg(part, width_px: int = 1180, pad_px: int = 46) -> str:
             f"width='{length_mm * scale:.1f}' height='{h:.1f}'/>"
             f"<text class='facelabel' x='{pad_px:.1f}' y='{top - 6:.1f}'>"
             f"{v.face} &#183; {v.name}</text>")
+
+        # The thickness line: the material edge, drawn in from the datum edge
+        # of the face by the thickness of what is actually being cut there.
+        t = thickness_of(part, v.face)
+        if t and t * scale >= 0.8 and t < v.depth_mm:
+            ty = top + t * scale
+            out.append(
+                f"<line class='thick' x1='{pad_px:.1f}' y1='{ty:.2f}' "
+                f"x2='{pad_px + length_mm * scale:.1f}' y2='{ty:.2f}'>"
+                f"<title>{t:g} mm material</title></line>"
+                f"<text class='thicklabel' x='{pad_px + 4:.1f}' "
+                f"y='{ty - 3:.1f}'>t {t:g}</text>")
 
         for hole in part.holes:
             if (hole.face or "v") != v.face:

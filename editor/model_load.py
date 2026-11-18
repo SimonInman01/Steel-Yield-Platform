@@ -169,6 +169,12 @@ class Part:
     profile_width_mm: float | None = None
     profile_depth_mm: float | None = None
     profile_family: str | None = None
+    #: The grade as the sheet states it, confirmed against EN 10025-2 rather
+    #: than taken on trust - see src/materials.py.
+    grade: str | None = None
+    web_thickness_mm: float | None = None
+    flange_thickness_mm: float | None = None
+    fillet_radius_mm: float | None = None
     holes: list[Hole] = field(default_factory=list)
     corner_cuts: list[CornerCut] = field(default_factory=list)
     end_cuts: list[EndCut] = field(default_factory=list)
@@ -234,6 +240,8 @@ class Part:
                         "OUTLINE_FROM_A_REGION_A_REVIEWER_POINTED_AT",
                         "HOLE_MOVED_BY_REVIEWER",
                         "HOLE_ADDED_BY_REVIEWER",
+                        "MATERIAL_SET_BY_REVIEWER",
+                        "THICKNESS_SET_BY_REVIEWER",
                         "CORNER_CUT_REMOVED_BY_REVIEWER",
                         "CORNER_CUT_RESIZED_BY_REVIEWER",
                         "END_CUT_DIRECTION_SET_BY_REVIEWER",
@@ -343,6 +351,7 @@ def _part(d: dict) -> Part:
                 mark_kind=d.get("mark_kind"),
                 part_type=d.get("part_type") or "",
                 designation=d.get("designation"),
+                grade=d.get("grade"),
                 length_mm=d.get("length_mm"),
                 thickness_mm=d.get("thickness_mm"),
                 width_mm=d.get("width_mm"),
@@ -350,6 +359,9 @@ def _part(d: dict) -> Part:
                 profile_width_mm=d.get("profile_width_mm"),
                 profile_depth_mm=d.get("profile_depth_mm"),
                 profile_family=d.get("profile_family"),
+                web_thickness_mm=d.get("web_thickness_mm"),
+                flange_thickness_mm=d.get("flange_thickness_mm"),
+                fillet_radius_mm=d.get("fillet_radius_mm"),
                 holes=[_hole(h) for h in d.get("holes") or []],
                 corner_cuts=[_corner_cut(c, d["part_mark"], n)
                              for n, c in enumerate(d.get("corner_cuts") or [], 1)],

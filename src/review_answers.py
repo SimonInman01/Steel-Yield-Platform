@@ -121,6 +121,8 @@ def apply(assembly, decisions: list[Decision], page=None,
             _settle_cut(part, d, done)
         elif question == "END" or question.startswith("END:"):
             _settle_end_cut(part, d, done)
+        elif question == "MATERIAL":
+            _settle_material(part, d, done)
         elif question == "MARK_MAY_BE_AN_ASSEMBLY":
             _settle_identity(part, have, d, done)
         elif question == "PLATE_OUTLINE_IS_THE_GROSS_BLANK":
@@ -537,3 +539,57 @@ def _settle_end_cut(part, d: Decision, done: Applied) -> None:
 
     done.ignored.append(
         f"{part.part_mark} END -> {d.answered}: unrecognised correction")
+
+
+def _settle_material(part, d: Decision, done: Applied) -> None:
+    """State or correct the grade, or the thickness it is read at.
+
+    A correction, not a rule: it settles one part. Both are offered because
+    neither means much alone - a grade's yield strength falls as the product
+    thickens, so S355 is 355 N/mm2 at 10 mm and 315 at 90, and a thickness
+    nobody read leaves the grade unconfirmable.
+
+    A grade outside EN 10025-2 is refused rather than recorded. The point of
+    asking is to end up with something the standard knows.
+    """
+    from .fabrication_schema import MaterialDef
+    from .materials import check
+
+    verb, arg = d.verb, (d.argument or "").strip()
+
+    if verb == "grade":
+        v = check(arg, part.thickness_mm)
+        if not v.known:
+            done.ignored.append(
+                f"{part.part_mark} MATERIAL -> {arg!r}: {v.summary}")
+            return
+        was = part.material.grade if part.material else None
+        part.material = MaterialDef(grade=arg, raw_text=arg,
+                                    standard=v.standard, resolved=True)
+        part.validation_messages.append(
+            f"MATERIAL_SET_BY_REVIEWER: {arg} ({v.standard})"
+            + (f" - was {was}" if was else " - the sheet stated none"))
+        done.note(d, f"grade {arg}")
+        return
+
+    if verb == "thickness":
+        try:
+            t = float(arg)
+        except ValueError:
+            done.ignored.append(f"{part.part_mark}: {arg!r} is not a thickness")
+            return
+        if not 0.0 < t <= 400.0:
+            done.ignored.append(
+                f"{part.part_mark}: {t:g} mm is not a plate thickness "
+                f"EN 10025-2 tabulates")
+            return
+        was = part.thickness_mm
+        part.thickness_mm = round(t, 2)
+        part.validation_messages.append(
+            f"THICKNESS_SET_BY_REVIEWER: {t:g} mm"
+            + (f" - was {was:g}" if was else " - none was read"))
+        done.note(d, f"thickness {t:g} mm")
+        return
+
+    done.ignored.append(
+        f"{part.part_mark} MATERIAL -> {d.answered}: unrecognised correction")

@@ -59,6 +59,24 @@ def _safe_crop(pdf_path, ink, pad=90.0):
         return "", (0.0, 0.0, 1.0, 1.0)
 
 
+def _material(part) -> dict:
+    """The stated grade, confirmed against the standard at this thickness.
+
+    A grade and a thickness are read separately and one changes what the
+    other means - S355 is 355 N/mm2 at 10 mm and 315 at 90 - so they are
+    confirmed together or not at all.
+    """
+    from src.materials import check, suggestions
+
+    t = part.thickness_mm or part.web_thickness_mm
+    v = check(part.grade, t)
+    return {"stated": part.grade or "", "known": v.known,
+            "summary": v.summary, "yield": v.yield_mpa,
+            "impact": v.impact_c, "problems": v.problems,
+            "thickness": t,
+            "options": suggestions(part.grade)[:8]}
+
+
 def _payload(part, pdf_path, details, siblings, sheet_id=""):
     holes = [h for h in part.holes if h.ink]
     ink = part.ink
@@ -99,6 +117,13 @@ def _payload(part, pdf_path, details, siblings, sheet_id=""):
                      if part.assembly_mark not in ("", sheet_id) else None),
         "parent": part.parent_mark,
         "designation": part.designation or "",
+        # The thicknesses a fabricator reads off the view, said in words as
+        # well as drawn on it.
+        "grade": part.grade or "",
+        "material": _material(part),
+        "t": part.thickness_mm,
+        "tw": part.web_thickness_mm,
+        "tf": part.flange_thickness_mm,
         "type": part.part_type,
         "qty": part.quantity,
         "length": part.length_mm,
@@ -209,12 +234,19 @@ gap:10px;padding:5px 0;font-size:13px}
 /* The guide is onboarding. It is shown once, then it is in the way. */
 .guide{position:relative}
 .guide .dismiss{position:absolute;top:8px;right:10px}
-.wrap{display:grid;grid-template-columns:225px minmax(0,1fr) minmax(0,400px)}
+.wrap{display:grid;grid-template-columns:235px minmax(0,1fr) minmax(0,400px)}
+.navcol{display:flex;flex-direction:column;border-right:1px solid var(--line);
+min-height:0;max-height:calc(100vh - 49px)}
+.navfind{padding:8px 10px;border-bottom:1px solid var(--line);
+display:flex;gap:8px;align-items:center}
+.navfind input{flex:1 1 auto;min-width:0;padding:5px 8px;border-radius:5px;
+border:1px solid var(--line);background:var(--panel);color:var(--ink);
+font:inherit;font-size:12.5px}
+.navfind input:focus{outline:2px solid var(--pick);outline-offset:-1px}
 @media (max-width:980px){.wrap{grid-template-columns:1fr}
-nav,aside{max-height:none!important;border:0!important;
+.navcol,nav,aside{max-height:none!important;border:0!important;
 border-bottom:1px solid var(--line)!important}}
-nav{border-right:1px solid var(--line);overflow:auto;
-max-height:calc(100vh - 49px)}
+nav{overflow:auto;flex:1 1 auto;min-height:0}
 nav button{display:block;width:100%;text-align:left;padding:7px 14px;border:0;
 background:none;color:var(--ink);font:inherit;cursor:pointer;
 border-bottom:1px solid var(--line)}
@@ -273,6 +305,10 @@ stroke-width:2.2}
 .endcut[data-on="1"] .endwedge{fill:var(--pick);fill-opacity:.34}
 .endcut[data-on="1"] .endplane{stroke:var(--pick);stroke-width:2.8}
 .facelabel{fill:var(--soft);font:11px ui-monospace,monospace}
+/* The material edge. Thin and dashed so it reads as "the steel ends here"
+   rather than as another contour the part actually has. */
+.thick{stroke:var(--soft);stroke-width:0.9;stroke-dasharray:6 3}
+.thicklabel{fill:var(--soft);font:9.5px ui-monospace,monospace}
 table{border-collapse:collapse;width:100%;font-size:13px;
 font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:4px 8px 4px 0;border-bottom:1px solid var(--line)}
@@ -305,6 +341,9 @@ cursor:pointer}
 .editbar .on{border-color:var(--pick);color:var(--pick);font-weight:650}
 .hole[data-added="1"]{stroke-dasharray:3 2}
 .none{color:var(--soft);font-size:12.5px}
+/* A grade that does not check out is not a quiet footnote. */
+.warnline{color:var(--warn);background:var(--warnbg);border-radius:4px;
+padding:6px 9px;font-size:12.5px;margin:6px 0}
 h2{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;
 color:var(--soft);margin:18px 0 6px;font-weight:650}
 h2:first-child{margin-top:0}
@@ -416,8 +455,27 @@ function show(i) {
   if (b) b.scrollIntoView({ block: 'nearest' });
 }
 
+let filter = '';
+
+function matches(p) {
+  if (!filter) return true;
+  // Mark, profile and assembly, because a reviewer looks for a part by
+  // whichever of those they happen to have in front of them.
+  return [p.identity, p.mark, p.designation, p.assembly, p.parent]
+    .filter(Boolean).join(' ').toLowerCase().includes(filter);
+}
+
 function nav() {
-  $('#nav').innerHTML = D.map((p, i) => {
+  const shown = D.map((p, i) => [p, i]).filter(([p]) => matches(p));
+  const count = $('#findcount');
+  if (count) count.textContent = filter
+    ? shown.length + ' of ' + D.length : '';
+  if (!shown.length) {
+    $('#nav').innerHTML =
+      '<p class="none" style="padding:10px 14px">Nothing matches that.</p>';
+    return;
+  }
+  $('#nav').innerHTML = shown.map(([p, i]) => {
     const c = counts(p);
     let badge = '';
     if (c.total && c.left) badge =
@@ -466,7 +524,10 @@ function draw() {
   $('#meta').textContent =
     [p.assembly ? 'in assembly ' + p.assembly : null,
      p.own_mark ? null : 'no mark of its own on the sheet',
-     p.designation, p.type.toLowerCase().replace(/_/g, ' '),
+     p.designation,
+     p.tw && p.tf ? 'web ' + fmt(p.tw) + ', flange ' + fmt(p.tf)
+                  : (p.t ? fmt(p.t) + ' thick' : null),
+     p.type.toLowerCase().replace(/_/g, ' '),
      '×' + p.qty,
      p.length ? p.length + ' mm' : null,
      p.parent ? 'inside ' + p.parent : null]
@@ -479,6 +540,27 @@ function draw() {
     ? p.questions.map(q => askHTML(p, q)).join('')
     : '<div class="pad"><p class="none">Nothing to decide on this part. ' +
       'Everything drawn on the sheet was read and placed.</p></div>';
+
+  const m = p.material;
+  section($('#sec-material'), 'Material and thickness',
+    '<table><tbody>' +
+      '<tr><td>grade</td><td>' + (m.stated ? esc(m.stated) :
+        '<b>not stated on the sheet</b>') + '</td></tr>' +
+      '<tr><td>thickness</td><td>' + (m.thickness ? fmt(m.thickness) :
+        '<b>not read</b>') + '</td></tr>' +
+      (m.yield ? '<tr><td>yield here</td><td>' + esc(m.yield) +
+        ' N/mm&sup2;</td></tr>' : '') +
+      (m.impact !== null && m.impact !== undefined
+        ? '<tr><td>impact at</td><td>' + esc(m.impact) + ' &deg;C</td></tr>' : '') +
+    '</tbody></table>' +
+    '<p class="' + (m.known && !m.problems.length ? 'none' : 'warnline') + '">' +
+      esc(m.summary) + '</p>' +
+    '<div class="editbar"><button id="setmat">' +
+      (m.stated ? 'Correct the grade' : 'State the grade') + '</button>' +
+      '<button id="setthk">' +
+      (m.thickness ? 'Correct the thickness' : 'State the thickness') +
+      '</button></div>',
+    'No material stated.');
 
   section($('#sec-holes'), 'Holes', p.holes.length &&
     '<table><thead><tr><th>id</th><th>&#216;</th><th>along</th>' +
@@ -520,6 +602,22 @@ function draw() {
                                : '<b>not read</b>') +
         '</td></tr>').join('') + '</tbody></table>',
     'No raked or mitred end read on this part.');
+
+  const sm = $('#setmat'), st = $('#setthk');
+  if (sm) sm.onclick = () => {
+    const v = window.prompt(
+      'Steel grade for ' + p.mark + ' (EN 10025-2), e.g. ' +
+      (p.material.options.join(', ') || 'S355J2') + ':',
+      p.material.stated || 'S355J2');
+    if (v && v.trim()) answer('MATERIAL', 'grade:' + v.trim(), false, null);
+  };
+  if (st) st.onclick = () => {
+    const v = window.prompt(
+      'Material thickness for ' + p.mark + ' in mm:',
+      p.material.thickness || '');
+    const t = parseFloat(v);
+    if (!isNaN(t) && t > 0) answer('MATERIAL', 'thickness:' + t, false, null);
+  };
 
   $('#ev').innerHTML = '';
   editbar();
@@ -951,6 +1049,20 @@ function wireChrome() {
         PREFS[k] = e.target.checked; savePrefs(); applyPrefs(); draw();
       };
     });
+  const find = $('#find');
+  if (find) {
+    find.oninput = () => { filter = find.value.trim().toLowerCase(); nav(); };
+    // Escape clears the box rather than closing the drawer, when the box has
+    // focus - otherwise a filtered list is cleared by a key that was aimed
+    // at something else.
+    find.onkeydown = e => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        find.value = ''; filter = ''; nav();
+      }
+    };
+  }
+
   $('#guidebtn').onclick = () => {
     const g = $('#guide'); g.hidden = !g.hidden;
     if (!g.hidden) g.scrollIntoView({ block: 'nearest' });
@@ -966,6 +1078,7 @@ function wireChrome() {
     // j/k and the arrows walk the part list, because a reviewer works
     // through it in order and reaching for the mouse each time is friction
     // that adds up over thirty parts.
+    if (e.key === '/' && $('#find')) { $('#find').focus(); e.preventDefault(); return; }
     if (e.key === 'j' || e.key === 'ArrowDown') { show(Math.min(cur + 1, D.length - 1)); e.preventDefault(); }
     if (e.key === 'k' || e.key === 'ArrowUp') { show(Math.max(cur - 1, 0)); e.preventDefault(); }
   });
@@ -1049,7 +1162,14 @@ def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False,
   <div id="aboutbox"></div>
 </aside>
 <div class="wrap">
-  <nav id="nav"></nav>
+  <div class="navcol">
+    <div class="navfind">
+      <input id="find" type="search" placeholder="Find a part or profile"
+             autocomplete="off" aria-label="Find a part">
+      <span class="sub" id="findcount"></span>
+    </div>
+    <nav id="nav"></nav>
+  </div>
   <main>
     <div class="readonly" id="ro" hidden>
       <b>This copy cannot save your answers.</b>
@@ -1089,6 +1209,7 @@ def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False,
   <aside>
     <div id="asks"></div>
     <div class="pad">
+      <section id="sec-material"></section>
       <section id="sec-holes"></section>
       <section id="sec-cuts"></section>
       <section id="sec-notches"></section>

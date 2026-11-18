@@ -135,9 +135,50 @@ class App:
 
         path = filedialog.askopenfilename(
             title="Choose a shop drawing",
-            filetypes=[("Drawings", "*.pdf"), ("All files", "*.*")])
-        if path:
-            self.run_in_background(self.convert, Path(path))
+            filetypes=[("Drawings", "*.pdf *.dxf *.dwg *.png *.jpg *.jpeg *.tif *.tiff"),
+                       ("PDF drawings", "*.pdf"),
+                       ("CAD drawings", "*.dxf *.dwg"),
+                       ("Scanned or exported images", "*.png *.jpg *.jpeg *.tif *.tiff"),
+                       ("All files", "*.*")])
+        if not path:
+            return
+        chosen = Path(path)
+        if chosen.suffix.lower() in (".png", ".jpg", ".jpeg", ".tif", ".tiff"):
+            # Accepted in the dialog because a scan is what people have. The
+            # reading of one is written (src/raster_glyphs.py groups ink that
+            # renders identically and has a reviewer name each group once)
+            # but it is not wired into the pipeline and its dependency is not
+            # installed, so saying so beats a file that vanishes.
+            self.say("")
+            for line in _wrap(
+                    f"{chosen.name} is an image. A scan has no text layer, so "
+                    f"every dimension has to come from ink - that reader is "
+                    f"written but not yet connected, and it needs opencv, "
+                    f"which this build does not carry. Resolution decides "
+                    f"whether it is possible at all: these sheets plot at "
+                    f"about 1.7 pixels per millimetre, and below roughly 150 "
+                    f"dpi a dimension cannot be recovered at any effort. If "
+                    f"you have the PDF the image was made from, open that."):
+                self.say(line)
+            self.q.put(("status", "Images are not read yet."))
+            return
+        if chosen.suffix.lower() in (".dxf", ".dwg"):
+            # Offered in the dialog on purpose: a detailer has these to hand
+            # and will try them, and a file type that is silently ignored is
+            # worse than one that explains itself.
+            self.say("")
+            for line in _wrap(
+                    f"{chosen.name} is a {chosen.suffix.lstrip('.').upper()} "
+                    f"file. This reads PDF drawings today - the CAD formats "
+                    f"are not wired up yet. DXF is the nearer of the two: it "
+                    f"carries real coordinates, layers and arcs, so most of "
+                    f"what the PDF reader has to infer would simply be read. "
+                    f"DWG is a closed binary and needs converting to DXF "
+                    f"first. Export or plot the sheet to PDF and open that."):
+                self.say(line)
+            self.q.put(("status", "DXF and DWG are not read yet."))
+            return
+        self.run_in_background(self.convert, chosen)
 
     def pick_ifc(self) -> None:
         from tkinter import filedialog
@@ -149,19 +190,80 @@ class App:
             self.run_in_background(self.serve, Path(path))
 
     def convert(self, pdf: Path) -> None:
-        from src.cli import convert as run_convert
+        """Read a drawing with whichever reader suits it, then show it.
 
-        out = pdf.parent / f"{pdf.stem}_model"
+        This ran the Tekla pipeline on everything. A Polish SC34 sheet came
+        back with no parts, the list was empty, and nothing said why - so the
+        one thing the application is for appeared to do nothing at all.
+        """
+        from src.feature_evidence import write as write_evidence
+        from src.ifc_fmv_writer import FmvWriter
+        from src.read_drawing import read
+
         self.q.put(("status", f"Reading {pdf.name} …"))
         self.say("")
         self.say(f"Reading {pdf.name}")
-        result = run_convert(pdf, out, schema="IFC2X3", author="Fabrication Review")
-        for name, value in (result.get("outputs") or {}).items():
-            self.say(f"   {name:22} {value}")
-        ifc = result["outputs"].get("IFC draft")
+        reading = read(pdf)
+        self.say(f"   read by the {reading.reader} reader "
+                 f"(tried: {', '.join(reading.tried)})")
+
+        if reading.empty:
+            # An empty list is not an answer. Say what happened, and do not
+            # open a page that looks like the drawing had nothing on it.
+            self.say("")
+            for line in _wrap(reading.why_empty):
+                self.say(line)
+            for name, err in (reading.diag.get("errors") or {}).items():
+                self.say(f"   {name}: {err}")
+            self.q.put(("status", "Nothing could be read - see the log."))
+            return
+
+        self.say(f"   {reading.parts} part(s)")
+        out = pdf.parent / f"{pdf.stem}_model"
+        out.mkdir(parents=True, exist_ok=True)
+        writer = FmvWriter(reading.project, author="Fabrication Review")
+        ifc = out / f"{pdf.stem}.ifc"
+        writer.build()
+        writer.write(ifc)
+        side = write_evidence(reading.project, ifc)
+
+        # What the parts actually came out as. "Written to <folder>" tells a
+        # reviewer nothing about what they have got or what it is for.
+        self.say("")
         self.say(f"Written to {out}")
-        if ifc:
-            self.serve(out / Path(ifc).name)
+        for path, what in ((ifc, "the model - open this in any IFC viewer"),
+                           (side, "every feature, with the ink it was read "
+                                  "from")):
+            if path and Path(path).is_file():
+                kb = Path(path).stat().st_size / 1024
+                self.say(f"   {Path(path).name}")
+                self.say(f"      {kb:,.0f} KB - {what}")
+
+        self.say("")
+        self.say("Parts read:")
+        for sheet in reading.project.sheets:
+            for asm in sheet.assemblies:
+                for part in asm.parts:
+                    f = part.features
+                    bits = [f"{len(f.holes)} holes"] if f.holes else []
+                    if f.corner_cuts:
+                        bits.append(f"{len(f.corner_cuts)} clipped corners")
+                    if f.notch_features:
+                        bits.append(f"{len(f.notch_features)} notches")
+                    if f.end_cuts:
+                        bits.append(f"{len(f.end_cuts)} raked ends")
+                    prof = part.profile.designation if part.profile else "?"
+                    qty = part.quantity_per_assembly or 1
+                    length = (f"{part.manufacturing_length_mm:g} mm"
+                              if part.manufacturing_length_mm else "length not read")
+                    self.say(f"   {part.part_mark:<14} {prof:<16} x{qty:<3} "
+                             f"{length:<16} {', '.join(bits) or 'no features read'}")
+
+        self.say("")
+        self.say("DSTV/NC1 is not written here: it cuts steel, so it is only "
+                 "produced for parts that pass the release gate. Run "
+                 "tools/nc1.py to see the gate's verdict on each part.")
+        self.serve(ifc)
 
     def serve(self, ifc: Path) -> None:
         from editor.model_load import load
@@ -237,6 +339,20 @@ class App:
     def _close(self) -> None:
         self.stop_server()
         self.root.destroy()
+
+
+def _wrap(text: str, width: int = 74):
+    """Break a sentence over lines, so the log reads rather than scrolls."""
+    words, line, out = text.split(), "", []
+    for w in words:
+        if line and len(line) + 1 + len(w) > width:
+            out.append(line)
+            line = w
+        else:
+            line = f"{line} {w}".strip()
+    if line:
+        out.append(line)
+    return out
 
 
 def _serve(page_html: str):
