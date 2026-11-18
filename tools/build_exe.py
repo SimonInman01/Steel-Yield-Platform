@@ -148,16 +148,17 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path, default=ROOT.parent / "installer")
     args = ap.parse_args(argv)
 
-    dist = args.out
-    # Built outside the project folder on purpose. This tree lives in
-    # OneDrive, which holds handles open on files while it syncs them, and
-    # PyInstaller's own --clean then fails to remove its scratch directory -
-    # a PermissionError on localpycs that has nothing to do with the build.
-    work = Path(tempfile.gettempdir()) / "fabrication_review_build"
-    shutil.rmtree(dist, ignore_errors=True)
-    _remove(work)
+    # Built *and verified* outside the project folder, then placed. This tree
+    # lives in OneDrive, which holds handles open on files while it syncs
+    # them: PyInstaller's --clean then fails to remove its own directories,
+    # which is what a PermissionError on localpycs or on a bundled
+    # catalogues/glyphs actually is. Nothing to do with the build, and it
+    # only appears on the second run, once there is something to clean.
+    tmp = Path(tempfile.gettempdir()) / "fabrication_review_build"
+    work, staged = tmp / "work", tmp / "dist"
+    _remove(tmp)
 
-    exe = build(dist, work)
+    exe = build(staged, work)
     size = sum(f.stat().st_size for f in exe.parent.rglob("*") if f.is_file())
     print(f"built {exe}")
     print(f"   {size / 1048576:.0f} MB, "
@@ -165,8 +166,19 @@ def main(argv=None) -> int:
 
     if not args.no_verify:
         verify(exe)
-    shutil.rmtree(work, ignore_errors=True)
-    print(f"\n{exe.parent}")
+
+    dist = args.out
+    print(f"placing it in {dist} ...")
+    _remove(dist)
+    if dist.exists():
+        # Still held by the sync client. Better a second folder the user can
+        # see than a half-deleted one they cannot run.
+        dist = dist.with_name(dist.name + time.strftime("_%H%M"))
+        print(f"   the old one is locked - writing to {dist.name} instead")
+    dist.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(exe.parent, dist / exe.parent.name, dirs_exist_ok=True)
+    _remove(tmp)
+    print(f"\n{dist / exe.parent.name}")
     return 0
 
 

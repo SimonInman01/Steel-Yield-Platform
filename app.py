@@ -309,7 +309,8 @@ def selftest() -> int:
         pdfs = sorted(list((ROOT / "drawings").glob("*.pdf"))
                       + list((here / "drawings").glob("*.pdf")))
         if not pdfs:
-            out("   no drawing bundled; the rest is still checked")
+            out("   no drawing travelled with the bundle; the kernel below "
+                "is checked on its own")
         else:
             import pymupdf
 
@@ -334,42 +335,43 @@ def selftest() -> int:
             out(f"   read {len(assembly.parts)} part(s) from {pdfs[0].name[:28]}")
             del run  # the MERK path is imported above only to prove it loads
 
-        steps.append("write an IFC and build solids from it")
+        steps.append("build a solid with the geometry kernel")
         import ifcopenshell
         import ifcopenshell.geom
 
-        from src.fabrication_schema import (DrawingSheet, FabricationProject,
-                                            Provenance)
-        from src.ifc_fmv_writer import FmvWriter
+        # Built straight from ifcopenshell, not through our writer and not
+        # from a bundled drawing. This is the one check that has to work
+        # without anything else being present, because the native geometry
+        # kernel is what a frozen bundle most often loses - and a selftest
+        # that reports "nothing to test" and then says ok is worse than no
+        # selftest at all. That is exactly what this did on its first run.
+        f = ifcopenshell.file(schema="IFC4")
+        ctx = f.create_entity(
+            "IfcGeometricRepresentationContext", ContextType="Model",
+            CoordinateSpaceDimension=3, Precision=1e-5,
+            WorldCoordinateSystem=f.create_entity(
+                "IfcAxis2Placement3D",
+                Location=f.create_entity("IfcCartesianPoint",
+                                         Coordinates=(0.0, 0.0, 0.0))))
+        profile = f.create_entity("IfcRectangleProfileDef",
+                                  ProfileType="AREA", XDim=100.0, YDim=10.0)
+        solid = f.create_entity(
+            "IfcExtrudedAreaSolid", SweptArea=profile, Depth=500.0,
+            Position=f.create_entity(
+                "IfcAxis2Placement3D",
+                Location=f.create_entity("IfcCartesianPoint",
+                                         Coordinates=(0.0, 0.0, 0.0))),
+            ExtrudedDirection=f.create_entity("IfcDirection",
+                                              DirectionRatios=(0.0, 0.0, 1.0)))
+        shape = ifcopenshell.geom.create_shape(ifcopenshell.geom.settings(),
+                                               solid)
+        verts = len(shape.verts) if hasattr(shape, "verts") else 0
+        if verts < 8:
+            raise RuntimeError(
+                f"the geometry kernel returned {verts} vertices for a box")
+        out(f"   ifcopenshell {ifcopenshell.version}: "
+            f"a box builds, {verts // 3} vertices")
 
-        if assembly is None:
-            out("   no drawing to write; the kernel loaded but built nothing")
-        else:
-            # The real path, not a fixture. A hand-made part has to satisfy
-            # half a dozen conditions before the writer gives it a solid, and
-            # getting one of them wrong tests the fixture rather than the
-            # bundle - which is what happened when this was written the other
-            # way round.
-            proj = FabricationProject(sheets=[DrawingSheet(
-                sheet_id=mark,
-                provenance=Provenance(source_file=pdfs[0].name,
-                                      source_path=str(pdfs[0]),
-                                      sha256="0" * 64, file_size=1,
-                                      page_count=1, source_system="ELTEL"),
-                assemblies=[assembly])])
-            f = FmvWriter(proj, author="selftest").build()
-            settings = ifcopenshell.geom.settings()
-            built = 0
-            for el in (f.by_type("IfcMember") + f.by_type("IfcPlate")
-                       + f.by_type("IfcBeam")):
-                if not el.Representation:
-                    continue
-                shape = ifcopenshell.geom.create_shape(settings, el)
-                built += 1 if len(shape.geometry.verts) else 0
-            if not built:
-                raise RuntimeError("the geometry kernel produced no solid")
-            out(f"   {built} solid(s) built by ifcopenshell "
-                f"{ifcopenshell.version}")
     except Exception as exc:
         out(f"FAILED at: {steps[-1] if steps else 'start'}")
         out(f"   {type(exc).__name__}: {exc}")
