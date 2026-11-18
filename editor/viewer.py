@@ -712,11 +712,18 @@ function drawCrop(wide) {
   const p = D[cur];
   const src = wide ? p.wide : p.crop;
   const box = wide ? p.widebox : p.box;
+  const head = $('#crophead');
   if (!src) {
+    // Same rule as the feature sections: a heading over nothing is furniture.
+    // The reason is still said, once, because "no ink was recorded for this
+    // part" is a fact about the reading and not an empty space.
+    if (head) head.hidden = true;
     $('#crop').innerHTML =
-      '<p class="none">No crop &#8212; this part carries no ink coordinates.</p>';
+      '<p class="none">The sheet it came from is not shown: this part carries '
+      + 'no ink coordinates, so there is nothing to crop around.</p>';
     return;
   }
+  if (head) head.hidden = !PREFS.crop;
   const bar = wide
     ? '<div class="pickbar"><span>Drag a box round the detail.</span>' +
       '<b id="selsize"></b>' +
