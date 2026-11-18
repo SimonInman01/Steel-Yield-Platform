@@ -22,6 +22,7 @@ import html
 import json
 from pathlib import Path
 
+from .brand import Brand, load as load_brand
 from .faces import to_svg
 from .model_load import Sheet
 from .resolve import as_dict, questions_for
@@ -123,6 +124,13 @@ def _payload(part, pdf_path, details, siblings, sheet_id=""):
              "ink": list(c.ink) if c.ink else None}
             for c in part.corner_cuts
         ],
+        "notches": [
+            {"id": n.notch_id, "edge": n.edge, "start": n.start_mm,
+             "length": n.length_mm, "depth": n.depth_mm, "radius": n.radius_mm,
+             "label": n.label, "raw": n.raw_value, "note": n.note,
+             "ink": list(n.ink) if n.ink else None}
+            for n in part.notches
+        ],
         "ends": [
             {"id": e.cut_id, "end": e.end, "angle": e.angle_deg,
              "x": e.x_at_centre, "source": e.source,
@@ -149,10 +157,58 @@ _CSS = """
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);
 font:14px/1.55 ui-sans-serif,-apple-system,"Segoe UI",system-ui,sans-serif}
-header{padding:12px 16px;border-bottom:1px solid var(--line);
-display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+/* The header carries three things and says which is which: who the product
+   is, which document is open, and what is left to do. The counts that used
+   to sit here - holes, clips, notches, ends - are facts about the sheet, not
+   work, and they moved to where the work is. */
+header{padding:9px 16px;border-bottom:1px solid var(--line);
+display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.brand{display:flex;gap:9px;align-items:center;min-width:0}
+.brand img{height:22px;width:auto;display:block}
+.brand .name{font:650 13px/1.2 inherit;white-space:nowrap}
+.brand .what{color:var(--soft);font-size:11px;white-space:nowrap}
+.doc{display:flex;gap:8px;align-items:baseline;min-width:0}
+.doc b{font-size:14px;font-weight:650}
 h1{font-size:15px;margin:0;font-weight:650}
 .sub{color:var(--soft);font-size:12.5px}
+.grow{flex:1 1 auto}
+/* Progress, because "how much is left" is the question a reviewer actually
+   has and counting badges in a list is not an answer to it. */
+.prog{display:flex;gap:9px;align-items:center;font-size:12.5px}
+.prog .bar{width:120px;height:6px;border-radius:3px;background:var(--line);
+overflow:hidden}
+.prog .bar i{display:block;height:100%;background:var(--ok)}
+.prog.open .bar i{background:var(--warn)}
+.iconbtn{border:1px solid var(--line);background:var(--panel);color:var(--ink);
+border-radius:5px;padding:4px 9px;font:inherit;font-size:12.5px;cursor:pointer}
+.iconbtn:hover{border-color:var(--pick)}
+.iconbtn[aria-pressed="true"]{border-color:var(--pick);color:var(--pick);
+font-weight:650}
+/* Units sit in the open, not in settings: a fabricator changes them while
+   reading, and burying a control that is used every minute is not tidying. */
+.units{display:inline-flex;border:1px solid var(--line);border-radius:5px;
+overflow:hidden}
+.units button{border:0;background:var(--panel);color:var(--soft);
+font:inherit;font-size:12px;padding:4px 10px;cursor:pointer}
+.units button[aria-pressed="true"]{background:var(--pick);color:#fff;
+font-weight:650}
+/* Settings: everything that is set once and then forgotten. Off to one side,
+   dismissed with Escape, and never in the way of the drawing. */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.28);z-index:40}
+.scrim[hidden]{display:none}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(330px,92vw);
+background:var(--panel);border-left:1px solid var(--line);z-index:41;
+padding:16px;overflow:auto;box-shadow:-8px 0 24px rgba(0,0,0,.12)}
+.drawer[hidden]{display:none}
+.drawer h2{margin-top:18px}
+.drawer h2:first-of-type{margin-top:8px}
+.drawer .row{display:flex;justify-content:space-between;align-items:center;
+gap:10px;padding:5px 0;font-size:13px}
+.drawer .hint{color:var(--soft);font-size:11.5px;margin:2px 0 0}
+.drawer .close{float:right}
+/* The guide is onboarding. It is shown once, then it is in the way. */
+.guide{position:relative}
+.guide .dismiss{position:absolute;top:8px;right:10px}
 .wrap{display:grid;grid-template-columns:225px minmax(0,1fr) minmax(0,400px)}
 @media (max-width:980px){.wrap{grid-template-columns:1fr}
 nav,aside{max-height:none!important;border:0!important;
@@ -199,6 +255,13 @@ stroke-dasharray:4 2;cursor:pointer}
 .cut:hover{fill-opacity:.3;stroke:var(--pick);stroke-width:1.8}
 .cut[data-on="1"]{fill:var(--pick);fill-opacity:.42;stroke:var(--pick);
 stroke-width:2.2;stroke-dasharray:none}
+/* A notch is steel taken out of an edge. Drawn solid-edged rather than
+   dashed, because unlike a clip it is a square-sided pocket. */
+.notch{fill:var(--ink);fill-opacity:.14;stroke:var(--ink);stroke-width:1.1;
+cursor:pointer}
+.notch:hover{fill-opacity:.28;stroke:var(--pick);stroke-width:1.8}
+.notch[data-on="1"]{fill:var(--pick);fill-opacity:.4;stroke:var(--pick);
+stroke-width:2.2}
 /* A raked end: the wedge is what comes off, the heavier line is where the saw
    goes. Drawn apart from a corner clip because they are different features -
    one is dimensioned in two legs, the other is an angle. */
@@ -290,10 +353,67 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g,
   c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const key = (p, c) => p + '|' + c;
 
+// -- what the reviewer has set ------------------------------------------
+//
+// Browser storage is per-viewer and can throw in a private window, so every
+// read and write is guarded and the page renders correctly without it.
+const PREFS = { units: 'mm', theme: 'auto', crop: true, empty: false,
+                guide: false, seen: false };
+function loadPrefs() {
+  try {
+    Object.assign(PREFS, JSON.parse(localStorage.getItem('review.prefs') || '{}'));
+  } catch (e) { /* no storage: the defaults above are a working page */ }
+}
+function savePrefs() {
+  try { localStorage.setItem('review.prefs', JSON.stringify(PREFS)); }
+  catch (e) { /* nothing to do: the session still works, it just forgets */ }
+}
+
+// -- millimetres, or feet and inches ------------------------------------
+//
+// A fabricator reading an imperial sheet should not be converting in their
+// head, and one reading a metric sheet should never see a fraction. The
+// model is millimetres throughout; this is display only, so nothing that is
+// measured, written or sent anywhere changes with it.
+const SIXTEENTHS = 16;
+function fmt(mm) {
+  if (mm === null || mm === undefined || mm === '') return '—';
+  const v = Number(mm);
+  if (!isFinite(v)) return esc(mm);
+  if (PREFS.units !== 'imperial') return String(Math.round(v * 100) / 100);
+  const neg = v < 0 ? '-' : '';
+  let total = Math.round(Math.abs(v) / 25.4 * SIXTEENTHS);
+  const feet = Math.floor(total / (12 * SIXTEENTHS));
+  total -= feet * 12 * SIXTEENTHS;
+  const inches = Math.floor(total / SIXTEENTHS);
+  let num = total - inches * SIXTEENTHS, den = SIXTEENTHS;
+  while (num && num % 2 === 0) { num /= 2; den /= 2; }
+  const frac = num ? inches + ' ' + num + '/' + den : String(inches);
+  return neg + (feet ? feet + "'-" + frac + '"' : frac + '"');
+}
+
+// A section earns its heading by having something in it. A part with no
+// notch does not need a line telling you so on every visit.
+function section(el, title, rows, emptyText) {
+  const show = rows || PREFS.empty;
+  el.hidden = !show;
+  el.innerHTML = show
+    ? '<h2>' + title + '</h2>' + (rows || '<p class="none">' + emptyText + '</p>')
+    : '';
+}
+
 function counts(p) {
   const total = p.questions.length;
   const done = p.questions.filter(q => given[key(p.mark, q.code)]).length;
   return { total, done, left: total - done };
+}
+
+function show(i) {
+  if (i < 0 || i >= D.length || i === cur) return;
+  cur = i; pick = null;
+  nav(); draw();
+  const b = $('#nav button[data-i="' + i + '"]');
+  if (b) b.scrollIntoView({ block: 'nearest' });
 }
 
 function nav() {
@@ -360,36 +480,46 @@ function draw() {
     : '<div class="pad"><p class="none">Nothing to decide on this part. ' +
       'Everything drawn on the sheet was read and placed.</p></div>';
 
-  $('#holes').innerHTML = p.holes.length
-    ? '<table><thead><tr><th>id</th><th>&#216;</th><th>along</th>' +
+  section($('#sec-holes'), 'Holes', p.holes.length &&
+    '<table><thead><tr><th>id</th><th>&#216;</th><th>along</th>' +
       '<th>across</th><th>face</th></tr></thead><tbody>' +
       p.holes.map(h => '<tr data-id="' + h.id + '"><td>' + esc(h.id) +
-        '</td><td>' + esc(h.d) + '</td><td>' + esc(h.x) + '</td><td>' +
-        esc(h.y) + '</td><td>' + esc(h.face) + '</td></tr>').join('') +
-      '</tbody></table>'
-    : '<p class="none">No holes read on this part.</p>';
+        '</td><td>' + fmt(h.d) + '</td><td>' + fmt(h.x) + '</td><td>' +
+        fmt(h.y) + '</td><td>' + esc(h.face) + '</td></tr>').join('') +
+      '</tbody></table>', 'No holes read on this part.');
 
   // Cuts get their own table rather than a line in the holes one: a clip is
   // dimensioned along and across from an end, not from a datum, so its two
   // numbers do not mean what the hole columns mean.
-  $('#cuts').innerHTML = p.cuts.length
-    ? '<table><thead><tr><th>end</th><th>edge</th><th>along</th>' +
-      '<th>across</th><th>leg</th></tr></thead><tbody>' +
+  section($('#sec-cuts'), 'Clipped corners', p.cuts.length &&
+    '<table><thead><tr><th>end</th><th>edge</th><th>cut</th><th>size</th>' +
+      '<th>leg</th></tr></thead><tbody>' +
       p.cuts.map(c => '<tr data-id="' + c.id + '"><td>' + esc(c.end.toLowerCase()) +
-        '</td><td>' + esc(c.corner.toLowerCase()) + '</td><td>' + esc(c.along) +
-        '</td><td>' + esc(c.across) + '</td><td>' + esc(c.leg || '—') +
-        '</td></tr>').join('') + '</tbody></table>'
-    : '<p class="none">No clipped corners read on this part.</p>';
+        '</td><td>' + esc(c.corner.toLowerCase()) + '</td><td>' +
+        esc((c.kind || 'CHAMFER').toLowerCase()) + '</td><td>' +
+        (c.kind === 'RADIUS' ? 'R' + fmt(c.radius)
+                             : fmt(c.along) + ' &#215; ' + fmt(c.across)) +
+        '</td><td>' + esc(c.leg || '—') +
+        '</td></tr>').join('') + '</tbody></table>',
+    'No clipped corners read on this part.');
 
-  $('#ends').innerHTML = p.ends.length
-    ? '<table><thead><tr><th>end</th><th>off square</th><th>on the axis</th>' +
+  section($('#sec-notches'), 'Notches', p.notches.length &&
+    '<table><thead><tr><th>edge</th><th>at</th><th>length</th>' +
+      '<th>depth</th></tr></thead><tbody>' +
+      p.notches.map(n => '<tr data-id="' + n.id + '"><td>' +
+        esc(n.edge.toLowerCase()) + '</td><td>' + fmt(n.start) + '</td><td>' +
+        fmt(n.length) + '</td><td>' + fmt(n.depth) + '</td></tr>').join('') +
+      '</tbody></table>', 'No notch read on this part.');
+
+  section($('#sec-ends'), 'Raked ends', p.ends.length &&
+    '<table><thead><tr><th>end</th><th>off square</th><th>on the axis</th>' +
       '<th>direction</th></tr></thead><tbody>' +
       p.ends.map(e => '<tr data-id="' + e.id + '"><td>' + esc(e.end.toLowerCase()) +
-        '</td><td>' + esc(e.angle) + '&#176;</td><td>' + esc(e.x) +
+        '</td><td>' + esc(e.angle) + '&#176;</td><td>' + fmt(e.x) +
         '</td><td>' + (e.known ? esc(e.source.toLowerCase().replace(/_/g, ' '))
                                : '<b>not read</b>') +
-        '</td></tr>').join('') + '</tbody></table>'
-    : '<p class="none">No raked or mitred end read on this part.</p>';
+        '</td></tr>').join('') + '</tbody></table>',
+    'No raked or mitred end read on this part.');
 
   $('#ev').innerHTML = '';
   editbar();
@@ -406,6 +536,7 @@ function select(id) {
   const h = D[cur].holes.find(x => x.id === pick);
   const k = D[cur].cuts.find(x => x.id === pick);
   const e = D[cur].ends.find(x => x.id === pick);
+  const nh = D[cur].notches.find(x => x.id === pick);
   $('#ev').innerHTML = h
     ? '<h2>Read from</h2><p><code>' + esc(h.raw || '—') + '</code></p>' +
       '<p class="none">' + esc(h.status || '') + '</p>'
@@ -419,6 +550,9 @@ function select(id) {
         ? '<p class="none">The sheet details this leg separately; which face ' +
           'of the section it is was not read, so it is drawn on the second ' +
           'view.</p>' : '')
+    : nh
+    ? '<h2>Read from</h2><p><code>' + esc(nh.raw || '—') + '</code></p>' +
+      '<p class="none">' + esc(nh.note || '') + '</p>'
     : e
     ? '<h2>Read from</h2><p><code>' + esc(e.raw || '—') + '</code></p>' +
       '<p class="none">' + esc(e.note || '') + '</p>' +
@@ -678,8 +812,22 @@ async function answer(code, option, teaches, value) {
 function tally() {
   let total = 0, done = 0;
   D.forEach(p => { const c = counts(p); total += c.total; done += c.done; });
-  $('#tally').textContent = total
-    ? done + ' of ' + total + ' questions answered' : 'nothing outstanding';
+  // Progress, not a count. "24 clipped corners" is a fact about the sheet;
+  // "3 parts still need a decision" is the work, and it is the only number
+  // that should be competing for attention in a header.
+  const parts = D.filter(p => counts(p).total).length;
+  const settled = D.filter(p => { const c = counts(p); return c.total && c.done >= c.total; }).length;
+  const left = parts - settled;
+  const pc = parts ? Math.round(100 * settled / parts) : 100;
+  const prog = $('#prog');
+  if (prog) {
+    prog.className = 'prog' + (left ? ' open' : '');
+    prog.innerHTML = parts
+      ? '<span>' + (left ? left + ' of ' + parts + ' parts need a decision'
+                         : 'all ' + parts + ' decided') + '</span>' +
+        '<span class="bar"><i style="width:' + pc + '%"></i></span>'
+      : '<span class="sub">nothing outstanding</span>';
+  }
   const ex = $('#export');
   if (ex) {
     ex.disabled = done === 0;
@@ -690,7 +838,7 @@ function tally() {
 }
 
 function wire() {
-  document.querySelectorAll('.hole, .cut, tr[data-id]').forEach(
+  document.querySelectorAll('.hole, .cut, .notch, tr[data-id]').forEach(
     e => e.onclick = ev => { ev.stopPropagation(); select(e.dataset.id); });
 
   // Placing a hole: the face view is true to scale in both directions, so a
@@ -720,7 +868,7 @@ function wire() {
 $('#nav').onclick = e => {
   const b = e.target.closest('button');
   if (!b) return;
-  cur = +b.dataset.i; pick = null; nav(); draw();
+  show(+b.dataset.i);
 };
 
 function exportable() {
@@ -753,10 +901,75 @@ if (!LIVE) {
   }
   nav(); draw(); tally();
 })();
+
+// -- the chrome ---------------------------------------------------------
+//
+// Everything below is set once and then forgotten, which is exactly why it
+// is not on the page beside the drawing.
+function applyPrefs() {
+  document.documentElement.setAttribute(
+    'data-theme', PREFS.theme === 'auto' ? '' : PREFS.theme);
+  $('#u-mm').setAttribute('aria-pressed', String(PREFS.units !== 'imperial'));
+  $('#u-imp').setAttribute('aria-pressed', String(PREFS.units === 'imperial'));
+  const crop = $('#crop'), ch = $('#crophead');
+  if (crop) crop.hidden = !PREFS.crop;
+  if (ch) ch.hidden = !PREFS.crop;
+  const g = $('#guide');
+  if (g) g.hidden = !(PREFS.guide || !PREFS.seen);
+}
+
+function openSettings(on) {
+  $('#drawer').hidden = !on;
+  $('#scrim').hidden = !on;
+  $('#setbtn').setAttribute('aria-expanded', String(on));
+  if (on) $('#setclose').focus();
+  else $('#setbtn').focus();
+}
+
+function wireChrome() {
+  loadPrefs();
+  ['theme'].forEach(id => { const el = $('#' + id); if (el) el.value = PREFS.theme; });
+  [['s-crop', 'crop'], ['s-empty', 'empty'], ['s-guide', 'guide']].forEach(
+    ([id, k]) => { const el = $('#' + id); if (el) el.checked = !!PREFS[k]; });
+
+  $('#u-mm').onclick = () => { PREFS.units = 'mm'; savePrefs(); applyPrefs(); draw(); };
+  $('#u-imp').onclick = () => { PREFS.units = 'imperial'; savePrefs(); applyPrefs(); draw(); };
+  $('#setbtn').onclick = () => openSettings($('#drawer').hidden);
+  $('#setclose').onclick = () => openSettings(false);
+  $('#scrim').onclick = () => openSettings(false);
+  $('#theme').onchange = e => { PREFS.theme = e.target.value; savePrefs(); applyPrefs(); };
+  [['s-crop', 'crop'], ['s-empty', 'empty'], ['s-guide', 'guide']].forEach(
+    ([id, k]) => {
+      $('#' + id).onchange = e => {
+        PREFS[k] = e.target.checked; savePrefs(); applyPrefs(); draw();
+      };
+    });
+  $('#guidebtn').onclick = () => {
+    const g = $('#guide'); g.hidden = !g.hidden;
+    if (!g.hidden) g.scrollIntoView({ block: 'nearest' });
+  };
+  $('#guidex').onclick = () => {
+    PREFS.seen = true; PREFS.guide = false; savePrefs();
+    $('#s-guide').checked = false; applyPrefs();
+  };
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !$('#drawer').hidden) { openSettings(false); return; }
+    if (e.target.matches('input, select, textarea')) return;
+    // j/k and the arrows walk the part list, because a reviewer works
+    // through it in order and reaching for the mouse each time is friction
+    // that adds up over thirty parts.
+    if (e.key === 'j' || e.key === 'ArrowDown') { show(Math.min(cur + 1, D.length - 1)); e.preventDefault(); }
+    if (e.key === 'k' || e.key === 'ArrowUp') { show(Math.max(cur - 1, 0)); e.preventDefault(); }
+  });
+  applyPrefs();
+}
+wireChrome();
 """
 
 
-def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False) -> str:
+def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False,
+          brand: Brand | None = None) -> str:
     """One page showing every part, with the open questions put as questions.
 
     Parts needing a decision come first: the reader already knows which those
@@ -771,23 +984,63 @@ def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False) -> str:
     holes = sum(len(p.holes) for p in order)
     cuts = sum(len(p.corner_cuts) for p in order)
     ends = sum(len(p.end_cuts) for p in order)
+    notches = sum(len(p.notches) for p in order)
     saved = ("Answers are saved as you make them."
              if live else
              "Read-only — start the review server to save answers.")
 
+    # Whose product this is. Nothing below hard-codes a name, so a deployment
+    # can ship it as their own by dropping a rules/brand.json beside it.
+    brand = brand or load_brand()
+    product = html.escape(brand.product)
+    descriptor = html.escape(brand.descriptor)
+    sheet_id = html.escape(sheet.sheet_id)
+    logo = (f'<img src="{html.escape(brand.logo_data_uri)}" alt="">'
+            if brand.logo_data_uri else "")
+
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{html.escape(sheet.sheet_id)} review</title>
-<style>{_CSS}</style></head><body>
+<title>{sheet_id} &#183; {product}</title>
+<style>{_CSS}{brand.css}</style></head><body>
 <header>
-  <h1>{html.escape(sheet.sheet_id)}</h1>
-  <span class="sub">{len(order)} parts &#183; {holes} holes &#183;
-    {cuts} clipped corners &#183; {ends} raked ends &#183;
-    {asking} questions</span>
-  <span class="sub" id="tally"></span>
+  <div class="brand">{logo}<div>
+    <div class="name">{product}</div>
+    <div class="what">{descriptor}</div>
+  </div></div>
+  <div class="doc"><b>{sheet_id}</b>
+    <span class="sub">{len(order)} parts</span></div>
+  <div class="grow"></div>
+  <div class="prog" id="prog"></div>
+  <div class="units" role="group" aria-label="Units">
+    <button id="u-mm" aria-pressed="true">mm</button>
+    <button id="u-imp" aria-pressed="false">ft&#8201;in</button>
+  </div>
+  <button class="iconbtn" id="guidebtn" title="Show the guide">?</button>
+  <button class="iconbtn" id="setbtn" aria-expanded="false">Settings</button>
   <span class="sub" id="saved">{saved}</span>
 </header>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-label="Settings">
+  <button class="iconbtn close" id="setclose">Close</button>
+  <h2>Appearance</h2>
+  <div class="row"><label for="theme">Theme</label>
+    <select id="theme"><option value="auto">Match system</option>
+      <option value="light">Light</option><option value="dark">Dark</option>
+    </select></div>
+  <h2>Show</h2>
+  <div class="row"><label for="s-crop">The sheet it came from</label>
+    <input type="checkbox" id="s-crop" checked></div>
+  <p class="hint">The crop of the drawing under each part.</p>
+  <div class="row"><label for="s-empty">Sections with nothing in them</label>
+    <input type="checkbox" id="s-empty"></div>
+  <p class="hint">Off by default: a part with no notch does not need a
+     heading saying so.</p>
+  <div class="row"><label for="s-guide">The guide, every time</label>
+    <input type="checkbox" id="s-guide"></div>
+  <h2>This copy</h2>
+  <div id="aboutbox"></div>
+</aside>
 <div class="wrap">
   <nav id="nav"></nav>
   <main>
@@ -798,7 +1051,8 @@ def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False) -> str:
       <code>py tools/review.py &lt;model.ifc&gt;</code>
       <div><button id="export" disabled>Download the answers made here</button></div>
     </div>
-    <div class="help">
+    <div class="help guide" id="guide" hidden>
+      <button class="iconbtn dismiss" id="guidex">Got it</button>
       <b>What you are looking at.</b> Each part is drawn flat, one view per
       face, exactly as an NC file describes it &#8212; then the piece of the
       drawing it was read from, underneath.
@@ -822,15 +1076,16 @@ def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False) -> str:
     <p class="sub" id="meta"></p>
     <div id="views"></div>
     <div id="editbar"></div>
-    <h2>As drawn on the sheet</h2>
+    <h2 id="crophead">As drawn on the sheet</h2>
     <div id="crop"></div>
   </main>
   <aside>
     <div id="asks"></div>
     <div class="pad">
-      <h2>Holes</h2><div id="holes"></div>
-      <h2>Clipped corners</h2><div id="cuts"></div>
-      <h2>Raked ends</h2><div id="ends"></div>
+      <section id="sec-holes"></section>
+      <section id="sec-cuts"></section>
+      <section id="sec-notches"></section>
+      <section id="sec-ends"></section>
       <div id="ev"></div>
     </div>
   </aside>
