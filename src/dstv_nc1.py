@@ -45,6 +45,12 @@ FIELD_ENDS = (14, 25, 36, 47, 58, 69, 80)
 #: correctly-read hole in the project.
 READ_POSITION = frozenset({
     "VECTOR_DERIVED",
+    # A station the issuer printed, with the gauge measured across a view at
+    # a scale the section itself confirms. That is read, not inferred: the
+    # member reader refuses to place a hole at all unless an ordinate is
+    # printed for it, so anything carrying this status was dimensioned by
+    # the detailer rather than scaled off a shortened view.
+    "PRINTED_STATION_AND_VECTOR_GAUGE",
     "CHAIN_STATION_AND_HEEL_GAUGE",
     "PLATE_DETAIL_GEOMETRY",
     "MOVED_BY_REVIEWER",
@@ -138,6 +144,15 @@ def refusals(part, assembly, project) -> list[str]:
             out.append(f"hole {h.feature_id}: {h.block_reason}")
         if not h.diameter_mm:
             out.append(f"hole {h.feature_id} has no diameter")
+        if (h.kind or "ROUND") != "ROUND":
+            # A slot is written in the BO block with extra fields - the
+            # samples show "22.00  0.00l  30.00", a 22 hole travelling 30.
+            # Until that layout is confirmed against the fabricator's own
+            # spec, a slot would go out as a plain 22 round hole: the right
+            # size, in the right place, and not a slot. That is a part that
+            # passes inspection at the drill and fails on site.
+            out.append(f"hole {h.feature_id} is a {h.kind}, and the block "
+                       f"for it is not confirmed yet")
 
     for c in part.features.contours or []:
         status = (c.status or "").upper()
@@ -145,6 +160,26 @@ def refusals(part, assembly, project) -> list[str]:
             # A blank has no corner relief in it, and a blank cut to size is a
             # wrong part - the mitres are exactly what is missing.
             out.append(f"contour {c.contour_id} is still the gross blank")
+
+    # A fold is not in the contour and never will be: the blank is the full
+    # developed length and the plate is formed after it leaves the machine.
+    # So an NC1 for a bent plate is a *correct* flat part, cut to the right
+    # size, with nothing anywhere to say it must be folded - and it passes
+    # every check at the drill line. The forming is what is missing, and
+    # nothing downstream can notice it is missing.
+    for b in part.features.bend_features or []:
+        out.append(f"{b.angle_deg:g} degree fold at {b.at_mm:g} along the "
+                   f"{b.along.lower()} - a bent plate cut flat is scrap, and "
+                   f"DSTV carries no block for the forming")
+
+    # Not knowing is also a refusal. A plate whose edge view was never found
+    # might be flat and might be folded, and the file cannot say which.
+    unknown = [m for m in (part.validation_messages or [])
+               if m.startswith(("NO_EDGE_VIEW", "EDGE_VIEW_IS_NOT_THIS_PLATE",
+                                "NO_FOLD_IN_THIS_VIEW"))]
+    if unknown and part.part_type == "PLATE":
+        out.append("whether this plate is folded was not established: "
+                   + unknown[0].split(":")[0])
 
     for e in part.features.end_cuts or []:
         if e.source == "DRAWING":
@@ -293,8 +328,13 @@ def part_to_nc1(part, assembly, project, source_file: str = "") -> str:
     lines += [
         _num(depth),
         _num(t if plate else (prof.width_mm if prof else 0.0)),
+        # Flange thickness carries a plate's thickness; web thickness does
+        # not. A flat has one thickness through it - web and flange are the
+        # two different thicknesses an I, U, RO or M section is made of, and
+        # a B profile has neither. Confirmed with the fabricator before
+        # changing, because this field reaches a machine.
         _num(t if plate else (prof.flange_thickness_mm if prof else 0.0)),
-        _num(t if plate else (prof.web_thickness_mm if prof else 0.0)),
+        _num(0.0 if plate else (prof.web_thickness_mm if prof else 0.0)),
         _num(0.0 if plate else (prof.fillet_radius_mm if prof else 0.0)),
         # Informational, and not reproducible from the samples for a plate -
         # see UNVERIFIED. Written as the catalogue states it or as zero, never
@@ -313,6 +353,15 @@ def part_to_nc1(part, assembly, project, source_file: str = "") -> str:
             continue
         lines.append("BO")
         for h in sorted(on_face, key=lambda h: (h.x_mm, h.y_mm)):
+            # Refused by name, not by TypeError. A hole whose size was never
+            # established has no business in a file that drives a drill, and
+            # "float() argument must be a real number" is not something a
+            # reviewer can act on. The gate already blocks this part; this is
+            # the writer declining to be the one that says so badly.
+            if h.diameter_mm is None:
+                raise ValueError(
+                    f"{part.part_mark}: hole {h.feature_id} has no diameter, "
+                    f"so no BO line can be written for it")
             lines.append(_row([h.x_mm, h.y_mm, h.diameter_mm],
                               face=face, ref=_ref_for(h)))
 
@@ -323,6 +372,23 @@ def part_to_nc1(part, assembly, project, source_file: str = "") -> str:
             lines.append(_row([x, y, r, 0.0, 0.0, 0.0, 0.0],
                               face="v" if i == 0 else None,
                               ref=_ref_for(None) if i == 0 else None))
+    elif not plate:
+        # A rolled section states one contour per face, and the reader traces
+        # them off the views - the cope, the bevel, the notch. They were
+        # being dropped here because this block predates the member outline
+        # reader, so a coped beam went out as a plain length of steel: the
+        # right section, the right holes, and nothing cut off either end.
+        traced = [c for c in (part.features.contours or [])
+                  if "-AK-" in (c.contour_id or "") and c.points]
+        traced.sort(key=lambda c: FACE_ORDER.index(c.contour_id.rsplit("-", 1)[1])
+                    if c.contour_id.rsplit("-", 1)[1] in FACE_ORDER else 9)
+        for contour in traced:
+            face = contour.contour_id.rsplit("-", 1)[1]
+            lines.append("AK")
+            for i, point in enumerate(contour.points):
+                x, y = float(point[0]), float(point[1])
+                lines.append(_row([x, y, 0.0, 0.0, 0.0, 0.0, 0.0],
+                                  face=face if i == 0 else None))
     lines.append("EN")
     return "\n".join(lines)
 

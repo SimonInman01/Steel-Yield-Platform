@@ -12,7 +12,7 @@
     "end_cuts": 1,
     "notches": 0,
     "instances": 15,
-    "unresolved_placements": 3
+    "unresolved_placements": 0
   },
   "assemblies": [
     [
@@ -89,9 +89,9 @@
       "end_cuts": [],
       "copes": 0,
       "notches": [],
-      "placement_status": "UNRESOLVED_ALONG_MEMBER",
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
-        [0.0, 0.0, 0.0]
+        [3414.0, -123.8, 37.2]
       ]
     },
     "F17": {
@@ -170,7 +170,7 @@
       "notches": [],
       "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
-        [4554.4, -125.0, 68.5]
+        [4690.5, -125.0, 68.5]
       ]
     },
     "F50": {
@@ -188,9 +188,9 @@
       "end_cuts": [],
       "copes": 0,
       "notches": [],
-      "placement_status": "UNRESOLVED_ALONG_MEMBER",
+      "placement_status": "PLACED_FROM_SECTION_STATION_HATCHED",
       "instances": [
-        [0.0, 0.0, 0.0]
+        [4765.0, 61.8, 0.0]
       ]
     },
     "F53": {
@@ -254,13 +254,18 @@
       "end_cuts": [],
       "copes": 0,
       "notches": [],
-      "placement_status": "UNRESOLVED_ALONG_MEMBER",
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
-        [0.0, 0.0, 0.0]
+        [3337.0, -111.9, 0.0]
       ]
     }
   },
+  "corroborated": {
+    "end_plates": "F17 at -20 and the raked F23 reach 5817 mm over a 5785 mm member, which is the printed envelope",
+    "from_sections": "F50 at 4765 and P16 at 3439, both hatched in their own section so the plane cuts them there; 4765 is the sheet's own printed ordinate, 13 pt from the cutting line",
+    "f16_in_three_views": "F16 reads 3414 from three outlines at one page x, its 240 mm matching the flange width; the old 3337 came from a single strip and a turn the section cannot hold"
+  },
   "known_open": {
-    "placement": "3 plates UNRESOLVED_ALONG_MEMBER (F16, F50, P16)"
+    "section_station": "a cut says the piece spans that station, not where it starts: F50 is 116 long, so its origin carries that much uncertainty"
   }
 }

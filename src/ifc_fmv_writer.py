@@ -66,6 +66,41 @@ def _clean(value) -> str:
     return str(value)
 
 
+
+#: Hollow sections, by the family names this reader uses. ``KK`` and ``KW``
+#: are both koker - Dutch for a box section - and SHS/RHS are the same steel
+#: under its English name.
+#:
+#: One list, read by both the profile dispatch and the dimension gate. They
+#: were written separately and drifted: the dispatch learned ``KK`` when the
+#: notation reader did, the gate did not, and so K323's column was sent down
+#: the I-section path, asked for a web thickness it has no such thing as,
+#: refused - and written into the IFC with no solid at all.
+HOLLOW_FAMILIES = ("KK", "KW", "SHS", "RHS")
+
+#: Angles, by the family names the catalogues use. ``L`` is the EN block's
+#: name and ``RSA`` the UK table's, for the very same steel - and the UK table
+#: is where every angle the EN block does not enumerate comes from, so a
+#: drawing's L60/10 arrives here carrying ``RSA``.
+#:
+#: Dispatching on ``"L"`` alone sent it to the I-section writer, which asks a
+#: profile for a web thickness an angle has no such thing as. Written out as
+#: one list for the same reason as the hollow families above: the dispatch and
+#: the dimension gate must agree about what an angle is.
+ANGLE_FAMILIES = ("L", "RSA")
+
+#: Channels. ``UNP`` is the Dutch sheets' spelling of the DIN 1026-1 tapered
+#: flange channel; ``UPN`` is the same section and ``UPE`` the parallel
+#: flange one, both written the same way in IFC. ``PFC`` and ``RSC`` are the
+#: UK table's names.
+#:
+#: Without this a channel went to the I-section writer, which is the third
+#: time that trap has been found in this file: an I-section writer asks a
+#: profile for an overall width and a web, and will happily build a channel
+#: as a symmetrical beam - wrong steel, no error.
+CHANNEL_FAMILIES = ("UNP", "UPN", "UPE", "PFC", "RSC", "U")
+
+
 class FmvWriter:
     def __init__(self, project: FabricationProject, schema: str = "IFC2X3",
                  author: str | None = None, organisation: str = "Voortman Steel Group") -> None:
@@ -245,6 +280,11 @@ class FmvWriter:
             return self.f.create_entity("IfcInteger", int(v))
         if kind == "real":
             return self.f.create_entity("IfcReal", float(v))
+        if kind == "plane":
+            # Degrees, as the drawing states them. IFC's own unit assignment
+            # for this project declares degrees, so converting to radians
+            # here would write the number twice in two different units.
+            return self.f.create_entity("IfcPlaneAngleMeasure", float(v))
         return self.f.create_entity("IfcLabel", str(v))
 
     def _pset(self, element, name: str, props: list[tuple[str, object, str]]) -> None:
@@ -302,7 +342,15 @@ class FmvWriter:
         )
 
     def _hollow_profile(self, part: Part):
-        """A koker: KW80/4 is a square hollow section 80 x 80 x 4."""
+        """A koker: KW80/4 is a square hollow section 80 x 80 x 4.
+
+        The corner radius is optional in IFC and genuinely unknown for a
+        section read from its notation - ``KK250/8`` states its face and its
+        wall and says nothing about its corners. Left absent rather than
+        assumed: a square corner on a cold-formed koker is wrong by about a
+        percent of its weight, and a weight that is wrong by a percent is
+        worse than one that is missing, because it reconciles.
+        """
         pr = part.profile
         r = float(pr.fillet_radius_mm) if pr.fillet_radius_mm else None
         return self.f.create_entity(
@@ -318,6 +366,34 @@ class FmvWriter:
                                if r and r > float(pr.thickness_mm) else None),
         )
 
+    def _u_profile(self, part: Part):
+        """A channel. UNP240 is 240 deep with an 85 wide flange.
+
+        ``IfcUShapeProfileDef`` takes the depth, the flange width, the web and
+        flange thicknesses and two radii. The root radius is carried; the toe
+        radius is optional and left absent where the catalogue has none.
+
+        ``FlangeSlope`` is not written. A UNP's flange really is tapered - 8
+        per cent on DIN 1026-1 - but the taper is a rolling detail that the
+        schedule never states and nothing downstream measures, and a slope
+        written here would change the section's area without changing the
+        mass that is checked against it.
+        """
+        pr = part.profile
+        edge = getattr(pr, "edge_radius_mm", None)
+        return self.f.create_entity(
+            "IfcUShapeProfileDef",
+            ProfileType="AREA",
+            ProfileName=pr.designation,
+            Position=self._axis2d(),
+            Depth=float(pr.depth_mm),
+            FlangeWidth=float(pr.width_mm),
+            WebThickness=float(pr.web_thickness_mm),
+            FlangeThickness=float(pr.flange_thickness_mm),
+            FilletRadius=float(pr.fillet_radius_mm) if pr.fillet_radius_mm else None,
+            EdgeRadius=float(edge) if edge else None,
+        )
+
     def _section_profile(self, part: Part):
         """The swept profile for a rolled section, whatever shape it is.
 
@@ -328,11 +404,47 @@ class FmvWriter:
         every part they had the moment their profiles started resolving.
         """
         family = (part.profile.family or "").upper()
-        if family == "L":
+        if family in ANGLE_FAMILIES:
             return self._l_profile(part)
-        if family in ("KW", "SHS", "RHS"):
+        if family in HOLLOW_FAMILIES:
             return self._hollow_profile(part)
+        if family in CHANNEL_FAMILIES:
+            return self._u_profile(part)
         return self._i_profile(part)
+
+    def _has_section_dimensions(self, part: Part) -> bool:
+        """Whether there is enough of a section to extrude one.
+
+        Belt and braces behind ``resolved``. A reader that sets that flag on
+        the strength of a name alone - as the cutting-list reader did - sends
+        a profile here with every dimension None, and ``float(None)`` ends
+        the conversion of the entire drawing, not just that part. One part
+        the writer cannot draw is a gap; a drawing that converts to nothing
+        is a failure, and the two should not look the same.
+        """
+        pr = part.profile
+        if pr is None:
+            return False
+        family = (pr.family or "").upper()
+        if family in ANGLE_FAMILIES:
+            need = ("depth_mm", "width_mm", "thickness_mm")
+        elif family in CHANNEL_FAMILIES:
+            # A channel has a web and a flange like an I, and is measured the
+            # same way. It is named here rather than left to the I-section
+            # default so that adding a family to one list and not the other
+            # cannot silently send it down the wrong path again.
+            need = ("depth_mm", "width_mm", "web_thickness_mm",
+                    "flange_thickness_mm")
+        elif family in HOLLOW_FAMILIES:
+            # The wall is wanted as much as the face. ``_hollow_profile``
+            # reads it unconditionally, so a hollow section admitted without
+            # one reaches ``float(None)`` and takes the whole drawing down
+            # with it - which is the failure this gate exists to prevent.
+            need = ("depth_mm", "width_mm", "thickness_mm")
+        else:
+            need = ("depth_mm", "width_mm", "web_thickness_mm",
+                    "flange_thickness_mm")
+        return all(getattr(pr, f, None) for f in need)
 
     def _clip_end_cuts(self, solid, part: Part, shift: float = 0.0):
         """Trim a raked or mitred end off the member.
@@ -380,6 +492,42 @@ class FmvWriter:
             )
         return solid
 
+    def _obround(self, cx: float, cy: float, radius: float, travel: float):
+        """A slot: two half circles joined by their tangents.
+
+        The profile's axes are transposed against the part's - see
+        ``_plate_profile`` - so the slot travels along the profile's Y, which
+        is the plate's length.
+
+        Drawn as a closed polyline rather than trimmed arcs. The ends are
+        swept in 1.5 degree steps, which stands less than a thousandth of a
+        millimetre off the true arc on a 22 mm slot - far finer than the
+        eighteen straight segments the drawing itself uses to draw it - and
+        it is a curve every IFC viewer and the geometry kernel will take.
+        """
+        import math
+
+        half = travel / 2.0
+        steps = 60
+        pts = []
+        # Each cap is the half that bulges *away* along the travel, so the
+        # two are joined by the tangents down either side. Sweeping the left
+        # and right halves instead makes a figure that crosses itself and
+        # removes about a fifth of the material - which a volume check
+        # catches and a picture does not.
+        for i in range(steps + 1):                      # far cap, 0 -> pi
+            a = math.pi * i / steps
+            pts.append((cx + radius * math.cos(a), cy + half + radius * math.sin(a)))
+        for i in range(steps + 1):                      # near cap, pi -> 2pi
+            a = math.pi + math.pi * i / steps
+            pts.append((cx + radius * math.cos(a), cy - half + radius * math.sin(a)))
+        pts.append(pts[0])
+        return self.f.create_entity(
+            "IfcPolyline",
+            Points=[self.f.create_entity("IfcCartesianPoint",
+                                         Coordinates=(float(a), float(b)))
+                    for a, b in pts])
+
     def _plate_profile(self, part: Part, cut_holes: bool):
         """Outer contour re-centred on the part centroid; validated holes as inner curves.
 
@@ -400,7 +548,15 @@ class FmvWriter:
         cx, cy = w / 2.0, h / 2.0
 
         pts = [(p[1] - cx, p[0] - cy) for p in contour.points]
-        pts.append(pts[0])
+        # Close it once. A traced outline already ends where it began - the
+        # member readers assert on exactly that - so appending the first
+        # point again leaves a segment of no length in the profile, and the
+        # kernel builds a solid of nothing from it: F1101 came out with a
+        # representation attached that tessellated to zero triangles, which
+        # looks like geometry everywhere except on screen.
+        if (abs(pts[0][0] - pts[-1][0]) > 1e-9
+                or abs(pts[0][1] - pts[-1][1]) > 1e-9):
+            pts.append(pts[0])
         outer = self.f.create_entity(
             "IfcPolyline",
             Points=[self.f.create_entity("IfcCartesianPoint", Coordinates=(float(a), float(b))) for a, b in pts],
@@ -415,6 +571,16 @@ class FmvWriter:
         inner = []
         for hole in part.features.holes:
             if hole.x_mm is None or hole.y_mm is None or not hole.diameter_mm:
+                continue
+            travel = float(getattr(hole, "slot_length_mm", None) or 0.0)
+            if (hole.kind or "ROUND") == "SLOT" and travel > 0.0:
+                # A slot, cut as a slot. Writing a circle here put a 22 mm
+                # round hole where a 52 mm slot belongs: the right size in
+                # the right place, with thirty millimetres of travel simply
+                # gone. The part was read correctly and then built wrong.
+                inner.append(self._obround(
+                    hole.y_mm - cx, hole.x_mm - cy,
+                    float(hole.diameter_mm) / 2.0, travel))
                 continue
             inner.append(self.f.create_entity(
                 "IfcCircle",
@@ -745,6 +911,21 @@ class FmvWriter:
                 ("Evidence", nch.evidence.raw_value if nch.evidence else None, "label"),
             ])
 
+        # A fold is not a cut and must not be written as one: the blank is
+        # the full developed length and the forming happens off the machine.
+        for n, bend in enumerate(part.features.bend_features or [], 1):
+            self._pset(element, f"Pset_FabricationBend_{n:02d}", [
+                ("AlongEdge", bend.along, "label"),
+                ("DistanceAlong", bend.at_mm, "length"),
+                ("Angle", bend.angle_deg, "plane"),
+                ("Direction", bend.direction, "label"),
+                ("DevelopedLength", bend.developed_mm, "length"),
+                ("InsideRadius", bend.inside_radius_mm, "length"),
+                ("SourceOfRecord", bend.source, "label"),
+                ("Evidence", bend.evidence.raw_value if bend.evidence else None,
+                 "label"),
+            ])
+
         self._pset(element, "Pset_FabricationIdentity", [
             ("PartMark", part.part_mark, "label"),
             ("AssemblyMark", part.assembly_mark, "label"),
@@ -796,6 +977,7 @@ class FmvWriter:
             ("ContourStatus", feats.contours[0].status if feats.contours else "NO_CONTOUR", "label"),
             ("CopesCount", feats.copes, "count"),
             ("NotchesCount", feats.notches, "count"),
+            ("BendsCount", feats.bends, "count"),
             ("MitresCount", feats.mitres, "count"),
             ("ScribeCount", feats.scribes, "count"),
             ("WeldInstruction", feats.weld_instruction, "label"),
@@ -855,7 +1037,9 @@ class FmvWriter:
             profile, _ = self._plate_profile(part, cut_holes=cut)
             if profile is not None:
                 return self._shape(self._extrude(profile, part.thickness_mm))
-        elif part.profile and part.profile.resolved and part.manufacturing_length_mm:
+        elif (part.profile and part.profile.resolved
+              and part.manufacturing_length_mm
+              and self._has_section_dimensions(part)):
             # A raked end needs material to cut away. Extruding exactly the
             # length and then clipping only ever shortens the piece - half the
             # rake forms and the other half falls outside the solid, which read
@@ -963,6 +1147,7 @@ class FmvWriter:
             ("CoordinateSystem", self.p.coordinate_system, "label"),
             ("NCGenerationPolicy", self.p.nc_generation_policy, "label"),
         ])
+
         self._pset(element, "Pset_FabricationIdentity", [
             ("AssemblyMark", asm.assembly_mark, "label"),
             ("QuantityInProject", asm.quantity, "count"),
@@ -1271,20 +1456,36 @@ class FmvWriter:
 
                 welds = self._write_welds(assembly or self.storey, asm,
                                           asm_placement)
+                # What goes into the storey is what sits there in its own
+                # right. An element aggregated into an assembly belongs to
+                # the assembly and must NOT also be contained in the spatial
+                # structure: IFC allows an element exactly one parent, and
+                # the loop above says so in as many words.
+                #
+                # Both were being written. K323 came out with its 46 parts
+                # aggregated into the assembly *and* listed in the storey
+                # beside it, so a viewer walking the spatial tree found 46
+                # loose pieces next to an assembly instead of an assembly
+                # containing 46 pieces - the parts were all there, correctly
+                # placed, and the thing simply did not read as one object.
                 if real:
                     if loose or nests or welds:
                         self._aggregate(assembly, loose + nests + welds,
                                         f"{asm.assembly_mark}Parts")
+                    # The assembly alone. Its children reach the storey
+                    # through it.
                     elements.append(assembly)
                 else:
                     # Standalone: placed in the structure in its own right and
                     # gathered under the project number, never nested inside
                     # an assembly that does not exist.
                     standalone.extend(loose + nests + welds)
-                elements.extend(nests)
-                elements.extend(loose)
-                elements.extend(nested)
-                elements.extend(welds)
+                    elements.extend(nests)
+                    elements.extend(loose)
+                    elements.extend(welds)
+                # ``nested`` is never listed either way: those elements are
+                # aggregated into a sub-assembly, which is itself aggregated
+                # or contained, so they already have their one parent.
 
         self._group_loose(standalone)
         elements = list(dict.fromkeys(elements))

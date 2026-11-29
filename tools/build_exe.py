@@ -33,10 +33,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-NAME = "FabricationReview"
+#: Taken from the brand file, so the executable is named the same
+#: thing the window is. A deployment that renames the product and
+#: ships PartCreator.exe is confusing in a way nobody reports.
+def _product_name() -> str:
+    import sys as _sys
+    _sys.path.insert(0, str(ROOT))
+    from editor.brand import load
+    return "".join(c for c in load().product if c.isalnum()) or "PartCreator"
+
+NAME = _product_name()
 
 #: Packages whose binaries and data PyInstaller cannot infer from imports.
-COLLECT_ALL = ["ifcopenshell", "pymupdf", "shapely"]
+#: Collected whole - code and data files both. ``lark`` is here because
+#: ifcopenshell's file module builds a parser at import time from a grammar
+#: that says ``%import common.WS``, and ``common.lark`` is a data file. Left
+#: to a static scan the module is collected and the grammar it reads is not,
+#: so the bundle imports, builds a box, passes a selftest, and then dies on
+#: the first drawing anybody converts.
+COLLECT_ALL = ["ifcopenshell", "pymupdf", "shapely", "lark"]
 
 #: Imported late, by name, or only inside a function - so nothing in a static
 #: analysis points at them.
@@ -46,6 +61,20 @@ HIDDEN = [
     "editor.brand", "editor.faces", "editor.model_load", "editor.viewer",
     "src.cli", "src.pipeline", "src.eltel_sheet", "src.ifc_fmv_writer",
     "src.dstv_nc1", "src.outline_trace", "src.weld_symbols", "src.weld_rules",
+    # Imported inside functions, so a static scan can miss them - and the
+    # application reaches for both on the first drawing anybody opens.
+    "src.read_drawing", "src.materials", "src.feature_evidence",
+    "src.review_answers", "src.drawings",
+    # The two readers the dispatch reaches for by name inside its own
+    # functions: the single-part detail reader, and the one that reads the
+    # cutting list a sheet prints about itself - which is the only thing
+    # that reads four sheets in five of the Tekla corpus.
+    "src.part_detail", "src.stated_list",
+    # What the member path reads off the views once the cutting list has
+    # named the part: the end bevels, the holes, and the face model the
+    # holes are hung on. All three are imported inside functions.
+    "src.member_bevels", "src.member_holes", "src.member_outline",
+    "src.dstv_faces",
 ]
 
 #: Shipped beside the executable: the learned rules cannot be regenerated from
@@ -117,29 +146,68 @@ def verify(exe: Path) -> None:
     report.unlink(missing_ok=True)
 
     print("   and the window opens ...")
-    proc = subprocess.Popen([str(exe)], cwd=exe.parent, env=env,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    time.sleep(10)
-    if proc.poll() is not None:
-        out, err = proc.communicate()
-        print((out or b"").decode("utf-8", "replace")[-1500:])
-        print((err or b"").decode("utf-8", "replace")[-1500:])
-        raise SystemExit(f"it exited straight away (code {proc.returncode})")
-    proc.terminate()
-    try:
-        proc.wait(timeout=10)
-    except subprocess.TimeoutExpired:
-        proc.kill()
-    print("   it starts and stays up.")
-
-
-def _remove(path: Path, tries: int = 5) -> None:
-    """Delete a directory, allowing for a sync client still holding it."""
-    for n in range(tries):
-        shutil.rmtree(path, ignore_errors=(n < tries - 1))
-        if not path.exists():
+    for attempt in (1, 2):
+        code, said = _window_stays_up(exe, env)
+        if code is None:
+            if attempt == 2:
+                print("   (it took a second attempt - worth watching)")
+            print("   it starts and stays up.")
             return
+        print(f"   attempt {attempt}: exited with code {code}")
+        print(said or "   it wrote nothing at all on its way out")
+    raise SystemExit("it exits as soon as it is started")
+
+
+def _window_stays_up(exe: Path, env) -> tuple[int | None, str]:
+    """Start it as a window and watch. Returns None if it is still up.
+
+    Its output goes to files rather than pipes. Piped into a parent that
+    never reads them, a windowed build can fill the buffer and stop, which
+    looks exactly like the hang it is - and when it does exit early, the
+    pipes come back empty and the build script prints nothing, which is how
+    this failed twice while saying nothing about why.
+    """
+    with tempfile.TemporaryDirectory() as folder:
+        out_path = Path(folder) / "out.txt"
+        err_path = Path(folder) / "err.txt"
+        with out_path.open("wb") as out_f, err_path.open("wb") as err_f:
+            proc = subprocess.Popen([str(exe)], cwd=exe.parent, env=env,
+                                    stdout=out_f, stderr=err_f)
+            waited = 0.0
+            while waited < 12.0:
+                if proc.poll() is not None:
+                    break
+                time.sleep(0.5)
+                waited += 0.5
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+            return None, ""
+        said = "".join(
+            "   " + line
+            for path in (out_path, err_path)
+            for line in path.read_text(encoding="utf-8",
+                                       errors="replace").splitlines(True))
+        return proc.returncode, said[-1500:]
+
+
+def _remove(path: Path, tries: int = 5) -> bool:
+    """Try to delete a directory. Never raises; says whether it worked.
+
+    OneDrive holds handles open on files while it syncs them, so a delete
+    here fails for reasons that have nothing to do with the build. Raising
+    on the last attempt meant the caller's fallback - write alongside under
+    another name - could never run, which is the whole point of having one.
+    """
+    for _ in range(tries):
+        shutil.rmtree(path, ignore_errors=True)
+        if not path.exists():
+            return True
         time.sleep(1.5)
+    return not path.exists()
 
 
 def main(argv=None) -> int:

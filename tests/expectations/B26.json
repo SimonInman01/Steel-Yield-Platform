@@ -12,7 +12,7 @@
     "end_cuts": 0,
     "notches": 0,
     "instances": 16,
-    "unresolved_placements": 6
+    "unresolved_placements": 3
   },
   "assemblies": [
     [
@@ -27,7 +27,7 @@
   "parts": {
     "B26": {
       "designation": "IPE300",
-      "part_type": "SECONDARY_MEMBER",
+      "part_type": "MAIN_MEMBER",
       "quantity": 1,
       "length_mm": 11570.0,
       "holes": 36,
@@ -97,14 +97,14 @@
       "end_cuts": [],
       "copes": 0,
       "notches": [],
-      "placement_status": "UNRESOLVED_ALONG_MEMBER",
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
-        [0.0, 0.0, 0.0],
-        [0.0, 0.0, 0.0],
-        [0.0, 0.0, 0.0],
-        [0.0, 0.0, 0.0],
-        [0.0, 0.0, 0.0],
-        [0.0, 0.0, 0.0]
+        [780.0, 0.0, 0.0],
+        [2780.0, 0.0, 0.0],
+        [4780.0, 0.0, 0.0],
+        [6780.0, 0.0, 0.0],
+        [8780.0, 0.0, 0.0],
+        [10780.0, 0.0, 0.0]
       ]
     },
     "F46": {
@@ -134,10 +134,10 @@
       "placement_status": "PARTIAL_FROM_ORDINATE_CHAIN",
       "instances": [
         [0.0, 0.0, 0.0],
-        [785.0, -70.0, 0.0],
-        [2785.0, -70.0, 0.0],
-        [4785.0, -70.0, 0.0],
-        [6785.0, -70.0, 0.0]
+        [785.0, 80.0, 0.0],
+        [2785.0, 80.0, 0.0],
+        [4785.0, 80.0, 0.0],
+        [6785.0, 80.0, 0.0]
       ]
     },
     "F59": {
@@ -164,10 +164,10 @@
       "end_cuts": [],
       "copes": 0,
       "notches": [],
-      "placement_status": "UNRESOLVED_ALONG_MEMBER",
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
-        [0.0, 0.0, 0.0],
-        [0.0, 0.0, 0.0]
+        [8785.0, 80.0, 0.0],
+        [10785.0, 80.0, 0.0]
       ]
     },
     "F60": {
@@ -252,8 +252,11 @@
       "instances": []
     }
   },
+  "corroborated": {
+    "across_member": "F46's four read 80 mm off the centreline, 5 mm clear of a 150 mm flange, which is a 10 mm plate lying against its outside face - and the band they are measured from lands on the centreline the sheet itself draws"
+  },
   "known_open": {
-    "placement": "4 plates UNRESOLVED_ALONG_MEMBER (F13, F59, F60, SP4)",
-    "schedule": "two schedule heading rows are read as parts - 'Pos' (PROFIEL) and 'conservering:' (FINISH) - and the real member is typed SECONDARY_MEMBER as a result"
+    "placement": "F46 is one instance short of its 5; F60 and SP4 are UNRESOLVED_ALONG_MEMBER",
+    "schedule": "two schedule heading rows are read as parts - 'Pos' (PROFIEL) and 'conservering:' (FINISH)"
   }
 }

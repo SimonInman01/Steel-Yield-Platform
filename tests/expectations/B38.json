@@ -12,7 +12,7 @@
     "end_cuts": 0,
     "notches": 0,
     "instances": 8,
-    "unresolved_placements": 4
+    "unresolved_placements": 1
   },
   "assemblies": [
     [
@@ -73,10 +73,10 @@
       "end_cuts": [],
       "copes": 0,
       "notches": [],
-      "placement_status": "UNRESOLVED_ALONG_MEMBER",
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
-        [0.0, 0.0, 0.0],
-        [0.0, 0.0, 0.0]
+        [750.0, 0.0, 0.0],
+        [4750.0, 0.0, 0.0]
       ]
     },
     "F3": {
@@ -121,9 +121,9 @@
       "end_cuts": [],
       "copes": 0,
       "notches": [],
-      "placement_status": "UNRESOLVED_ALONG_MEMBER",
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
-        [0.0, 0.0, -57.5]
+        [-15.0, 0.0, -57.5]
       ]
     },
     "F46": {
@@ -150,10 +150,10 @@
       "end_cuts": [],
       "copes": 0,
       "notches": [],
-      "placement_status": "PARTIAL_FROM_ORDINATE_CHAIN",
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
-        [0.0, 0.0, 0.0],
-        [755.0, 230.0, 0.0]
+        [755.0, 80.0, 0.0],
+        [4755.0, 80.0, 0.0]
       ]
     },
     "F58": {
@@ -178,13 +178,17 @@
       "end_cuts": [],
       "copes": 0,
       "notches": [],
-      "placement_status": "UNRESOLVED_ALONG_MEMBER",
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
-        [0.0, -0.0, 0.0]
+        [5615.0, 0.0, 0.0]
       ]
     }
   },
+  "corroborated": {
+    "end_plates": "15 + 5615 + 10 = 5640, the printed envelope, with F4 at -15 and F58 at 5615",
+    "across_member": "F46 sits 80 mm off the centreline, the same reading as B32's F59 on the same detail"
+  },
   "known_open": {
-    "placement": "4 plates UNRESOLVED_ALONG_MEMBER (F13, F3, F4, F58)"
+    "placement": "F3 is UNRESOLVED_ALONG_MEMBER"
   }
 }

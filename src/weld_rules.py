@@ -343,6 +343,11 @@ def _weld(idx, mark, rule, mid, direction, length, leg, note,
     )
 
 
+#: Placement statuses that mean the part's own origin is where it belongs,
+#: rather than where it was left for want of a reading.
+POSITION_IS_ITS_OWN = ("STANDALONE", "LAID_OUT_FOR_VIEWING")
+
+
 def is_unplaced(part, i) -> bool:
     """True when this instance never got a position along the member.
 
@@ -354,11 +359,34 @@ def is_unplaced(part, i) -> bool:
     """
     if part.part_type == "MAIN_MEMBER":
         return False                # the member is what the origin *is*
+    status = (getattr(part, "placement_status", "") or "")
+    if status.startswith(POSITION_IS_ITS_OWN):
+        # A part with no member to be displaced from. ``STANDALONE`` is a part
+        # drawn on its own sheet; the ELTEL rack is a set of parts laid out
+        # side by side for viewing, their erection positions printed on
+        # another drawing. Both put their own origin where they mean it.
+        #
+        # Without this exception the single-part detail sheets came out of the
+        # writer with no solid at all: the plate was read, its holes placed,
+        # its slot found, and then nothing was built because a rule meant for
+        # fittings dumped at a member's origin was applied to a part that has
+        # no member.
+        return False
     locs = part.instance_placements or []
     if i >= len(locs):
         return True
-    loc = locs[i]
-    return all(abs(float(v)) < 1e-9 for v in loc[:3])
+    # Only the station along the member places a fitting. The other two
+    # coordinates say where it sits *across* the section, and a plate centred
+    # on a web is no more located along the beam than one left at nothing at
+    # all - it is the same unknown with a crossways offset written on it.
+    #
+    # Read as a position, that offset built six copies of K324's P1253 in the
+    # same place, which the clash check then reported six-and-twenty times
+    # over. It appeared the moment the main member was identified: with the
+    # column's own section finally in hand the plates could be located across
+    # it, and a transverse reading started arriving for parts whose station
+    # was still unknown.
+    return abs(float(locs[i][0])) < 1e-9
 
 
 def i_or_none(i):

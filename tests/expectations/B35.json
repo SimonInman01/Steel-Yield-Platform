@@ -97,12 +97,12 @@
       "end_cuts": [],
       "copes": 0,
       "notches": [],
-      "placement_status": "UNRESOLVED_ALONG_MEMBER",
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
-        [0.0, 0.0, 0.0],
-        [0.0, 0.0, 0.0],
-        [0.0, 0.0, 0.0],
-        [0.0, 0.0, 0.0]
+        [780.0, 0.0, 0.0],
+        [2780.0, 0.0, 0.0],
+        [6780.0, 0.0, 0.0],
+        [8780.0, 0.0, 0.0]
       ]
     },
     "F46": {
@@ -192,6 +192,6 @@
     }
   },
   "known_open": {
-    "placement": "2 plates UNRESOLVED_ALONG_MEMBER (F13, F59)"
+    "placement": "F46 is one instance short of its 7 - six outlines are drawn and the seventh is not"
   }
 }

@@ -26,6 +26,9 @@ from .brand import Brand, load as load_brand
 from .faces import to_svg
 from .model_load import Sheet
 from .resolve import as_dict, questions_for
+from .viewer3d import CSS as _THREE_CSS
+from .viewer3d import HTML as _THREE_HTML
+from .viewer3d import JS as _THREE_JS
 
 CROP_DPI = 240
 
@@ -132,8 +135,11 @@ def _payload(part, pdf_path, details, siblings, sheet_id=""):
         "box": list(box),
         "wide": wide_uri,
         "widebox": list(wide_box),
+        # What each hole is, not only how big: a slot listed as a 22 is a
+        # 22 hole as far as anybody reading the table can tell.
         "holes": [
             {"id": h.feature_id, "d": h.diameter_mm, "x": h.x_mm, "y": h.y_mm,
+             "kind": h.kind, "travel": h.slot_length_mm,
              "face": h.face, "status": h.coordinate_status, "raw": h.raw_value,
              "ink": list(h.ink) if h.ink else None}
             for h in part.holes
@@ -148,6 +154,12 @@ def _payload(part, pdf_path, details, siblings, sheet_id=""):
              "label": c.label, "raw": c.raw_value, "note": c.note,
              "ink": list(c.ink) if c.ink else None}
             for c in part.corner_cuts
+        ],
+        "bends": [
+            {"id": b.bend_id, "at": b.at_mm, "angle": b.angle_deg,
+             "along": b.along, "legs": list(b.leg_mm or []),
+             "developed": b.developed_mm, "evidence": b.evidence}
+            for b in getattr(part, "bends", None) or []
         ],
         "notches": [
             {"id": n.notch_id, "edge": n.edge, "start": n.start_mm,
@@ -287,6 +299,14 @@ stroke-dasharray:4 2;cursor:pointer}
 .cut:hover{fill-opacity:.3;stroke:var(--pick);stroke-width:1.8}
 .cut[data-on="1"]{fill:var(--pick);fill-opacity:.42;stroke:var(--pick);
 stroke-width:2.2;stroke-dasharray:none}
+{_THREE_CSS}
+/* A fold. Drawn as a chain line across the plate and never filled: no
+   steel is removed at a bend, and shading it would read as a cut. */
+.bend{fill:none;stroke:var(--pick);stroke-width:1.6;
+      stroke-dasharray:14 3 3 3;cursor:pointer}
+.bend:hover{stroke-width:2.6}
+.bend[data-on="1"]{stroke-width:2.8}
+
 /* A notch is steel taken out of an edge. Drawn solid-edged rather than
    dashed, because unlike a clip it is a square-sided pocket. */
 .notch{fill:var(--ink);fill-opacity:.14;stroke:var(--ink);stroke-width:1.1;
@@ -451,6 +471,12 @@ function show(i) {
   if (i < 0 || i >= D.length || i === cur) return;
   cur = i; pick = null;
   nav(); draw();
+  // The solid follows the part, and frames it. Without this the 3D view
+  // stays looking at the whole rack while the flat views move on, and on a
+  // sheet laid out over 37 metres the selected piece is a few pixels.
+  if (typeof window.show3d === 'function') {
+    try { window.show3d(D[i].mark); } catch (err) { /* no solid on this page */ }
+  }
   const b = $('#nav button[data-i="' + i + '"]');
   if (b) b.scrollIntoView({ block: 'nearest' });
 }
@@ -566,7 +592,12 @@ function draw() {
     '<table><thead><tr><th>id</th><th>&#216;</th><th>along</th>' +
       '<th>across</th><th>face</th></tr></thead><tbody>' +
       p.holes.map(h => '<tr data-id="' + h.id + '"><td>' + esc(h.id) +
-        '</td><td>' + fmt(h.d) + '</td><td>' + fmt(h.x) + '</td><td>' +
+        // A slot says it is one, with what it travels. Listed as a bare
+        // diameter it reads as a round hole and the travel is invisible.
+        '</td><td>' + (h.kind === 'SLOT' && h.travel
+            ? fmt(h.d) + ' &times; ' + fmt(h.d + h.travel) + ' slot'
+            : fmt(h.d)) +
+        '</td><td>' + fmt(h.x) + '</td><td>' +
         fmt(h.y) + '</td><td>' + esc(h.face) + '</td></tr>').join('') +
       '</tbody></table>', 'No holes read on this part.');
 
@@ -584,6 +615,15 @@ function draw() {
         '</td><td>' + esc(c.leg || '—') +
         '</td></tr>').join('') + '</tbody></table>',
     'No clipped corners read on this part.');
+
+  section($('#sec-bends'), 'Bends', p.bends.length &&
+      '<table><tbody>' +
+      p.bends.map(b => '<tr data-id="' + b.id + '"><td>' +
+        b.angle + '° fold at ' + b.at + ' mm along the ' +
+        String(b.along).toLowerCase() + '</td><td class="sub">legs ' +
+        b.legs.join(' + ') + ' = ' + b.developed + ' mm developed</td></tr>')
+        .join('') +
+      '</tbody></table>', 'No fold read on this part.');
 
   section($('#sec-notches'), 'Notches', p.notches.length &&
     '<table><thead><tr><th>edge</th><th>at</th><th>length</th>' +
@@ -943,12 +983,17 @@ function tally() {
 }
 
 function wire() {
-  document.querySelectorAll('.hole, .cut, .notch, tr[data-id]').forEach(
+  document.querySelectorAll('.hole, .cut, .notch, .bend, tr[data-id]').forEach(
     e => e.onclick = ev => { ev.stopPropagation(); select(e.dataset.id); });
 
   // Placing a hole: the face view is true to scale in both directions, so a
   // click on it is a position in millimetres and not an approximation.
-  document.querySelectorAll('g.face rect.outline').forEach(r => {
+  //
+  // Matched on the class and not on `rect`, because a face whose outline was
+  // traced is drawn as a polygon. Selecting the tag meant that the moment a
+  // plate got its real shape it stopped accepting a click, and the parts a
+  // reviewer most wants to add a hole to are exactly the ones with a shape.
+  document.querySelectorAll('g.face .outline').forEach(r => {
     r.onclick = ev => {
       if (!adding) return;
       const svg = r.ownerSVGElement;
@@ -1088,6 +1133,50 @@ wireChrome();
 """
 
 
+def _solid_for(sheet: Sheet) -> dict:
+    """The tessellated model, or an honest reason there is none.
+
+    Never raises. A review page with no 3D in it is still a review page, and
+    a traceback out of the geometry kernel in the middle of one is not.
+    """
+    from .viewer3d import EMPTY
+
+    path = getattr(sheet, "ifc_path", None)
+    if not path:
+        return dict(EMPTY, why="this page was built without a model file")
+    try:
+        from .mesh import build as build_mesh
+        from .mesh import nominal
+
+        got = build_mesh(path)
+        # Parts the writer would not place have no solid, and on an assembly
+        # drawing that can be every one of them - K323 writes sixteen pieces
+        # and none can be seen. They are laid on a rack for the view only,
+        # flagged so the page says so, and never written to the model.
+        placed = {i["id"] for i in got.get("instances") or []}
+        missing = [p for p in sheet.parts if p.part_mark not in placed]
+        if missing:
+            start = (got.get("bbox") or [0, 0, 0, 0, 0, 0])[4] + 400.0
+            rack = nominal(missing, start_at=start if got.get("instances") else 0.0)
+            if rack:
+                got["meshes"].update(rack["meshes"])
+                got["instances"].extend(rack["instances"])
+                bb, rb = got.get("bbox"), rack["bbox"]
+                if got.get("instances") and bb and any(bb):
+                    got["bbox"] = [min(bb[i], rb[i]) for i in range(3)] +                                   [max(bb[i], rb[i]) for i in range(3, 6)]
+                else:
+                    got["bbox"] = rb
+                got["nominal"] = len(rack["instances"])
+                got["why"] = (got.get("why", "") +
+                              f"; {len(rack['instances'])} piece(s) laid on a "
+                              f"nominal rack because the drawing never placed "
+                              f"them - for viewing only, not an erection "
+                              f"position")
+        return got
+    except Exception as exc:                                # noqa: BLE001
+        return dict(EMPTY, why=f"the solid could not be built: {exc}")
+
+
 def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False,
           brand: Brand | None = None) -> str:
     """One page showing every part, with the open questions put as questions.
@@ -1095,6 +1184,7 @@ def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False,
     Parts needing a decision come first: the reader already knows which those
     are, so a reviewer should never have to hunt for them.
     """
+    solid = _solid_for(sheet)
     order = sorted(sheet.parts,
                    key=lambda p: (not p.open_questions, p.assembly_mark,
                                   p.part_mark))
@@ -1105,6 +1195,7 @@ def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False,
     cuts = sum(len(p.corner_cuts) for p in order)
     ends = sum(len(p.end_cuts) for p in order)
     notches = sum(len(p.notches) for p in order)
+    bends = sum(len(getattr(p, "bends", None) or []) for p in order)
     saved = ("Answers are saved as you make them."
              if live else
              "Read-only — start the review server to save answers.")
@@ -1115,6 +1206,7 @@ def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False,
     product = html.escape(brand.product)
     descriptor = html.escape(brand.descriptor)
     sheet_id = html.escape(sheet.sheet_id)
+    company = html.escape(brand.company) if brand.company else ""
     logo = (f'<img src="{html.escape(brand.logo_data_uri)}" alt="">'
             if brand.logo_data_uri else "")
 
@@ -1122,11 +1214,12 @@ def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False,
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{sheet_id} &#183; {product}</title>
+<meta name="generator" content="{product}{' - ' + company if company else ''}">
 <style>{_CSS}{brand.css}</style></head><body>
 <header>
   <div class="brand">{logo}<div>
     <div class="name">{product}</div>
-    <div class="what">{descriptor}</div>
+    <div class="what">{company or descriptor}</div>
   </div></div>
   <div class="doc"><b>{sheet_id}</b>
     <span class="sub">{len(order)} parts</span></div>
@@ -1202,6 +1295,7 @@ def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False,
     <h1 id="title"></h1>
     <p class="sub" id="meta"></p>
     <div id="views"></div>
+{_THREE_HTML}
     <div id="editbar"></div>
     <h2 id="crophead">As drawn on the sheet</h2>
     <div id="crop"></div>
@@ -1213,6 +1307,7 @@ def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False,
       <section id="sec-holes"></section>
       <section id="sec-cuts"></section>
       <section id="sec-notches"></section>
+      <section id="sec-bends"></section>
       <section id="sec-ends"></section>
       <div id="ev"></div>
     </div>
@@ -1222,8 +1317,10 @@ def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False,
 window.__PARTS__ = {json.dumps(parts)};
 window.__SHEET__ = {json.dumps(sheet.sheet_id)};
 window.__LIVE__ = {json.dumps(bool(live))};
+window.__MESH__ = {json.dumps(solid, separators=(",", ":"))};
 </script>
 <script>{_JS}</script>
+<script>{_THREE_JS}</script>
 </body></html>"""
 
 

@@ -65,7 +65,13 @@ def thickness_of(part, face: str) -> float | None:
     nothing rather than draw a line at a thickness nobody read.
     """
     if part.part_type == "PLATE":
-        return part.thickness_mm
+        # Nothing to draw. A B profile is one thickness all the way through
+        # and the face view *is* the plate, so an inset line across it marks
+        # no edge and no cut. The line belongs to the rolled sections - I,
+        # U, RO, M - where it shows the web or the flange being cut and the
+        # two are different. The plate's thickness is a stated number and is
+        # given as one, beside the grade.
+        return None
     fam = (part.profile_family or "").upper()
     if fam.startswith("L"):
         # An angle's legs are the same thickness, and it is the one the
@@ -165,6 +171,33 @@ def across_in_view(y_mm: float, depth_mm: float, upward: bool) -> float:
     return (depth_mm - y_mm) if upward else y_mm
 
 
+def outline_for(part, face: str):
+    """The part's own outline for this face, in millimetres of face space.
+
+    A face drawn as a bare rectangle is the **gross blank**, not the part.
+    The reader already has the shape - it reads it off the drawing, arc and
+    all, and writes it into the model - so drawing a rectangle instead throws
+    away the one thing a reviewer is looking at. SC34 plate 1304 is a tapered
+    gusset with a half-round relief cut into its sloping edge, and it was
+    being drawn as a 399 x 100 rectangle with a square bite out of the
+    bottom: nothing about that picture is the part.
+
+    Points come back in the contour's own datum - x along the part, y up from
+    the base - which is what the caller flips into view space.
+    """
+    for c in getattr(part, "contours", None) or []:
+        cid = str(c.get("contour_id") or "")
+        pts = [tuple(q) for q in (c.get("points") or [])]
+        if len(pts) < 3:
+            continue
+        if "-AK-" in cid:
+            if cid.rsplit("-", 1)[1] == face:
+                return pts
+        elif part.part_type == "PLATE":
+            return pts
+    return []
+
+
 #: The faces a rake shows on.
 #:
 #: The reader's end-cut plane has no component across the flange width - the
@@ -242,6 +275,45 @@ def notch_polygon(notch, length_mm: float, depth_mm: float):
         return [(x0, s0), (x0 + d, s0), (x0 + d, s0 + run), (x0, s0 + run)]
     y0 = 0.0 if edge in ("TOP", "HEEL") else depth_mm - d
     return [(s0, y0), (s0 + run, y0), (s0 + run, y0 + d), (s0, y0 + d)]
+
+
+def notch_outline(part, notch, face: str):
+    """The bite as the outline actually cuts it, rather than as a rectangle.
+
+    A half round reported 20 wide and 10.65 deep and *drawn* as a 20 x 10.65
+    box is the right size in the wrong shape - and on a sloping edge it is
+    not even in the right place. 1304's relief sits 11.8 mm up a tapered
+    edge, so the box was drawn below the steel entirely, in fresh air under
+    the ramp.
+
+    Where the part has its own outline the bite is a slice of it: the run of
+    contour between the notch's two feet. The ring offers two ways round
+    between them, and the right one is the run that stays inside the bite -
+    the other way goes round the whole part, and on 1304 it passes through
+    the apex, which sits at the same station as the notch's own centre.
+    """
+    pts = outline_for(part, face)
+    if not pts or (notch.edge or "TOP").upper() in ("START", "FINISH"):
+        return None
+    s0 = float(notch.start_mm or 0.0)
+    s1 = s0 + float(notch.length_mm or 0.0)
+    if s1 - s0 <= 0:
+        return None
+    ring = list(pts)
+    if len(ring) > 1 and abs(ring[0][0] - ring[-1][0]) < 1e-6             and abs(ring[0][1] - ring[-1][1]) < 1e-6:
+        ring.pop()
+    n = len(ring)
+    if n < 3:
+        return None
+    i = min(range(n), key=lambda k: abs(ring[k][0] - s0))
+    j = min(range(n), key=lambda k: abs(ring[k][0] - s1))
+    if i == j:
+        return None
+    for a, b in ((i, j), (j, i)):
+        run = [ring[(a + m) % n] for m in range((b - a) % n + 1)]
+        if all(s0 - 0.05 <= q[0] <= s1 + 0.05 for q in run) and len(run) >= 3:
+            return run
+    return None
 
 
 @dataclass
@@ -367,12 +439,25 @@ def to_svg(part, width_px: int = 1180, pad_px: int = 46) -> str:
     for n, v in enumerate(views):
         top = pad_px + v.y0_mm * scale + 26 * n
         h = max(v.depth_mm * scale, 3.0)
+        # The part's own outline where the reader has one, and the gross
+        # blank only where it has none. A contour is read in the same datum
+        # the holes on that face are - up from the base - so both are flipped
+        # the same way and the two can never disagree on one view.
+        shape_pts = outline_for(part, v.face)
+        if shape_pts:
+            xy = " ".join(
+                f"{pad_px + x * scale:.2f},"
+                f"{top + across_in_view(y, v.depth_mm, True) * scale:.2f}"
+                for x, y in shape_pts)
+            shape = f"<polygon class='outline' points='{xy}'/>"
+        else:
+            shape = (f"<rect class='outline' x='{pad_px:.1f}' y='{top:.1f}' "
+                     f"width='{length_mm * scale:.1f}' height='{h:.1f}'/>")
         out.append(
             f"<g class='face' data-face='{v.face}'>"
-            f"<rect class='outline' x='{pad_px:.1f}' y='{top:.1f}' "
-            f"width='{length_mm * scale:.1f}' height='{h:.1f}'/>"
-            f"<text class='facelabel' x='{pad_px:.1f}' y='{top - 6:.1f}'>"
-            f"{v.face} &#183; {v.name}</text>")
+            + shape
+            + f"<text class='facelabel' x='{pad_px:.1f}' y='{top - 6:.1f}'>"
+              f"{v.face} &#183; {v.name}</text>")
 
         # The thickness line: the material edge, drawn in from the datum edge
         # of the face by the thickness of what is actually being cut there.
@@ -400,6 +485,22 @@ def to_svg(part, width_px: int = 1180, pad_px: int = 46) -> str:
                                 hole.coordinate_status))
             cy = top + across * scale
             r = max((hole.diameter_mm or 0) / 2.0 * scale, MIN_HOLE_R_PX)
+            travel = float(getattr(hole, "slot_length_mm", None) or 0.0)
+            if getattr(hole, "kind", "ROUND") == "SLOT" and travel > 0:
+                # Drawn as what it is. A slot shown as a circle is a hole
+                # the right size in the right place with its travel missing,
+                # and a reviewer checking a slot has nothing to check.
+                half = travel / 2.0 * scale
+                out.append(
+                    f"<rect class='hole' data-id='{hole.feature_id}' "
+                    f"data-face='{v.face}' x='{cx - half - r:.2f}' "
+                    f"y='{cy - r:.2f}' width='{2 * half + 2 * r:.2f}' "
+                    f"height='{2 * r:.2f}' rx='{r:.2f}' ry='{r:.2f}'>"
+                    f"<title>{hole.feature_id}  slot "
+                    f"{hole.diameter_mm:g} across travelling {travel:g} "
+                    f"({hole.diameter_mm + travel:g} overall)  "
+                    f"at {hole.x_mm:g}, {hole.y_mm:g}</title></rect>")
+                continue
             out.append(
                 f"<circle class='hole' data-id='{hole.feature_id}' "
                 f"data-face='{v.face}' cx='{cx:.2f}' cy='{cy:.2f}' r='{r:.2f}'>"
@@ -421,13 +522,41 @@ def to_svg(part, width_px: int = 1180, pad_px: int = 46) -> str:
 
         # Notches: material taken out of an edge.
         for nch in getattr(part, "notches", None) or []:
-            pts = notch_polygon(nch, length_mm, v.depth_mm)
-            xy = " ".join(f"{pad_px + x * scale:.2f},{top + y * scale:.2f}"
-                          for x, y in pts)
+            cut_pts = notch_outline(part, nch, v.face)
+            if cut_pts:
+                # Already in the contour's datum, so flipped like the outline.
+                xy = " ".join(
+                    f"{pad_px + x * scale:.2f},"
+                    f"{top + across_in_view(y, v.depth_mm, True) * scale:.2f}"
+                    for x, y in cut_pts)
+            else:
+                pts = notch_polygon(nch, length_mm, v.depth_mm)
+                xy = " ".join(f"{pad_px + x * scale:.2f},{top + y * scale:.2f}"
+                              for x, y in pts)
             out.append(
                 f"<polygon class='notch' data-id='{nch.notch_id}' "
                 f"data-face='{v.face}' points='{xy}'>"
                 f"<title>{nch.label}</title></polygon>")
+
+        # The fold. Drawn as a line across the plate, because that is what
+        # it is: nothing is removed here and the blank runs straight through
+        # it. Which way it lies depends on which of the plate's two sides the
+        # developed length was measured along - square to that, or the fold
+        # is drawn at right angles to where it belongs.
+        for bend in getattr(part, "bends", None) or []:
+            at = float(bend.at_mm or 0.0)
+            if (bend.along or "").upper() == "LENGTH":
+                x = pad_px + at * scale
+                d = (f"M{x:.2f},{top:.2f} L{x:.2f},"
+                     f"{top + v.depth_mm * scale:.2f}")
+            else:
+                y = top + across_in_view(at, v.depth_mm, True) * scale
+                d = (f"M{pad_px:.2f},{y:.2f} "
+                     f"L{pad_px + length_mm * scale:.2f},{y:.2f}")
+            out.append(
+                f"<path class='bend' data-id='{bend.bend_id}' "
+                f"data-face='{v.face}' d='{d}'>"
+                f"<title>{bend.label}</title></path>")
 
         # A raked end. Drawn on the faces the rake actually shows on, with the
         # cut face itself picked out - the wedge says how much comes off, the

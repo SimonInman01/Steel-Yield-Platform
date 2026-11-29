@@ -1,0 +1,490 @@
+{
+  "schema": "fabrication-expectations/2",
+  "sheet": "K352",
+  "family": "merk",
+  "source": "Merk K352 - KOLOM.pdf",
+  "source_sha256": "e404b5599a832d5d5a98ce02a66bc0978d148a6abb4ecb588ac8e9ee8d7293f2",
+  "totals": {
+    "parts": 15,
+    "holes": 88,
+    "outlines": 11,
+    "corner_cuts": 0,
+    "end_cuts": 1,
+    "notches": 0,
+    "instances": 63,
+    "unresolved_placements": 0
+  },
+  "assemblies": [
+    [
+      "K352",
+      {
+        "quantity": 1,
+        "overall_length_mm": 11690.0,
+        "parts": 15
+      }
+    ]
+  ],
+  "parts": {
+    "P1253": {
+      "designation": "PLT10*60",
+      "part_type": "PLATE",
+      "quantity": 6,
+      "length_mm": 100.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [3320.0, -155.0, -55.0],
+        [3320.0, 155.0, -55.0],
+        [6440.0, -155.0, -55.0],
+        [6440.0, 155.0, -55.0],
+        [9560.0, -155.0, -55.0],
+        [9560.0, 155.0, -55.0]
+      ]
+    },
+    "P1317": {
+      "designation": "PLT15*150",
+      "part_type": "PLATE",
+      "quantity": 3,
+      "length_mm": 240.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [2910.0, 132.5, 0.0],
+        [6030.0, 132.5, 0.0],
+        [9150.0, 132.5, 0.0]
+      ]
+    },
+    "P1318": {
+      "designation": "PLT15*90",
+      "part_type": "PLATE",
+      "quantity": 3,
+      "length_mm": 240.0,
+      "holes": 3,
+      "hole_faces": [
+        ["v", 3]
+      ],
+      "hole_positions": [
+        ["v", 40.0, 40.0, 22.0],
+        ["v", 120.0, 40.0, 22.0],
+        ["v", 200.0, 40.0, 22.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [2910.0, 185.0, 11.1],
+        [6030.0, 185.0, 11.1],
+        [9150.0, 185.0, 11.1]
+      ]
+    },
+    "P1319": {
+      "designation": "PLT10*200",
+      "part_type": "PLATE",
+      "quantity": 3,
+      "length_mm": 460.0,
+      "holes": 11,
+      "hole_faces": [
+        ["v", 11]
+      ],
+      "hole_positions": [
+        ["v", 166.0, 70.0, 8.0],
+        ["v", 166.0, 108.0, 8.0],
+        ["v", 219.9, 44.0, 8.0],
+        ["v", 219.9, 134.0, 8.0],
+        ["v", 289.9, 54.0, 8.0],
+        ["v", 290.0, 65.0, 18.0],
+        ["v", 290.0, 135.0, 18.0],
+        ["v", 359.9, 44.0, 8.0],
+        ["v", 359.9, 134.0, 8.0],
+        ["v", 413.8, 70.0, 8.0],
+        ["v", 413.8, 108.0, 8.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [2850.0, -130.0, 11.1],
+        [5970.0, -130.0, 11.1],
+        [9090.0, -130.0, 11.1]
+      ]
+    },
+    "P1320": {
+      "designation": "PLT10*150",
+      "part_type": "PLATE",
+      "quantity": 3,
+      "length_mm": 286.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [2910.0, -450.0, 0.0],
+        [6030.0, -450.0, 0.0],
+        [9150.0, -450.0, 0.0]
+      ]
+    },
+    "P1321": {
+      "designation": "PLT15*213.22",
+      "part_type": "PLATE",
+      "quantity": 1,
+      "length_mm": 280.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [2653.4, -275.2, 0.0]
+      ]
+    },
+    "P1322": {
+      "designation": "PLT15*216.68",
+      "part_type": "PLATE",
+      "quantity": 2,
+      "length_mm": 262.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [5748.3, -266.0, 0.0],
+        [8891.7, -266.0, 0.0]
+      ]
+    },
+    "P1323": {
+      "designation": "PLT20*238",
+      "part_type": "PLATE",
+      "quantity": 1,
+      "length_mm": 238.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "PLACED_FROM_SECTION_STATION",
+      "instances": [
+        [11650.0, 0.0, 0.0]
+      ]
+    },
+    "P1454": {
+      "designation": "PLT10*102",
+      "part_type": "PLATE",
+      "quantity": 2,
+      "length_mm": 120.0,
+      "holes": 6,
+      "hole_faces": [
+        ["v", 6]
+      ],
+      "hole_positions": [
+        ["v", 30.0, 51.0, 18.0],
+        ["v", 44.5, 15.0, 14.0],
+        ["v", 44.5, 87.0, 14.0],
+        ["v", 75.5, 15.0, 14.0],
+        ["v", 75.5, 87.0, 14.0],
+        ["v", 90.0, 51.0, 18.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [300.0, -219.5, -83.0],
+        [300.0, 219.5, -83.0]
+      ]
+    },
+    "P1463": {
+      "designation": "L70/7",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 2,
+      "length_mm": 80.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [11618.0, -160.0, -80.0],
+        [11618.0, 160.0, -80.0]
+      ]
+    },
+    "P1468": {
+      "designation": "PLT15*60",
+      "part_type": "PLATE",
+      "quantity": 30,
+      "length_mm": 105.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [445.0, -162.5, -132.5],
+        [445.0, 162.5, -132.5],
+        [1445.0, -162.5, -132.5],
+        [1445.0, 162.5, -132.5],
+        [2445.0, -162.5, -132.5],
+        [2445.0, 162.5, -132.5],
+        [2680.0, -162.5, -132.5],
+        [2680.0, 162.5, -132.5],
+        [3680.0, -162.5, -132.5],
+        [3680.0, 162.5, -132.5],
+        [4880.0, -162.5, -132.5],
+        [4880.0, 162.5, -132.5],
+        [5115.0, -162.5, -132.5],
+        [5115.0, 162.5, -132.5],
+        [6315.0, -162.5, -132.5],
+        [6315.0, 162.5, -132.5],
+        [7315.0, -162.5, -132.5],
+        [7315.0, 162.5, -132.5],
+        [7550.0, -162.5, -132.5],
+        [7550.0, 162.5, -132.5],
+        [8550.0, -162.5, -132.5],
+        [8550.0, 162.5, -132.5],
+        [9750.0, -162.5, -132.5],
+        [9750.0, 162.5, -132.5],
+        [9985.0, -162.5, -132.5],
+        [9985.0, 162.5, -132.5],
+        [10785.0, -162.5, -132.5],
+        [10785.0, 162.5, -132.5],
+        [11385.0, -162.5, -132.5],
+        [11385.0, 162.5, -132.5]
+      ]
+    },
+    "P388": {
+      "designation": "PLT20*500",
+      "part_type": "PLATE",
+      "quantity": 1,
+      "length_mm": 500.0,
+      "holes": 8,
+      "hole_faces": [
+        ["v", 8]
+      ],
+      "hole_positions": [
+        ["v", 50.0, 50.0, 24.0],
+        ["v", 50.0, 450.0, 24.0],
+        ["v", 150.0, 150.0, 30.0],
+        ["v", 150.0, 350.0, 30.0],
+        ["v", 350.0, 150.0, 30.0],
+        ["v", 350.0, 350.0, 30.0],
+        ["v", 450.0, 50.0, 24.0],
+        ["v", 450.0, 450.0, 24.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [-20.0, 0.0, 0.0]
+      ]
+    },
+    "Pr1866": {
+      "designation": "IPE300",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 3,
+      "length_mm": 310.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [2910.0, -290.0, 0.0],
+        [6030.0, -290.0, 0.0],
+        [9150.0, -290.0, 0.0]
+      ]
+    },
+    "Pr2015": {
+      "designation": "HEA120",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 2,
+      "length_mm": 90.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [300.0, -169.8, -83.0],
+        [300.0, 169.8, -83.0]
+      ]
+    },
+    "Pr2032": {
+      "designation": "KK250/8",
+      "part_type": "MAIN_MEMBER",
+      "quantity": 1,
+      "length_mm": 11650.0,
+      "holes": 60,
+      "hole_faces": [
+        ["o", 1],
+        ["u", 9],
+        ["v", 50]
+      ],
+      "hole_positions": [
+        ["o", 240.0, 125.0, 12.0],
+        ["u", 2830.0, 185.0, 22.0],
+        ["u", 2910.0, 185.0, 22.0],
+        ["u", 2990.0, 185.0, 22.0],
+        ["u", 5950.0, 185.0, 22.0],
+        ["u", 6030.0, 185.0, 22.0],
+        ["u", 6110.0, 185.0, 22.0],
+        ["u", 9070.0, 185.0, 22.0],
+        ["u", 9150.0, 185.0, 22.0],
+        ["u", 9230.0, 185.0, 22.0],
+        ["v", null, 6.0, 14.0],
+        ["v", null, 6.0, 14.0],
+        ["v", null, 25.0, 30.0],
+        ["v", null, 25.0, 30.0],
+        ["v", null, 26.5, 30.0],
+        ["v", null, 26.5, 30.0],
+        ["v", null, 42.0, 18.0],
+        ["v", null, 42.0, 18.0],
+        ["v", null, 78.0, 14.0],
+        ["v", null, 78.0, 14.0],
+        ["v", null, 80.0, 14.0],
+        ["v", null, 80.0, 14.0],
+        ["v", null, 80.0, 14.0],
+        ["v", null, 80.0, 14.0],
+        ["v", null, 80.0, 14.0],
+        ["v", null, 90.0, 8.0],
+        ["v", null, 90.0, 8.0],
+        ["v", null, 90.0, 8.0],
+        ["v", null, 101.0, 18.0],
+        ["v", null, 101.0, 18.0],
+        ["v", null, 101.0, 18.0],
+        ["v", null, 106.0, 18.0],
+        ["v", null, 106.0, 18.0],
+        ["v", null, 106.0, 18.0],
+        ["v", null, 106.0, 18.0],
+        ["v", null, 106.0, 18.0],
+        ["v", null, 125.0, 40.0],
+        ["v", null, 125.0, 40.0],
+        ["v", null, 144.0, 8.0],
+        ["v", null, 144.0, 8.0],
+        ["v", null, 144.0, 8.0],
+        ["v", null, 144.0, 8.0],
+        ["v", null, 144.0, 8.0],
+        ["v", null, 170.0, 18.0],
+        ["v", null, 170.0, 18.0],
+        ["v", null, 170.0, 18.0],
+        ["v", null, 170.0, 18.0],
+        ["v", null, 170.0, 18.0],
+        ["v", null, 171.0, 18.0],
+        ["v", null, 171.0, 18.0],
+        ["v", null, 171.0, 18.0],
+        ["v", null, 223.5, 30.0],
+        ["v", null, 223.5, 30.0],
+        ["v", null, 225.0, 30.0],
+        ["v", null, 225.0, 30.0],
+        ["v", 3110.0, 125.0, 40.0],
+        ["v", 6230.0, 106.0, 18.0],
+        ["v", 6230.0, 144.0, 8.0],
+        ["v", 9350.0, 80.0, 14.0],
+        ["v", 9350.0, 170.0, 18.0]
+      ],
+      "contours": [],
+      "corner_cuts": [],
+      "end_cuts": [
+        {
+          "end": "FINISH",
+          "angle_deg": 46.67,
+          "x_at_centre": 11517.5
+        }
+      ],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED",
+      "instances": [
+        [0.0, 0.0, 0.0]
+      ]
+    }
+  },
+  "corroborated": {
+    "underside": "P1468's 28 read stations are every one of them exact against the detailer's model, in pairs 162.5 mm either side of the column and 132.5 under it - a 15 mm plate on the underside of a 250 section. The Onderaanzicht draws all 28 and the elevation shows 12 of them edge-on.",
+    "cap": "P1323 seats on the member end at 11650, which is the printed 11690 read from under the 20 mm base plate",
+    "drawn_behind": "Pr1866 reads 2910, 6030 and 9150 and P1319's third reads 2850, every one of them exact against the detailer's model",
+    "across_an_ink_change": "P1320 reads 2910, 6030 and 9150 and all 30 P1468 are now stationed",
+    "ambiguous_corners": "P1322 reads 5748 and 8892 and P1253 all six at 3320, 6440 and 9560",
+    "angles_over_the_end": "P1463's two read 11618 at 160 mm either side of the column, exact against the detailer's model",
+    "shares_an_edge": "P1321 reads 2653.4 against a modelled 2653.4",
+    "every_piece": "all 62 of K352's pieces are placed within 25 mm of the detailer's own model"
+  }
+}

@@ -29,9 +29,13 @@ _COLOUR = re.compile(r"^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 class Brand:
     """The name over the door."""
 
-    product: str = "Fabrication Review"
+    product: str = "Part Creator"
     #: One short line under the name. Not a slogan; it says what this is.
     descriptor: str = "drawing-derived model review"
+    #: Whose product this is. Separate from the product name because a
+    #: white-label deployment changes one without the other: the tool keeps
+    #: its name and the company over the door is whoever is shipping it.
+    company: str | None = None
     #: The one colour the page takes from the brand: selection and emphasis.
     accent: str | None = None
     #: A data: URI. A URL would make the page fetch from somewhere at open,
@@ -69,5 +73,7 @@ def load(path: Path | None = None) -> Brand:
     base = Brand()
     return Brand(product=text("product", base.product),
                  descriptor=text("descriptor", base.descriptor, 80),
+                 company=text("company", base.company, 80) if raw.get("company")
+                 else base.company,
                  accent=accent.strip() if accent else None,
                  logo_data_uri=logo)

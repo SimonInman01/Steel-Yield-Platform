@@ -40,6 +40,19 @@ LETTER_REACH_PT = 30.0
 # this reach is taken as the station, and the mark only chooses the region.
 SNAP_TOL_MM = 100.0
 
+# Hatching: how far from a leader's foot to look, how long a hatch stroke runs,
+# how far off one angle two strokes may be and still be the same hatch, and how
+# many parallel strokes it takes before a region is hatched rather than just
+# busy. Three, because two strokes at one angle is what a single bolt cross or
+# a weld symbol gives.
+HATCH_REACH_PT = 28.0
+HATCH_MAX_PT = 30.0
+HATCH_ANGLE_TOL = 5.0
+HATCH_MIN_STROKES = 3
+# Two strokes starting from the same point at different angles are a cross -
+# a hole seen end-on, or a hidden face - not hatching.
+CROSS_PT = 1.0
+
 _SECTION_LABEL = re.compile(r"^\s*([A-Z])\s*[-–—]\s*([A-Z])\s*$")
 _PART_MARK = re.compile(r"[A-Z]{1,2}\d{1,4}")
 
@@ -109,21 +122,55 @@ def member_band(lines, view_bbox, scale: float, depth_mm: float, tol_pt: float =
     return (best[1], best[2]) if best else None
 
 
-def find_section_marks(idx, view_bbox, band, chain=None, printed=()) -> list[SectionMark]:
+def _chain_for(chains, page_x):
+    """The chain with a tick nearest this page x - the only one that can speak.
+
+    A sheet carries a chain row per view and per feature group, and a cutting
+    mark falls where it falls. C11's first row runs 3470 straight to 5785 over
+    a shortened span, so a cut at 4800 is read by measuring 918 mm back from
+    the far tick - across the break, which is the one thing a broken view
+    forbids. Another row on the same sheet prints 4615 and 4765 and has a tick
+    13 pt from that cut.
+
+    So the row is chosen by the cut, not fixed in advance: nearest tick wins,
+    and the reading is then local to it.
+    """
+    usable = [c for c in chains if c is not None and getattr(c, "ticks", None)]
+    if not usable:
+        return None
+    return min(usable,
+               key=lambda c: min(abs(xt - page_x) for _v, xt in c.ticks))
+
+
+def find_section_marks(idx, view_bbox, band, chain=None, printed=(),
+                       chains=()) -> list[SectionMark]:
     """Every cutting mark on a view, with the station it cuts at.
 
     ``band`` is the member's own top and bottom in that view - the stubs sit just
     outside it. ``printed`` is (page_x, mm) for numerals on the sheet, so a
     station taken off the mark can be confirmed against a printed one.
+
+    ``chains`` is every ordinate row on the sheet; each mark is read from
+    whichever of them has a tick nearest it. ``chain`` alone still works and
+    means that one row.
     """
+    rows = list(chains) or ([chain] if chain is not None else [])
     if not band:
         return []
     top, bot = band
-    above: dict[float, list[float]] = {}
-    below: dict[float, list[float]] = {}
+    # (x -> [(y_lo, y_hi, length)]), for stubs above the member and below it.
+    above: dict[float, list[tuple[float, float, float]]] = {}
+    below: dict[float, list[tuple[float, float, float]]] = {}
     x0v, _y0v, x1v, _y1v = view_bbox
     for line in idx.lines:
         if abs(line.x0 - line.x1) > 0.8:
+            continue
+        # The cutting line is an annotation, not steel: the detailer draws it
+        # in the same ink as the section letter and the arrow. Reading colour
+        # keeps a member's own short edges and a bit of hatching out of the
+        # search entirely, which is what the length symmetry below used to be
+        # standing in for.
+        if line.is_contour:
             continue
         x = round((line.x0 + line.x1) / 2.0, 1)
         if not (x0v - 40 <= x <= x1v + 40):
@@ -133,38 +180,50 @@ def find_section_marks(idx, view_bbox, band, chain=None, printed=()) -> list[Sec
         if not (STUB_MIN_PT < length < STUB_MAX_PT):
             continue
         if top - STUB_REACH_PT < hi <= top:
-            above.setdefault(x, []).append(round(length, 1))
+            above.setdefault(x, []).append((lo, hi, round(length, 1)))
         if bot <= lo < bot + STUB_REACH_PT:
-            below.setdefault(x, []).append(round(length, 1))
+            below.setdefault(x, []).append((lo, hi, round(length, 1)))
 
-    letters: dict[str, list[float]] = {}
+    letters: list[tuple[str, float, float]] = []
     for t in idx.texts:
         s = t.text.strip()
         if len(s) == 1 and s.isalpha() and s.isupper():
-            letters.setdefault(s, []).append(t.cx)
+            letters.append((s, t.cx, t.cy))
 
-    # One mark per letter. The arrow drawn on the cutting line matches the same
-    # stub test as the line itself, so several x values survive it; the line is
-    # the one the letter is set against, and the letter keeps the same small
-    # offset from it right across a sheet.
+    # One mark per letter, and the letter has to be set *beside its own stub*.
+    #
+    # Taking the nearest stub reads the arrowhead rather than the cutting line.
+    # Both are drawn in the same ink and both answer the stub test, and the
+    # arrowhead is the *closer* of the two to the letter - about 6 pt against
+    # 13 - so nearest-x picked the wrong one on every sheet that has arrows.
+    # On C11 that put D - D 20 pt out, which is 52 mm, and it only survived
+    # because a printed dimension happened to sit inside the snap tolerance.
+    #
+    # What tells them apart is height: the letter is set level with the cutting
+    # line it names, and clear of the arrowhead. So the letter's own y has to
+    # fall within the stub it is paired with. That also keeps two views' marks
+    # apart where their boxes overlap - K352 draws two rows of cutting marks
+    # about the same member, and the letters sit at the two matching heights.
     best: dict[str, tuple[float, float]] = {}
     for x in sorted(set(above) & set(below)):
-        # The same pattern above and below is what makes it a cutting mark rather
-        # than two unrelated short lines that happen to share an x.
-        if sorted(above[x]) != sorted(below[x]) or len(above[x]) < 2:
-            continue
-        for k, xs in letters.items():
-            d = min(abs(px - x) for px in xs)
-            if d > LETTER_REACH_PT:
+        for k, lx, ly in letters:
+            if abs(lx - x) > LETTER_REACH_PT:
                 continue
-            if k not in best or d < best[k][1]:
-                best[k] = (x, d)
+            beside = [(lo, hi) for lo, hi, _L in above[x] + below[x]
+                      if lo - LETTER_REACH_PT <= ly <= hi + LETTER_REACH_PT]
+            if not beside:
+                continue
+            # Level with the middle of the stub, not merely within reach of it.
+            gap = min(abs(ly - (lo + hi) / 2.0) for lo, hi in beside)
+            if k not in best or gap < best[k][1]:
+                best[k] = (x, gap)
 
     out: list[SectionMark] = []
     for letter, (x, _gap) in sorted(best.items()):
         station, basis = (None, "NO_CHAIN")
-        if chain is not None:
-            station, basis = chain.to_mm(x)
+        row = _chain_for(rows, x)
+        if row is not None:
+            station, basis = row.to_mm(x)
         printed_mm = None
         if station is not None and printed:
             d, v = min((abs(v - station), v) for _px, v in printed)
@@ -176,6 +235,67 @@ def find_section_marks(idx, view_bbox, band, chain=None, printed=()) -> list[Sec
         out.append(SectionMark(letter=letter, page_x=x, station_mm=station,
                                basis=basis, printed_mm=printed_mm))
     return out
+
+
+def hatched_at(lines, point, reach_pt: float = HATCH_REACH_PT) -> bool:
+    """True when the section hatches the material at ``point``.
+
+    A section draws what the cutting plane passes **through** with hatching, and
+    what is merely visible beyond it as a plain outline. That is the drawing
+    saying whether a part is at the cut or only near it - which is exactly the
+    question a station off a cutting mark cannot otherwise answer.
+
+    C11 hatches F50 in D - D, so the plane goes through that plate and D - D's
+    station is F50's station. K352 draws P1321 in B - B as a bare outline with
+    its holes, so B - B says only which region it is in: taking the station
+    there puts the plate 330 mm wrong, which is what the extremity test was
+    standing in for before the hatching could be read.
+
+    Hatching is *parallel* - several strokes at one angle. Two strokes that
+    start from the same point at different angles are a cross, marking a hole
+    end-on or a face behind, and four of those around a bolt group look like
+    hatching to anything that only counts oblique lines. That is what this
+    refuses: P1321's leader foot has four oblique strokes beside it and none of
+    them is hatch.
+    """
+    import math
+
+    px, py = point
+    strokes = []
+    for ln in lines:
+        dx, dy = ln.x1 - ln.x0, ln.y1 - ln.y0
+        length = math.hypot(dx, dy)
+        if not (1.0 < length < HATCH_MAX_PT):
+            continue
+        angle = math.degrees(math.atan2(dy, dx)) % 180.0
+        # Square to the page is an edge, a dimension line or an extension line.
+        if angle < 10.0 or angle > 170.0 or 80.0 < angle < 100.0:
+            continue
+        mx, my = (ln.x0 + ln.x1) / 2.0, (ln.y0 + ln.y1) / 2.0
+        if math.hypot(mx - px, my - py) > reach_pt:
+            continue
+        strokes.append((mx, my, angle))
+
+    # Drop the crossed pairs before counting anything.
+    hatch = []
+    for i, (mx, my, angle) in enumerate(strokes):
+        crossed = any(
+            j != i
+            and math.hypot(mx - ox, my - oy) <= CROSS_PT
+            and min(abs(angle - oa), 180.0 - abs(angle - oa)) > HATCH_ANGLE_TOL
+            for j, (ox, oy, oa) in enumerate(strokes))
+        if not crossed:
+            hatch.append((mx, my, angle))
+
+    for mx, my, angle in hatch:
+        parallel = [o for o in hatch
+                    if min(abs(angle - o[2]), 180.0 - abs(angle - o[2]))
+                    <= HATCH_ANGLE_TOL]
+        # Distinct positions: one stroke drawn twice is one stroke.
+        spots = {(round(o[0], 1), round(o[1], 1)) for o in parallel}
+        if len(spots) >= HATCH_MIN_STROKES:
+            return True
+    return False
 
 
 def label_owner(text: str) -> str | None:
@@ -190,14 +310,22 @@ def parts_detailed_in(idx, view) -> list[str]:
     A part is labelled in the view where it is detailed, so a mark inside a
     section view says that part is cut by that section - which is what places it
     along the member when nothing else does.
+
+    Membership is the view's **own** text, not whatever falls inside its
+    bounding box. A box is a rectangle around scattered ink and views on a
+    column sheet overlap badly: on K323 the E-E box covers half the
+    elevation, and reading it as a rectangle gave E-E seven parts - six of
+    them the elevation's, labelled against steel E-E never cuts. Segmentation
+    has already assigned every text to exactly one view, so asking the view
+    what it holds cannot double-count. The same sheet then reads E-E as one
+    part, PT2, which is the cap plate that section is drawn to show.
     """
-    if not view.bbox:
-        return []
-    x0, y0, x1, y1 = view.bbox
+    by_id = {t.id: t for t in idx.texts}
     out: list[str] = []
-    for t in idx.texts:
-        mark = label_owner(t.text)
-        if mark and x0 <= t.cx <= x1 and y0 <= t.cy <= y1:
+    for tid in view.text_ids:
+        t = by_id.get(tid)
+        mark = label_owner(t.text) if t is not None else None
+        if mark:
             out.append(mark)
     return sorted(set(out))
 

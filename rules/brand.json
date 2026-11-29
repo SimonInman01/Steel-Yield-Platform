@@ -1,0 +1,5 @@
+{
+  "_comment": "Whose product this is. One file per deployment: change the company and nothing else needs touching. accent must be a #rrggbb colour or it is dropped; logo_data_uri must be a data: URI, because a review copy handed to a fabricator must open without fetching anything. 'company' is deliberately absent: the window and the review page carry no company name, and the mechanism is left in place so a deployment can add one by setting it here.",
+  "product": "Part Creator",
+  "descriptor": "drawing-derived model review"
+}

@@ -302,3 +302,24 @@ def test_the_file_is_plain_ascii_with_unix_line_endings(tmp_path):
     raw = (tmp_path / "SP6.CANDIDATE.nc1").read_bytes()
     raw.decode("ascii")
     assert b"\r" not in raw
+
+
+def test_a_b_profile_states_its_thickness_once_not_as_a_web_and_a_flange():
+    """A flat has one thickness through it.
+
+    Web and flange thickness are the two different thicknesses an I, U, RO
+    or M section is made of. A B profile has neither, so the plate's
+    thickness goes in the flange field and the web field is zero - it was
+    written into both, which states a plate as though it were rolled.
+
+    Confirmed with the fabricator before it was changed, because this field
+    reaches a machine and a wrong one is scrap rather than a review comment.
+    """
+    lines = _written(_plate()).splitlines()
+    depth, width, flange, web, radius = (lines[10], lines[11], lines[12],
+                                         lines[13], lines[14])
+    assert depth.strip() == "71.40", "the plate's width is the profile depth"
+    assert width.strip() == "10.00", "the plate's thickness"
+    assert flange.strip() == "10.00", "the thickness, in the flange field"
+    assert web.strip() == "0.00", "a B profile has no web thickness"
+    assert radius.strip() == "0.00"

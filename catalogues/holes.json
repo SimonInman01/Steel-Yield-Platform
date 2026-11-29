@@ -1,0 +1,32 @@
+{
+  "_meta": {
+    "source": "EN 1090-2 / EN 1993-1-8 normal clearance holes for the bolt sizes used on these drawings",
+    "units": "mm",
+    "note": "Used only where the sheet states no diameter, or where the mark plots well under a sheet's general note - 'ALL HOLES: 22.0 Dia. UNO' says 'unless noted otherwise', and F1101 draws six 22s and a 14. The circles plot oversize: F1101's 22s measure 23.34 and its 14 measures 14.85, both exactly 6.1% over, the same pen on the same sheet. Their positions agree with the NC1 to a tenth of a millimetre while their diameters do not, which is what says the error is in the drawing of them and not in the scale.",
+    "rule": "The hole is the LARGEST catalogued size the mark is not smaller than. A mark is drawn at the hole's size or over it, never under, so the next size up bounds the answer by itself and no upper tolerance is needed. No single percentage window works: F4110 draws two 18 mm holes on one sheet at +6.2% and +12.6%, and a window wide enough for the second reaches past 36 to 39, which are 8.3% apart. The 3% below is for a mark drawn a shade under its size - without it a 22 plotted at 21.5 would snap down to 18. A measurement under every catalogued size is left as it is and said to be uncatalogued, because that is either a misread or a special and both need a person."
+  },
+  "clearance": {
+    "diameters": [
+      14,
+      18,
+      22,
+      26,
+      30,
+      33,
+      36,
+      39
+    ],
+    "for_bolts": [
+      "M12",
+      "M16",
+      "M20",
+      "M24",
+      "M27",
+      "M30",
+      "M33",
+      "M36"
+    ],
+    "tolerance_pct": 8.0,
+    "under_tolerance_pct": 3.0
+  }
+}

@@ -1,0 +1,296 @@
+{
+  "schema": "fabrication-expectations/2",
+  "sheet": "K345",
+  "family": "merk",
+  "source": "Merk K345 - KOLOM.pdf",
+  "source_sha256": "e32d376f8d3b25b86d500f446bcd0aa1533320660b3090e1ab252f6049871524",
+  "totals": {
+    "parts": 10,
+    "holes": 37,
+    "outlines": 8,
+    "corner_cuts": 0,
+    "end_cuts": 1,
+    "notches": 0,
+    "instances": 25,
+    "unresolved_placements": 0
+  },
+  "assemblies": [
+    [
+      "K345",
+      {
+        "quantity": 1,
+        "overall_length_mm": 10620.0,
+        "parts": 10
+      }
+    ]
+  ],
+  "parts": {
+    "P1309": {
+      "designation": "PLT10*200",
+      "part_type": "PLATE",
+      "quantity": 1,
+      "length_mm": 205.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [100.0, 0.0, -227.7]
+      ]
+    },
+    "P1313": {
+      "designation": "PLT10*450",
+      "part_type": "PLATE",
+      "quantity": 1,
+      "length_mm": 504.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [2909.0, -10.0, -90.0]
+      ]
+    },
+    "P1315": {
+      "designation": "PLT10*450",
+      "part_type": "PLATE",
+      "quantity": 1,
+      "length_mm": 513.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [6025.5, -10.0, -90.0]
+      ]
+    },
+    "P1338": {
+      "designation": "PLT15*175.5",
+      "part_type": "PLATE",
+      "quantity": 6,
+      "length_mm": 199.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [2904.8, -117.8, -132.5],
+        [2904.8, -117.8, 132.5],
+        [6007.5, -117.8, -132.5],
+        [6007.5, -117.8, 132.5],
+        [9144.8, -117.8, -132.5],
+        [9144.8, -117.8, 132.5]
+      ]
+    },
+    "P1339": {
+      "designation": "PLT15*195.5",
+      "part_type": "PLATE",
+      "quantity": 6,
+      "length_mm": 199.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [2904.8, 107.8, -132.5],
+        [2904.8, 107.8, 132.5],
+        [6007.5, 107.8, -132.5],
+        [6007.5, 107.8, 132.5],
+        [9144.8, 107.8, -132.5],
+        [9144.8, 107.8, 132.5]
+      ]
+    },
+    "P1341": {
+      "designation": "PLT10*336.37",
+      "part_type": "PLATE",
+      "quantity": 1,
+      "length_mm": 450.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [9081.2, -10.0, -90.0]
+      ]
+    },
+    "P388": {
+      "designation": "PLT20*500",
+      "part_type": "PLATE",
+      "quantity": 1,
+      "length_mm": 500.0,
+      "holes": 8,
+      "hole_faces": [
+        ["v", 8]
+      ],
+      "hole_positions": [
+        ["v", 50.0, 50.0, 24.0],
+        ["v", 50.0, 450.0, 24.0],
+        ["v", 150.0, 150.0, 30.0],
+        ["v", 150.0, 350.0, 30.0],
+        ["v", 350.0, 150.0, 30.0],
+        ["v", 350.0, 350.0, 30.0],
+        ["v", 450.0, 50.0, 24.0],
+        ["v", 450.0, 450.0, 24.0]
+      ],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [-20.0, 0.0, 0.0]
+      ]
+    },
+    "PT2": {
+      "designation": "PLT20*238",
+      "part_type": "PLATE",
+      "quantity": 1,
+      "length_mm": 238.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [
+        ["OUT", 4]
+      ],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [10579.9, 0.0, 0.0]
+      ]
+    },
+    "Pr1861": {
+      "designation": "KK250/10",
+      "part_type": "MAIN_MEMBER",
+      "quantity": 1,
+      "length_mm": 10580.0,
+      "holes": 29,
+      "hole_faces": [
+        ["o", 8],
+        ["u", 10],
+        ["v", 11]
+      ],
+      "hole_positions": [
+        ["o", 280.0, 125.0, 12.0],
+        ["o", 280.0, 175.0, 18.0],
+        ["o", 2905.4, 62.5, 18.0],
+        ["o", 2905.4, 187.5, 18.0],
+        ["o", 6024.8, 62.5, 18.0],
+        ["o", 6024.8, 187.5, 18.0],
+        ["o", 9144.9, 62.5, 18.0],
+        ["o", 9144.9, 187.5, 18.0],
+        ["u", 280.0, 125.0, 13.5],
+        ["u", 2550.0, 50.0, 19.5],
+        ["u", 2550.0, 200.0, 19.5],
+        ["u", 3110.0, 125.0, 40.0],
+        ["u", 3460.0, 125.0, 13.5],
+        ["u", 3600.0, 125.0, 13.5],
+        ["u", 5652.7, 50.0, 19.5],
+        ["u", 5652.7, 200.0, 19.5],
+        ["u", 6230.0, 125.0, 40.0],
+        ["u", 9350.0, 125.0, 40.0],
+        ["v", null, 50.0, 19.5],
+        ["v", null, 50.0, 19.5],
+        ["v", null, 200.0, 19.5],
+        ["v", null, 200.0, 19.5],
+        ["v", 140.0, 125.0, 13.5],
+        ["v", 280.0, 125.0, 13.5],
+        ["v", 3110.0, 125.0, 40.0],
+        ["v", 3460.0, 125.0, 13.5],
+        ["v", 3600.0, 125.0, 13.5],
+        ["v", 6230.0, 125.0, 40.0],
+        ["v", 9350.0, 125.0, 40.0]
+      ],
+      "contours": [],
+      "corner_cuts": [],
+      "end_cuts": [
+        {
+          "end": "FINISH",
+          "angle_deg": 43.83,
+          "x_at_centre": 10460.0
+        }
+      ],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED",
+      "instances": [
+        [0.0, 0.0, 0.0]
+      ]
+    },
+    "Pr1904": {
+      "designation": "UNP220",
+      "part_type": "SECONDARY_MEMBER",
+      "quantity": 6,
+      "length_mm": 700.0,
+      "holes": 0,
+      "hole_faces": [],
+      "hole_positions": [],
+      "contours": [],
+      "corner_cuts": [],
+      "end_cuts": [],
+      "copes": 0,
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
+      "instances": [
+        [2905.0, -175.5, 0.0],
+        [2905.0, 175.5, 0.0],
+        [6007.7, -175.5, 0.0],
+        [6007.7, 175.5, 0.0],
+        [9144.9, -175.5, 0.0],
+        [9144.9, 175.5, 0.0]
+      ]
+    }
+  },
+  "corroborated": {
+    "brackets": "Pr1904's six read 2905, 6008 and 9145, two at each station, 175.5 mm either side of the column - every one of them within 0.2 mm of the detailer's own model except the middle pair, 17.3 mm short where the sheet's own ordinate is",
+    "underside_band": "the Onderaanzicht's member band is the black contour at its own faces, not the row the navy ordinate line shares with one of them",
+    "every_piece": "all 24 of K345's pieces are placed within 25 mm of the detailer's own model"
+  }
+}

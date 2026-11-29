@@ -26,6 +26,10 @@ def _hole(h) -> dict:
     ev = h.evidence
     return {
         "feature_id": h.feature_id,
+        # What shape it is, not only how big. Without this a slot arrives at
+        # the viewer as a circle and is drawn as one.
+        "kind": h.kind,
+        "slot_length_mm": h.slot_length_mm,
         "diameter_mm": h.diameter_mm,
         "x_mm": h.x_mm,
         "y_mm": h.y_mm,
@@ -181,6 +185,14 @@ def _part(p) -> dict:
         "notches": [_notch(n) for n in p.features.notch_features],
         "corner_cuts": [_corner_cut(c, p.part_mark, n)
                         for n, c in enumerate(p.features.corner_cuts, 1)],
+        "bends": [
+            {"bend_id": b.bend_id, "at_mm": b.at_mm,
+             "angle_deg": b.angle_deg, "along": b.along,
+             "leg_mm": list(b.leg_mm or []),
+             "developed_mm": b.developed_mm,
+             "evidence": b.evidence.raw_value if b.evidence else None}
+            for b in p.features.bend_features
+        ],
         "contours": [
             {"contour_id": c.contour_id, "status": c.status,
              "area_mm2": c.area_mm2, "points": [list(pt) for pt in c.points]}

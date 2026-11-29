@@ -32,6 +32,23 @@ _PLATE_RE = re.compile(
     re.IGNORECASE,
 )
 _ISECTION_RE = re.compile(r"^(?P<fam>IPE|HEA|HEB|HEM|HE)\s*(?P<size>\d+)(?P<suffix>[AB]?)$", re.IGNORECASE)
+
+#: A square hollow section that states its own size: KK250/8 is a koker
+#: 250 across the flats with an 8 mm wall. Only the square spelling is read
+#: here - a rectangular koker prints both faces, and reading one number as
+#: two would square a section that is not square.
+_KOKER_RE = re.compile(
+    r"^KK\s*(?P<a>\d+(?:[.,]\d+)?)\s*/\s*(?P<t>\d+(?:[.,]\d+)?)$",
+    re.IGNORECASE,
+)
+#: An equal angle, written the way these drawings write it. ``L60/10`` is a
+#: 60 x 60 angle with a 10 mm leg: the leg is repeated, not halved, which is
+#: what the ``L`` family note in the catalogue says and what the enumerated
+#: sections (``L70/7``, ``L90/9``) are keyed by.
+_ANGLE_RE = re.compile(
+    r"^L\s*(?P<a>\d+(?:[.,]\d+)?)\s*/\s*(?P<t>\d+(?:[.,]\d+)?)$",
+    re.IGNORECASE,
+)
 _GRADE_RE = re.compile(r"^S\s?(\d{3})\s?([A-Z0-9]{0,3})$", re.IGNORECASE)
 
 # Hole notation: 4xØ22, 4 No. Ø22, 4Ø22, Ø22
@@ -175,6 +192,101 @@ class Catalogues:
                 mass_per_m=float(d["mass_per_m"]),
                 evidence=evidence,
             )
+
+        # A square hollow section states every parameter it needs, so it is
+        # read from the notation rather than looked up. KK250/8 is 250 x 250
+        # with an 8 mm wall, and an IfcRectangleHollowProfileDef wants
+        # exactly those three numbers. That is what separates this from
+        # IPE300, which states a depth and nothing about its web, its flange
+        # or its root radius - there the catalogue is the only honest source.
+        #
+        # The corner radius and the mass per metre are NOT in the string and
+        # are left unread. Deriving the mass from sharp corners would
+        # overstate it by about a percent, and a weight that is wrong by a
+        # percent is worse than one that is absent, because it reconciles.
+        mk = _KOKER_RE.match(norm)
+        if mk:
+            block = self.profiles.get("KK", {})
+            a = to_float(mk.group("a"))
+            t = to_float(mk.group("t"))
+            # Two walls have to fit inside the face with steel left between
+            # them. A thickness that fails this is a misread, not a section.
+            if a and t and 2 * t < a:
+                return ProfileDef(
+                    designation=f"KK{mk.group('a')}/{mk.group('t')}".upper(),
+                    raw_text=raw,
+                    catalogue_id=None,
+                    family="KK",
+                    ifc_profile_class=block.get(
+                        "ifc_profile_class", "IfcRectangleHollowProfileDef"),
+                    dstv_code=block.get("dstv_code"),
+                    resolved=True,
+                    depth_mm=a,
+                    width_mm=a,
+                    thickness_mm=t,
+                    fillet_radius_mm=None,
+                    mass_per_m=None,
+                    evidence=evidence.model_copy(update={
+                        "note": (
+                            (evidence.note + "; " if evidence.note else "")
+                            + f"square hollow section read from its own "
+                              f"notation: {a:g} x {a:g} with a wall of "
+                              f"{t:g} mm. "
+                              f"Corner radius and mass per metre are not "
+                              f"stated by the designation and are unread."
+                        ),
+                    }),
+                )
+
+        # An equal angle written the Dutch way. L60/10 is a 60 x 60 angle
+        # with a 10 mm leg - the leg is repeated, not halved, which is what
+        # the EN block's own family note says and how its sections are keyed.
+        #
+        # This is NOT read from the notation. The project already carries a
+        # sourced RSA table - eleven thousand spellings of it - and it holds
+        # L60*60*10 with a mass of 8.69 kg/m and radii of 8.0 and 4.0. What
+        # was missing was only that the drawings write that angle as L60/10
+        # and the table is keyed L60*60*10, so the lookup never hit and all
+        # thirty-two of K323's angles resolved to nothing: no dimensions, no
+        # mass, no geometry, no placement.
+        #
+        # So the spelling is expanded and the catalogue is asked. If the
+        # catalogue does not have it, it stays unresolved - the trust surface
+        # is exactly what it was, and "widening it must not turn it into a
+        # guesser" still holds, because nothing here is derived.
+        #
+        # Checked against the sheet: K323 prints P1496 at 29 off by 100 mm
+        # for 25.5 kg and P1497 at 3 off by 250 mm for 6.6 kg, which is 8.79
+        # and 8.80 kg/m against the table's 8.69.
+        ma = _ANGLE_RE.match(norm)
+        if ma:
+            a, t = ma.group("a"), ma.group("t")
+            spelled = self.lookup_section(f"L{a}*{a}*{t}")
+            if spelled:
+                family, ifc_class, d = spelled
+                return ProfileDef(
+                    designation=norm,          # the drawing's own spelling
+                    raw_text=raw,
+                    catalogue_id=f"EN10056:L{a}*{a}*{t}",
+                    family=family,
+                    ifc_profile_class=ifc_class,
+                    dstv_code=self.profiles.get(family, {}).get("dstv_code", "L"),
+                    resolved=True,
+                    depth_mm=float(d["a"]),
+                    width_mm=float(d["b"]),
+                    thickness_mm=float(d["t"]),
+                    fillet_radius_mm=float(d.get("r1") or 0.0) or None,
+                    mass_per_m=float(d["mass_per_m"]),
+                    evidence=evidence.model_copy(update={
+                        "note": (
+                            (evidence.note + "; " if evidence.note else "")
+                            + f"equal angle: the sheet writes {norm} and the "
+                              f"catalogue is keyed L{a}*{a}*{t}, which is the "
+                              f"same section. Dimensions, radii and mass are "
+                              f"the catalogue's, not read from the name."
+                        ),
+                    }),
+                )
 
         family = None
         ms = _ISECTION_RE.match(norm)

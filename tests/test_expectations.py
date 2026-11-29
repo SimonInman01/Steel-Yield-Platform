@@ -101,11 +101,19 @@ def test_the_corner_cuts_are_still_there(sheet_id):
 def test_every_placed_instance_has_its_own_place(sheet_id):
     """Two plates cannot occupy the same millimetre of the same member.
 
-    When the reader cannot place an instance it pads it at the datum and says
-    so in the status, so repeated coordinates are only legitimate under an
-    UNRESOLVED status. Anywhere else they mean a placement pass matched one
-    rectangle several times over - which is how seven F46 instances once
-    collapsed onto one.
+    When the reader cannot place an instance it pads it at the datum, and a
+    pad may of course repeat - several unplaced instances of one plate are all
+    at nought. What may not repeat is a *station*: two plates at one real
+    millimetre of the member mean a placement pass matched one rectangle
+    several times over, which is how seven F46 instances once collapsed onto
+    one.
+
+    This used to be keyed on the status instead, admitting repeats only under
+    UNRESOLVED. That held while a part was either placed or not; it stopped
+    holding when a pass could place some of a part's instances and pad the
+    rest, because the part is then PARTIAL and its pads are legitimate. The
+    pad is what is tested for now, which is the thing the paragraph above
+    was always describing.
     """
     want = _recorded(sheet_id)
     for mark, part in want["parts"].items():
@@ -116,10 +124,10 @@ def test_every_placed_instance_has_its_own_place(sheet_id):
             assert len(inst) == part["quantity"], (
                 f"{sheet_id} {mark}: schedule says {part['quantity']}, "
                 f"{len(inst)} instances placed")
-        if len(inst) > 1 and not part["placement_status"].startswith("UNRESOLVED"):
-            assert len(set(inst)) == len(inst), (
-                f"{sheet_id} {mark} is {part['placement_status']} yet has "
-                f"instances sharing a point: {inst}")
+        placed = [i for i in inst if i and abs(float(i[0])) > 1e-9]
+        assert len(set(placed)) == len(placed), (
+            f"{sheet_id} {mark} is {part['placement_status']} yet has "
+            f"instances sharing a point: {inst}")
 
 
 @pytest.mark.parametrize("sheet_id", CASES)

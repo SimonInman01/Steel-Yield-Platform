@@ -32,6 +32,12 @@ class Hole:
     datum: str | None = None
     raw_value: str | None = None
     ink: tuple[float, float, float, float] | None = None
+    #: ROUND or SLOT, and how far a slot travels. Appended rather than
+    #: slotted in beside the diameter: these are built positionally in
+    #: places, and inserting a field in the middle silently moved every
+    #: argument after it along by one.
+    kind: str = "ROUND"
+    slot_length_mm: float | None = None
 
 
 @dataclass
@@ -152,6 +158,25 @@ class Notch:
 
 
 @dataclass
+class Bend:
+    """A fold. Nothing is cut here - the blank is the full developed length
+    and the plate is formed after it leaves the cutting machine."""
+
+    bend_id: str
+    at_mm: float
+    angle_deg: float
+    along: str = "UNKNOWN"
+    leg_mm: list = field(default_factory=list)
+    developed_mm: float | None = None
+    evidence: str | None = None
+
+    @property
+    def label(self) -> str:
+        return (f"{self.angle_deg:g}° fold at {self.at_mm:g} along the "
+                f"{self.along.lower()}")
+
+
+@dataclass
 class Part:
     part_mark: str
     assembly_mark: str
@@ -179,6 +204,7 @@ class Part:
     corner_cuts: list[CornerCut] = field(default_factory=list)
     end_cuts: list[EndCut] = field(default_factory=list)
     notches: list[Notch] = field(default_factory=list)
+    bends: list[Bend] = field(default_factory=list)
     contours: list[dict] = field(default_factory=list)
     messages: list[str] = field(default_factory=list)
     ink: tuple[float, float, float, float] | None = None
@@ -271,6 +297,11 @@ class Sheet:
     #: plate whose detail did not match cannot be resolved without seeing what
     #: *is* drawn, so the unmatched ones have to travel with the model.
     plate_details: list[dict] = field(default_factory=list)
+    #: The IFC this sheet was loaded from, where it came from one. The flat
+    #: views are rebuilt from the evidence file, but the solid has to come
+    #: from the model the writer actually built - that is the whole point of
+    #: showing it: it is what gets handed over, not what we think we read.
+    ifc_path: str | None = None
 
     def by_mark(self, mark: str) -> Part | None:
         return next((p for p in self.parts if p.part_mark == mark), None)
@@ -280,6 +311,8 @@ def _hole(d: dict) -> Hole:
     ev = d.get("evidence") or {}
     ink = ev.get("ink")
     return Hole(feature_id=d.get("feature_id") or "?",
+                kind=(d.get("kind") or "ROUND"),
+                slot_length_mm=d.get("slot_length_mm"),
                 diameter_mm=d.get("diameter_mm"),
                 x_mm=d.get("x_mm"), y_mm=d.get("y_mm"),
                 face=d.get("face") or "v",
@@ -367,6 +400,14 @@ def _part(d: dict) -> Part:
                              for n, c in enumerate(d.get("corner_cuts") or [], 1)],
                 end_cuts=[_end_cut(c, d["part_mark"], n)
                           for n, c in enumerate(d.get("end_cuts") or [], 1)],
+                bends=[Bend(bend_id=b.get("bend_id") or "",
+                            at_mm=float(b.get("at_mm") or 0),
+                            angle_deg=float(b.get("angle_deg") or 0),
+                            along=b.get("along") or "UNKNOWN",
+                            leg_mm=list(b.get("leg_mm") or []),
+                            developed_mm=b.get("developed_mm"),
+                            evidence=b.get("evidence"))
+                       for b in (d.get("bends") or [])],
                 notches=[_notch(c, d["part_mark"], n)
                          for n, c in enumerate(d.get("notches") or [], 1)],
                 contours=list(d.get("contours") or []),
@@ -416,4 +457,6 @@ def load(ifc_path: str | Path) -> Sheet:
         raise FileNotFoundError(
             f"{ifc_path} names no feature-evidence file that exists beside it; "
             f"the part model cannot be loaded from the IFC alone")
-    return load_sidecar(side)
+    sheet = load_sidecar(side)
+    sheet.ifc_path = str(ifc_path)
+    return sheet

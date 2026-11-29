@@ -1,0 +1,16 @@
+{
+  "_meta": {
+    "source": "Tekla Structures fltprops.inp - the flat and plate thicknesses a model offers, taken from VS19-0074 MSD Figo Colstore te Haarlem",
+    "units": "mm",
+    "note": "A flat is not tabulated as named sections the way a rolled profile is: it is a thickness from this list by whatever width is cut. So the thickness is the catalogued quantity and the width is free. A thickness that is not on this list is reported rather than rounded onto it - a 9 mm flat is either a misread or a special, and both are things somebody should be told about rather than have corrected silently.",
+    "rule": "Of a flat's three dimensions the smallest is the thickness, the middle is the width (the profile depth), and the largest is the length."
+  },
+  "FLT": {
+    "ifc_profile_class": "IfcRectangleProfileDef",
+    "dstv_code": "B",
+    "thicknesses": [5, 6, 8, 10, 12, 15, 20, 25, 30, 35, 40, 45, 50],
+    "_thickness_note": "fltprops.inp verbatim. Plate above 50 mm exists but is not offered as a flat in that file.",
+    "tolerance_pct": 6.0,
+    "_tolerance_note": "How far a measured thickness may sit from a catalogued one and still be called it. Six per cent: the drawn edge view of a 10 mm flat is under three points deep, so a tenth of a point of line weight is already one per cent."
+  }
+}

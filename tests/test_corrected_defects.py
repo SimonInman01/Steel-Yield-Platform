@@ -1658,3 +1658,55 @@ def test_triangle_search_is_not_cubic():
     elapsed = time.perf_counter() - t0
     assert len(found) >= 20
     assert elapsed < 1.0, f"{len(segs)} segments took {elapsed:.2f}s"
+
+
+def test_a_crossways_offset_is_not_a_position_along_the_member():
+    """K324 drew six copies of P1253 in the same place.
+
+    Identifying the main member was what let the reader find the column's own
+    section and, from it, where each plate sits *across* it. That offset then
+    arrived on plates whose station along the shaft was still unknown - and
+    an instance at (0, -35, 0) is not at nothing, so it read as placed and was
+    built. Six of one plate, one on top of another, at the foot of the column;
+    the clash check reported the pairs six-and-twenty times over.
+
+    The station is the only coordinate that places a fitting. The other two
+    say where it sits across the section, which is the same unknown with a
+    crossways offset written on it.
+    """
+    from src.weld_rules import is_unplaced
+
+    stiff = _stiffener()
+    stiff.instance_placements = [(0.0, -35.0, 0.0)] * 6
+    stiff.instance_labels = [f"P1253-{n + 1:02d}" for n in range(6)]
+    stiff.placement_status = "UNRESOLVED_ALONG_MEMBER"
+    assert [is_unplaced(stiff, i) for i in range(6)] == [True] * 6
+
+    # and the station on its own is enough, offset or no offset
+    stiff.instance_placements = [(3120.0, -35.0, 0.0), (3120.0, 0.0, 0.0)]
+    assert [is_unplaced(stiff, i) for i in range(2)] == [False, False]
+
+
+def test_a_part_laid_out_for_viewing_keeps_its_own_origin():
+    """The ELTEL rack stands its parts side by side in y, every one of them at
+    station nought, with the erection positions printed on another drawing.
+
+    Judging those by their station would empty the sheet: they are not
+    fittings waiting on a reading, they are parts shown where they were put.
+    """
+    from src.weld_rules import is_unplaced
+
+    part = _stiffener()
+    part.instance_placements = [(0.0, 120.0, 0.0), (0.0, 240.0, 0.0)]
+    part.placement_status = "LAID_OUT_FOR_VIEWING_NOT_ERECTION"
+    assert [is_unplaced(part, i) for i in range(2)] == [False, False]
+
+
+def test_a_part_drawn_on_its_own_sheet_still_keeps_its_own_origin():
+    """264 single-part detail sheets go through this exemption."""
+    from src.weld_rules import is_unplaced
+
+    part = _stiffener()
+    part.instance_placements = [(0.0, 0.0, 0.0)]
+    part.placement_status = "STANDALONE_PART_AT_ITS_OWN_ORIGIN"
+    assert is_unplaced(part, 0) is False
