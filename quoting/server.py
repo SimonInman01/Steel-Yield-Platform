@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from quoting.register import DISABLED, QuoteError, Register  # noqa: E402
+from quoting.register import QuoteError, Register, _disabled  # noqa: E402
 
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_UPLOAD = 500 * 1024 * 1024
@@ -77,8 +77,10 @@ def handler_for(reg: Register):
             if path in ("/", "/index.html"):
                 return self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
             if path == "/api/config":
-                return self._json(200, {"accept": [".pdf", ".nc1", ".ifc", ".zip"],
-                                        "disabled": DISABLED, "rates_file": str(reg.rates_path),
+                off = _disabled()
+                return self._json(200, {"accept": [e for e in (".pdf", ".dxf", ".dwg", ".nc1",
+                                                               ".ifc", ".zip") if e not in off],
+                                        "disabled": off, "rates_file": str(reg.rates_path),
                                         "home": str(reg.home)})
             if path == "/api/quotes":
                 return self._json(200, reg.list())

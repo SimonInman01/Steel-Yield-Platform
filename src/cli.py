@@ -1676,6 +1676,17 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     from .model_convert import convert_model, kind_of, print_summary
+    if args.pdf.is_file() and args.pdf.suffix.lower() in (".dxf", ".dwg"):
+        from .dxf_reader import DxfError, classify, render_pdf
+        try:
+            if classify(args.pdf) == "DRAWING":
+                # A drawing sheet: put on a PDF page, text as text, and read as a drawing.
+                sheet = render_pdf(args.pdf, args.out / args.pdf.stem / f"{args.pdf.stem}.pdf")
+                print(f"DXF/DWG sheet drawn to {sheet}")
+                args.pdf = sheet
+        except DxfError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
     if kind_of(args.pdf):
         # NC1 files or an IFC model, not a drawing: same outputs, its own reader.
         result = convert_model(args.pdf, args.out / args.pdf.stem, schema=args.schema,

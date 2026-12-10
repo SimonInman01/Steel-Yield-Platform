@@ -22,10 +22,10 @@ NOT_FOR_MODELS = ("DRAWING_STATUS_", "DRAWING_REVISION_", "PART_PLACEMENT_LAID_O
 
 
 def kind_of(source: Path) -> str | None:
-    """"NC1", "IFC" or None for what a path holds."""
+    """"NC1", "IFC", "DXF" (profiles; DWG too) or None for what a path holds."""
     s = source.suffix.lower()
     if source.is_file():
-        return {".nc1": "NC1", ".ifc": "IFC"}.get(s)
+        return {".nc1": "NC1", ".ifc": "IFC", ".dxf": "DXF", ".dwg": "DXF"}.get(s)
     if source.is_dir():
         files = [p for p in source.iterdir() if p.is_file()]
         if any(p.suffix.lower() == ".pdf" for p in files):
@@ -34,6 +34,8 @@ def kind_of(source: Path) -> str | None:
             return "NC1"
         if len([p for p in files if p.suffix.lower() == ".ifc"]) == 1:
             return "IFC"
+        if any(p.suffix.lower() in (".dxf", ".dwg") for p in files):
+            return "DXF"
     return None
 
 
@@ -47,8 +49,11 @@ def read(source: Path):
         ifc = source if source.is_file() else next(
             p for p in source.iterdir() if p.suffix.lower() == ".ifc")
         project, report = read_ifc(ifc)
+    elif kind == "DXF":
+        from .dxf_reader import read_profiles
+        project, report = read_profiles(source)
     else:
-        raise ValueError(f"not an NC1 file or folder, or an IFC: {source}")
+        raise ValueError(f"not an NC1 file or folder, an IFC or DXF: {source}")
     _lift_drawing_checks(project)
     return project, report
 

@@ -45,6 +45,32 @@ On Windows `review.bat` runs the review tool without a terminal.
 
 ---
 
+## DWG files (optional)
+
+DXF is read with ezdxf (in requirements.txt). DWG is first converted to DXF
+by LibreDWG's `dwg2dxf`, a separate GPL program - run, not linked, so it does
+not change this project's licence; check before shipping it with the product.
+Without it, DWG is shown greyed out in Steel Yield Quotes and refused with
+this note. The reader looks for `dwg2dxf` on PATH, then in `~/.local/bin`.
+
+macOS (Xcode command-line tools; no Homebrew needed):
+
+    curl -O https://ftp.gnu.org/gnu/libredwg/libredwg-0.15.tar.xz
+    tar xf libredwg-0.15.tar.xz && cd libredwg-0.15
+    # configure insists on pkg-config; LibreDWG needs no package from it
+    mkdir -p /tmp/pc && printf '#!/bin/sh\ncase "$1" in --version) echo 0.29.2;; --atleast-pkgconfig-version) ;; *) exit 1;; esac\n' > /tmp/pc/pkg-config && chmod +x /tmp/pc/pkg-config
+    PATH=/tmp/pc:$PATH ./configure --prefix="$HOME/.local" --disable-bindings --disable-docs --disable-shared
+    make -C src -j8 && make -C programs -j8 && make -C src install && make -C programs install
+
+Windows: download the LibreDWG Windows build from the GNU site and put
+`dwg2dxf.exe` on PATH.
+
+A DXF/DWG is read as one of two things: **profiles** (cut parts at full
+size - outline, holes, slots, cut-outs exact; thickness, grade, quantity
+and mark from text on the part or the file name) or a **drawing sheet**
+(dimensions, title block), which is drawn onto a PDF page at Tekla's PDF
+size with its text as real text and read by the drawing reader.
+
 ## The pipeline
 
 ```

@@ -297,7 +297,7 @@ function loadPanel(q) {
     <h2>1 · Load files</h2>
     ${q.status === "FAILED" ? `<div class="note bad" role="alert"><b>Pricing could not finish.</b> ${esc(q.error)}<br>Check the files, then price again.</div>` : ""}
     <div class="drop" id="drop">
-      <p style="margin:0 0 8px"><b>Drop drawings, NC1 or IFC files here</b></p>
+      <p style="margin:0 0 8px"><b>Drop drawings (PDF, DXF, DWG), NC1 or IFC files here</b></p>
       <button class="btn" type="button" id="browse">Choose files…</button>
       <input type="file" id="picker" multiple hidden accept="${esc(config.accept.join(","))}">
       <div class="formats" aria-label="Formats">${fmts}</div>
@@ -559,7 +559,7 @@ async function upload(files) {
   for (const f of files) {
     const ext = "." + f.name.split(".").pop().toLowerCase();
     if (config.disabled[ext]) { errs.push(`${f.name}: ${config.disabled[ext]}`); continue; }
-    if (!config.accept.includes(ext) && ext !== ".nc") { errs.push(`${f.name} is not a PDF, NC1, IFC or zip.`); continue; }
+    if (!config.accept.includes(ext) && ext !== ".nc") { errs.push(`${f.name} is not a PDF, DXF, DWG, NC1, IFC or zip.`); continue; }
     say(`Loading ${f.name}…`);
     try { current = await api(`/api/quotes/${current.number}/files?name=${encodeURIComponent(f.name)}`, {method:"POST", body:f}); }
     catch (err) { errs.push(err.message); }

@@ -32,11 +32,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 EXAMPLE_RATES = ROOT / "rates" / "example_rates.yaml"
-ACCEPT = {".pdf", ".nc1", ".nc", ".ifc", ".zip"}
+ACCEPT = {".pdf", ".nc1", ".nc", ".ifc", ".dxf", ".dwg", ".zip"}
 #: Formats shown but switched off, and why. DWG needs the ODA converter,
 #: which needs a licence; until there is one a DWG is refused, not guessed at.
-DISABLED = {".dwg": "DWG needs the ODA File Converter licence, which is not set up yet. "
-                    "Load the drawing as a PDF instead."}
+def _disabled() -> dict[str, str]:
+    """Formats shown but switched off, and why: DWG until dwg2dxf is installed."""
+    from src.dxf_reader import DWG_HELP, dwg2dxf_path
+    return {} if dwg2dxf_path() else {".dwg": DWG_HELP}
 SAFE = re.compile(r"[^A-Za-z0-9 ._()&\-]+")
 MAX_FILES = 5000
 STATES = ("DRAFT", "PROCESSING", "READY", "FAILED", "APPROVED", "SENT")
@@ -226,17 +228,23 @@ class Register:
             self._editable(q)
             name = SAFE.sub("", Path(name or "").name).strip()
             ext = Path(name).suffix.lower()
-            if ext in DISABLED:
-                raise QuoteError(f"{name}: {DISABLED[ext]}")
+            off = _disabled()
+            if ext in off:
+                raise QuoteError(f"{name}: {off[ext]}")
             if ext not in ACCEPT:
-                raise QuoteError(f"{name or 'That file'} is not a drawing (PDF), NC1, IFC "
-                                 "or a zip of them.")
+                raise QuoteError(f"{name or 'That file'} is not a drawing (PDF, DXF, DWG), "
+                                 "NC1, IFC or a zip of them.")
             if not data:
                 raise QuoteError(f"{name} is empty.")
             if ext == ".pdf" and not data.startswith(b"%PDF"):
                 raise QuoteError(f"{name} is not a PDF inside.")
             if ext == ".ifc" and b"ISO-10303-21" not in data[:200]:
                 raise QuoteError(f"{name} is not an IFC file inside.")
+            if ext == ".dwg" and not data.startswith(b"AC10"):
+                raise QuoteError(f"{name} is not a DWG file inside.")
+            if ext == ".dxf" and b"SECTION" not in data[:4000].upper() and not \
+                    data.startswith(b"AutoCAD Binary DXF"):
+                raise QuoteError(f"{name} is not a DXF file inside.")
             added = []
             if ext == ".zip":
                 added = self._unzip(folder / "in", data, name)
@@ -501,6 +509,26 @@ def read_job(src: Path, out: Path) -> list[dict]:
             shutil.copyfile(p, folder / (p.stem + ".nc1"))
         one(f"{len(nc1)} NC1 file(s)",
             lambda: Path(convert_model(folder, out / "NC1")["outputs"]["Bill of work"]))
+    cad = [p for p in files if p.suffix.lower() in (".dxf", ".dwg")]
+    if cad:
+        from src.dxf_reader import DxfError, classify, render_pdf
+        sheets, profs = [], []
+        for p in cad:
+            try:
+                (sheets if classify(p) == "DRAWING" else profs).append(p)
+            except DxfError as exc:
+                runs.append({"source": p.name, "ok": False, "error": str(exc)[:300]})
+        for p in sheets:              # drawing sheets: drawn to PDF, read as drawings
+            one(p.name, lambda p=p: Path(convert(
+                render_pdf(p, out / "_work" / "sheets" / f"{p.stem}.pdf"),
+                out / p.stem)["outputs"]["Bill of work"]))
+        if profs:                     # cut profiles: read as parts, all together
+            folder = out / "_work" / "DXF"
+            folder.mkdir(parents=True)
+            for p in profs:
+                shutil.copyfile(p, folder / p.name)
+            one(f"{len(profs)} DXF profile file(s)",
+                lambda: Path(convert_model(folder, out / "DXF")["outputs"]["Bill of work"]))
     for ifc in (p for p in files if p.suffix.lower() == ".ifc"):
         one(ifc.name, lambda ifc=ifc: Path(convert_model(ifc, out / ifc.stem)["outputs"]["Bill of work"]))
 

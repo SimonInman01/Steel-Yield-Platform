@@ -50,10 +50,15 @@ def test_a_quote_needs_a_customer_and_an_operator(reg):
         reg.create("Acme", "")
 
 
-def test_files_are_checked_by_what_they_are(reg):
+def test_files_are_checked_by_what_they_are(reg, monkeypatch):
     n = reg.create("Acme", "Sam")["number"]
-    with pytest.raises(QuoteError, match="ODA"):
+    from src import dxf_reader
+    monkeypatch.setattr(dxf_reader, "dwg2dxf_path", lambda: None)
+    with pytest.raises(QuoteError, match="dwg2dxf"):
         reg.add_file(n, "plan.dwg", b"AC1032")
+    monkeypatch.setattr(dxf_reader, "dwg2dxf_path", lambda: "/usr/bin/dwg2dxf")
+    with pytest.raises(QuoteError, match="not a DWG"):
+        reg.add_file(n, "plan.dwg", b"%PDF")
     with pytest.raises(QuoteError, match="not a PDF inside"):
         reg.add_file(n, "x.pdf", b"hello")
     with pytest.raises(QuoteError, match="not an IFC"):
@@ -146,7 +151,9 @@ def _call(url, data=None, raw=False, ctype="application/json"):
         return e.code, e.read()
 
 
-def test_the_page_and_its_config(app):
+def test_the_page_and_its_config(app, monkeypatch):
+    from src import dxf_reader
+    monkeypatch.setattr(dxf_reader, "dwg2dxf_path", lambda: None)
     code, page = _call(app + "/")
     assert code == 200 and b"Steel Yield" in page and b"Quotes" in page
     code, cfg = _call(app + "/api/config")
@@ -154,13 +161,15 @@ def test_the_page_and_its_config(app):
     assert ".dwg" in cfg["disabled"] and ".pdf" in cfg["accept"]
 
 
-def test_the_whole_flow_over_http(app):
+def test_the_whole_flow_over_http(app, monkeypatch):
+    from src import dxf_reader
+    monkeypatch.setattr(dxf_reader, "dwg2dxf_path", lambda: None)
     code, q = _call(app + "/api/quotes", {"customer": "Acme Steel", "operator": "Sam"})
     n = json.loads(q)["number"]
     code, err = _call(app + f"/api/quotes/{n}/price", {})
     assert code == 400 and b"Load at least one file" in err
     code, err = _call(app + f"/api/quotes/{n}/files?name=plan.dwg", b"AC1032", raw=True)
-    assert code == 400 and b"ODA" in err
+    assert code == 400 and b"dwg2dxf" in err
     code, _ = _call(app + f"/api/quotes/{n}/files?name=B1.nc1", BEAM_NC1.encode(), raw=True)
     assert code == 200
     _call(app + f"/api/quotes/{n}/price", {})

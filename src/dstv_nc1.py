@@ -45,6 +45,8 @@ FIELD_ENDS = (14, 25, 36, 47, 58, 69, 80)
 #: correctly-read hole in the project.
 READ_POSITION = frozenset({
     "VECTOR_DERIVED",
+    # Drawn at full size in a DXF profile: the position is the geometry.
+    "DXF_PROFILE_GEOMETRY",
     # A station the issuer printed, with the gauge measured across a view at
     # a scale the section itself confirms. That is read, not inferred: the
     # member reader refuses to place a hole at all unless an ordinate is
@@ -205,7 +207,8 @@ def refusals(part, assembly, project) -> list[str]:
 
 
 #: Outline statuses that are the part's real shape, written as they stand.
-OWN_OUTLINE = frozenset({"AUTHORITATIVE_DSTV_NC1", "IFC_PROFILE_OUTLINE"})
+OWN_OUTLINE = frozenset({"AUTHORITATIVE_DSTV_NC1", "IFC_PROFILE_OUTLINE",
+                         "DXF_PROFILE_GEOMETRY"})
 
 
 def contour_rows(part):
