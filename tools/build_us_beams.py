@@ -1,0 +1,373 @@
+"""Convert US Tekla sheets of the ACY9 kind - single beams and column assemblies -
+to IFC and DSTV NC1.
+
+    py tools/build_us_beams.py <pdf or folder> --out <dir> [--reviewer NAME]
+
+A sheet whose bill of material lists plates besides the rolled section is read
+as an assembly (src/us_column_sheet.py); one that lists only the section is
+read as a single member (src/us_beam_sheet.py).
+
+Per sheet, in ``<out>/<sheet>/``: the IFC, its feature-evidence sidecar, the
+reading evidence (every hole, slot, cope and plate with the printed figure
+that states it and what the drawing measured) and the NC release register.
+
+Where a folder holds more than one revision of a drawing, the newest is the one
+that counts and the rest are marked SUPERSEDED; what changed between them is
+listed in ``<out>/revisions.json``. NC1 files go to ``<out>/nc1/<drawing>/<mark>.nc1``,
+one per part, only from the newest revision of each drawing.
+
+An NC1 file is written for a part that is not approved for NC, because seeing
+the program is part of reviewing it; but the file says, in its first lines, that
+it is not approved and why. ``--reviewer`` records a named approval, and is
+refused for any part that still has a blocker.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import re
+import sys
+from datetime import datetime
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+import pymupdf                                                # noqa: E402
+
+from src.fabrication_schema import ReleaseState              # noqa: E402
+from src.feature_evidence import write as write_features      # noqa: E402
+from src.ifc_fmv_writer import FmvWriter                      # noqa: E402
+from src.nc1_writer import status_lines, write_nc1            # noqa: E402
+from src.nc_release import approve_for_nc, write_nc_register  # noqa: E402
+from src import us_beam_sheet, us_column_sheet               # noqa: E402
+
+
+class NotThisKindOfSheet(ValueError):
+    pass
+
+
+def kind_of(pdf: Path) -> str:
+    page = pymupdf.open(pdf)[0]
+    bom = us_beam_sheet.bill_of_material(page)
+    rows = bom.get("rows") or []
+    if not bom.get("found") or not rows:
+        raise NotThisKindOfSheet(
+            "no BILL OF MATERIAL table found - this reader knows US Tekla shop sheets "
+            "(KERR2 / ACY9 template) of single beams and column assemblies")
+    if not any(re.match(r"^W\d+X\d+", (r.get("description") or "").replace(" ", "").upper())
+               for r in rows):
+        raise NotThisKindOfSheet("the bill of material lists no W-shape, so there is no member to read")
+    plates = [r for r in rows if r.get("mark") and us_column_sheet.plate_size(
+        r.get("description") or "", r.get("length") or "")]
+    return "ASSEMBLY" if plates else "MEMBER"
+
+
+def _rev_rank(prov, revisions) -> tuple:
+    """Newest last. A sheet with no revision at all is the oldest state of it."""
+    if not prov.drawing_revision:
+        return (0, datetime.min)
+    row = next((r for r in revisions if r["rev"] == prov.drawing_revision), None)
+    when = datetime.strptime(row["date"], "%m/%d/%Y") if row else datetime.min
+    return (1, when)
+
+
+def _signature(project) -> dict:
+    """What a part *is*: size, grade, count and its holes in its own frame."""
+    out = {}
+    for p in project.sheets[0].assemblies[0].parts:
+        out[p.part_mark] = {
+            "section": p.profile.designation if p.profile else None,
+            "grade": p.material.grade if p.material else None,
+            "length_mm": p.manufacturing_length_mm,
+            "per_assembly": p.quantity_per_assembly,
+            "holes": sorted((h.kind, round(h.diameter_mm or 0, 1),
+                             round(h.slot_length_mm or 0, 1), round(h.x_mm or 0, 1),
+                             round(h.y_mm or 0, 1)) for h in p.features.holes),
+            "copes": sorted((c.end, round(c.length_mm, 1), round(c.depth_mm, 1))
+                            for c in p.features.cope_features),
+        }
+    return out
+
+
+def _same_holes(a, b, tol_mm: float = 0.6) -> bool:
+    """Equal to within what reading a 1:16 drawing can tell apart."""
+    if len(a) != len(b):
+        return False
+    return all(x[0] == y[0] and abs(x[1] - y[1]) < 0.05 and abs(x[2] - y[2]) < 0.05
+               and abs(x[3] - y[3]) <= tol_mm and abs(x[4] - y[4]) <= tol_mm
+               for x, y in zip(a, b))
+
+
+def _same_part(a, b) -> bool:
+    return (a["length_mm"] == b["length_mm"] and a["per_assembly"] == b["per_assembly"]
+            and _same_holes(a["holes"], b["holes"]))
+
+
+def _describe_change(mark, a, b) -> list[str]:
+    if a is None:
+        return [f"{mark} added ({b['section']}, {len(b['holes'])} holes)"]
+    if b is None:
+        return [f"{mark} removed ({a['section']})"]
+    out = []
+    for k in ("section", "grade", "length_mm", "per_assembly"):
+        if a[k] != b[k]:
+            out.append(f"{mark}: {k} {a[k]} -> {b[k]}")
+    if not _same_holes(a["holes"], b["holes"]):
+        da = sorted({h[1] for h in a["holes"]})
+        db = sorted({h[1] for h in b["holes"]})
+        if len(a["holes"]) != len(b["holes"]):
+            out.append(f"{mark}: {len(a['holes'])} holes -> {len(b['holes'])}")
+        if da != db:
+            out.append(f"{mark}: hole size {', '.join(f'{d:g}' for d in da)} mm -> "
+                       f"{', '.join(f'{d:g}' for d in db)} mm")
+        if len(a["holes"]) == len(b["holes"]) and da == db:
+            out.append(f"{mark}: hole positions moved")
+    if a["copes"] != b["copes"]:
+        out.append(f"{mark}: copes changed")
+    return out
+
+
+def revision_changes(group: list[dict]) -> list[dict]:
+    out = []
+    for older, newer in zip(group, group[1:]):
+        sa, sb = _signature(older["project"]), _signature(newer["project"])
+        # A part renamed with nothing else changed is one change, not two.
+        changes = []
+        gone = [m for m in sa if m not in sb]
+        new = [m for m in sb if m not in sa]
+        for g in list(gone):
+            twin = next((n for n in new if _same_part(sa[g], sb[n])), None)
+            if twin:
+                gone.remove(g)
+                new.remove(twin)
+                changes.append(f"{g} ({sa[g]['section']}) renamed {twin} ({sb[twin]['section']})")
+        for m in gone:
+            changes += _describe_change(m, sa[m], None)
+        for m in new:
+            changes += _describe_change(m, None, sb[m])
+        for m in sa:
+            if m in sb:
+                changes += _describe_change(m, sa[m], sb[m])
+        ta, tb = older["sheet"]["title"], newer["sheet"]["title"]
+        if ta["fields"].get("surface_prep") != tb["fields"].get("surface_prep"):
+            changes.append(f"surface prep {ta['fields'].get('surface_prep')} -> {tb['fields'].get('surface_prep')}")
+        out.append({"from": older["pdf"].name, "to": newer["pdf"].name,
+                    "changes": changes or ["no change to the steel or the notes read"]})
+    return out
+
+
+def mark_clashes(current: list[dict]) -> list[str]:
+    """The same part mark meaning different steel on two current drawings."""
+    seen: dict[str, tuple[str, dict]] = {}
+    out = []
+    for d in current:
+        drawing = d["project"].sheets[0].provenance.drawing_number
+        for mark, sig in _signature(d["project"]).items():
+            if mark == drawing:
+                continue                              # an assembly's own member
+            # How many a column uses is the drawing's business; what the part
+            # *is* - size, section, holes - has to agree wherever the mark is.
+            a, b = seen.get(mark, (None, None))[1], sig
+            if mark in seen and (a["length_mm"] != b["length_mm"] or a["section"] != b["section"]
+                                 or not _same_holes(a["holes"], b["holes"])):
+                diff = _describe_change(mark, seen[mark][1], sig)
+                out.append(f"{mark} on {seen[mark][0]} and on {drawing} is not the same part: "
+                           + "; ".join(x.split(': ', 1)[-1] for x in diff))
+            seen.setdefault(mark, (drawing, sig))
+    return out
+
+
+def _evidence(d: dict) -> dict:
+    project, report, sheet = d["project"], d["report"], d["sheet"]
+    prov = project.sheets[0].provenance
+    asm = project.sheets[0].assemblies[0]
+    common = {
+        "source": d["pdf"].name, "sha256": prov.sha256, "kind": d["kind"],
+        "drawing": prov.drawing_number, "revision": prov.drawing_revision,
+        "status": prov.drawing_status, "current": d["current"],
+        "superseded_by": d["superseded_by"], "title_block": sheet["title"],
+        "bill_of_material": {k: v for k, v in sheet["bom"].items() if k != "bbox"},
+        "blockers": project.blockers,
+        "conflicts": [c.model_dump(mode="json") for c in project.conflicts],
+        "parts": [{"mark": p.part_mark, "type": p.part_type,
+                   "section": p.profile.designation if p.profile else None,
+                   "per_assembly": p.quantity_per_assembly, "holes": len(p.features.holes),
+                   "geometry_status": p.geometry_status.value,
+                   "release_state": p.release_state.value,
+                   "nc_block_reasons": p.nc_block_reasons, "notes": p.validation_messages}
+                  for p in asm.parts],
+        "assembly_notes": asm.validation_messages,
+        "nc1": d.get("nc1", []),
+    }
+    if d["kind"] == "MEMBER":
+        common.update({
+            "scale": {"pt_per_in": report["scale_pt_per_in"], "ratio": report.get("scale_ratio"),
+                      "anchors": report["anchors"], "kinds_agreeing": report["scale_kinds_agreeing"]},
+            "view_break_removed_in": report["break_removed_in"], "checks": report["checks"],
+            "holes": report["holes"], "copes": report["copes"],
+            "setbacks_not_applied": report["setbacks"], "notes": report["notes"],
+            "refused": report["refused"]})
+    else:
+        def box(b):
+            return {k: [round(v[0], 4), round(v[1], 4)] for k, v in b.items()}
+        common.update({
+            "views": report["views"], "checks": report["checks"], "refused": report["refused"],
+            "weld_sizes_read": report["weld_sizes"],
+            "plates": [{"mark": p["mark"], "size_in": p["size_in"], "per_assembly": p["per_assembly"],
+                        "placed": p["placed"],
+                        "instances": [{"box_in": box(i["box"]), "views": i["views"],
+                                       "features": [{k: v for k, v in f.items() if k != "page"}
+                                                    | {"page": list(f["page"])}
+                                                    for f in i.get("features", [])]}
+                                      for i in p["instances"]]}
+                       for p in report["plates"]],
+            "member_holes": report.get("member_holes", []),
+            "weld_summary": report.get("welds"),
+            "welds": [{"id": w.weld_id, "joint": w.evidence.raw_value,
+                       "leg_in": round(w.leg_z_mm / 25.4, 4), "length_in": round(w.length_mm / 25.4, 3),
+                       "source": w.source, "size_from": w.evidence.note,
+                       "status": w.validation_status.value, "block_reason": w.block_reason}
+                      for w in asm.welds]})
+    return common
+
+
+def convert(pdfs: list[Path], out: Path, reviewer: str | None = None,
+            schema: str = "IFC2X3") -> list[dict]:
+    done, failed = [], []
+    for pdf in pdfs:
+        # One sheet that cannot be read is reported and the rest go on: a
+        # batch that dies on its third drawing has converted nothing anyone
+        # can use.
+        try:
+            kind = kind_of(pdf)
+            mod = us_column_sheet if kind == "ASSEMBLY" else us_beam_sheet
+            project, report, sheet = mod.bundle(pdf)
+        except Exception as e:                                # noqa: BLE001
+            msg = str(e) if isinstance(e, NotThisKindOfSheet) else f"the reader stopped: {type(e).__name__}: {e}"
+            failed.append({"source": pdf.name, "error": msg})
+            print(f"{pdf.stem:<26} NOT READ - {type(e).__name__}: {e}")
+            continue
+        done.append({"pdf": pdf, "kind": kind, "project": project, "report": report, "sheet": sheet})
+    (out / "failed.json").write_text(json.dumps(failed, indent=1), encoding="utf-8")
+
+    by_drawing: dict[str, list[dict]] = {}
+    for d in done:
+        by_drawing.setdefault(d["project"].sheets[0].provenance.drawing_number, []).append(d)
+    revisions = {}
+    warnings = []
+    for number, group in by_drawing.items():
+        group.sort(key=lambda d: _rev_rank(d["project"].sheets[0].provenance,
+                                           d["sheet"]["title"]["revisions"]))
+        current = group[-1]
+        ranks = [_rev_rank(d["project"].sheets[0].provenance, d["sheet"]["title"]["revisions"])
+                 for d in group]
+        if len(group) > 1 and ranks[-1] == ranks[-2]:
+            warnings.append(
+                f"{number}: {group[-2]['pdf'].name} and {current['pdf'].name} are different files "
+                f"claiming the same revision ({current['project'].sheets[0].provenance.drawing_revision or 'none'}); "
+                f"{current['pdf'].name} was taken as current only because it sorts last - say which governs")
+        revisions[number] = {"current": current["pdf"].name,
+                             "order": [g["pdf"].name for g in group],
+                             "changes": revision_changes(group)}
+        for d in group:
+            d["current"] = d is current
+            d["superseded_by"] = None if d is current else current["pdf"].name
+            if d is not current:
+                for asm in d["project"].sheets[0].assemblies:
+                    asm.release_state = ReleaseState.SUPERSEDED
+                    for p in asm.parts:
+                        p.release_state = ReleaseState.SUPERSEDED
+                        p.nc_block_reasons = sorted(set(p.nc_block_reasons) | {
+                            f"SUPERSEDED_BY:{current['pdf'].name}"})
+    clashes = mark_clashes([d for d in done if d["current"]])
+    (out / "revisions.json").write_text(json.dumps(
+        {"drawings": revisions, "mark_clashes_between_current_drawings": clashes,
+         "warnings": warnings}, indent=1),
+        encoding="utf-8")
+
+    rows = []
+    for d in done:
+        project, pdf = d["project"], d["pdf"]
+        sheet = project.sheets[0]
+        prov = sheet.provenance
+        asm = sheet.assemblies[0]
+        if reviewer and d["current"]:
+            for part in asm.parts:
+                ok = approve_for_nc(part, reviewer)
+                print(f"  {part.part_mark}: " + (f"approved for NC by {reviewer}" if ok else
+                                                  f"approval refused - {part.nc_block_reasons}"))
+        folder = out / pdf.stem
+        folder.mkdir(parents=True, exist_ok=True)
+        writer = FmvWriter(project, schema=schema, author="claude")
+        writer.build()
+        written = writer.write(folder / f"{pdf.stem}_Fabrication_Manufacturing_View_Draft.ifc")
+        write_features(project, written)
+        write_nc_register(project, folder / f"{pdf.stem}_NC_Release_Register.csv")
+        d["ifc"] = written
+        d["nc1"] = []
+        if d["current"]:
+            for part in asm.parts:
+                try:
+                    path = write_nc1(
+                        part, out / "nc1" / prov.drawing_number / f"{part.part_mark}.nc1",
+                        order=prov.project_number or "", drawing=prov.drawing_number or "",
+                        status_lines=status_lines(part, pdf.name, prov.drawing_revision,
+                                                  prov.drawing_status))
+                    d["nc1"].append(str(path))
+                except ValueError as e:
+                    print(f"  no NC1 for {part.part_mark}: {e}")
+        (folder / f"{pdf.stem}_Evidence_and_Validation.json").write_text(
+            json.dumps(_evidence(d), indent=1, default=str), encoding="utf-8")
+
+        feats = [h for p in asm.parts for h in p.features.holes]
+        ok = sum(1 for h in feats if h.validation_status == ReleaseState.VALIDATED)
+        states = sorted({p.release_state.value for p in asm.parts})
+        rows.append({
+            "sheet": pdf.stem, "kind": d["kind"], "drawing": prov.drawing_number,
+            "revision": prov.drawing_revision or "", "status": prov.drawing_status,
+            "current": "yes" if d["current"] else f"no - superseded by {d['superseded_by']}",
+            "assembly": asm.assembly_mark, "qty": asm.quantity,
+            "parts": len(asm.parts), "pieces": sum(p.quantity_per_assembly or 1 for p in asm.parts),
+            "holes_validated": f"{ok}/{len(feats)}",
+            "welds": len(asm.welds),
+            "welds_sized_by_symbol": sum(1 for w in asm.welds if w.source == "DRAWING_SYMBOL"),
+            "release": "/".join(states), "conflicts": len(project.conflicts),
+            "ifc": str(written), "nc1_files": len(d["nc1"]),
+        })
+        print(f"{pdf.stem:<26} rev {prov.drawing_revision or '-':<2} "
+              f"{prov.drawing_status[:24]:<24} {asm.assembly_mark} x{asm.quantity}  "
+              f"{len(asm.parts)} parts  holes {ok}/{len(feats)}  {'/'.join(states)}"
+              + ("" if d["current"] else "  (superseded)"))
+    if rows:
+        with (out / "summary.csv").open("w", newline="", encoding="utf-8") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+            w.writeheader()
+            w.writerows(rows)
+    for c in clashes:
+        print(f"  MARK CLASH: {c}")
+    return done
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("source", type=Path)
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--reviewer", default=None)
+    ap.add_argument("--schema", default="IFC2X3", choices=["IFC2X3", "IFC4"])
+    a = ap.parse_args(argv)
+    if not a.source.exists():
+        print(f"No such file or folder: {a.source}")
+        return 2
+    pdfs = sorted(a.source.glob("*.pdf")) if a.source.is_dir() else [a.source]
+    if not pdfs:
+        print(f"No PDF drawings in {a.source}")
+        return 2
+    a.out.mkdir(parents=True, exist_ok=True)
+    convert(pdfs, a.out, a.reviewer, a.schema)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

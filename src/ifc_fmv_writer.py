@@ -492,7 +492,8 @@ class FmvWriter:
             )
         return solid
 
-    def _obround(self, cx: float, cy: float, radius: float, travel: float):
+    def _obround(self, cx: float, cy: float, radius: float, travel: float,
+                 axis: str = "LENGTH"):
         """A slot: two half circles joined by their tangents.
 
         The profile's axes are transposed against the part's - see
@@ -521,6 +522,10 @@ class FmvWriter:
         for i in range(steps + 1):                      # near cap, pi -> 2pi
             a = math.pi + math.pi * i / steps
             pts.append((cx + radius * math.cos(a), cy - half + radius * math.sin(a)))
+        if axis == "WIDTH":
+            # Across the plate: the same shape turned a quarter about its
+            # centre, so it travels along the profile's X.
+            pts = [(cx - (b - cy), cy + (a - cx)) for a, b in pts]
         pts.append(pts[0])
         return self.f.create_entity(
             "IfcPolyline",
@@ -580,7 +585,8 @@ class FmvWriter:
                 # gone. The part was read correctly and then built wrong.
                 inner.append(self._obround(
                     hole.y_mm - cx, hole.x_mm - cy,
-                    float(hole.diameter_mm) / 2.0, travel))
+                    float(hole.diameter_mm) / 2.0, travel,
+                    getattr(hole, "slot_axis", None) or "LENGTH"))
                 continue
             inner.append(self.f.create_entity(
                 "IfcCircle",

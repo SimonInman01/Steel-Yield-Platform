@@ -80,7 +80,20 @@ def to_float(raw: str | None) -> float | None:
     try:
         return float(s)
     except ValueError:
-        return None
+        pass
+    # Feet, inches and a fraction. A US cutting list writes a length as
+    # 24'-8 7/16" and nothing else on a drawing is written that way, so the
+    # marks themselves are what says to read it that way. Returned in
+    # millimetres like every other length the reader handles, because a number
+    # that is sometimes inches and sometimes millimetres is a mistake waiting
+    # on whoever reads it next.
+    if any(c in s for c in "'\u2032\u2019\"\u2033\u201d"):
+        from .imperial import ImperialError, parse_mm
+        try:
+            return round(parse_mm(raw), 3)
+        except (ImperialError, ValueError):
+            return None
+    return None
 
 
 class Catalogues:

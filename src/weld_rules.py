@@ -1386,7 +1386,14 @@ def generate_welds(assembly, size_mm: float = 4.0,
     _throat, leg_mm = fillet_sizes(size_kind, size_mm)
     member = assembly.main_part
     if not member:
-        return {"welds": 0, "by_rule": {}}
+        # The same shape as a run that found welds. A caller reading a
+        # short dict for "no main member" and a long one for every other
+        # outcome has to know which it got, and the CLI did not: fifteen
+        # of nineteen BEAM sheets wrote their IFC and then died printing
+        # the weld line, which reads as a conversion that failed.
+        return {"welds": 0, "by_rule": {}, "bolted_fittings": 0,
+                "unplaced_fittings": [], "total_length_mm": 0.0,
+                "leg_mm": leg_mm}
 
     out: list[Weld] = []
     by_rule: dict[str, int] = {}

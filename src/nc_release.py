@@ -22,7 +22,9 @@ from .fabrication_schema import (
 )
 
 PLACEHOLDER_TOKENS = {"XXX", "XX", "X", "TBA", "TBC", "N/A", "NA", "???", "-", "--"}
-APPROVED_STATUS_TOKENS = {"APPROVED", "GOEDGEKEURD", "FOR CONSTRUCTION", "RELEASED", "DEFINITIEF"}
+APPROVED_STATUS_TOKENS = {"APPROVED", "GOEDGEKEURD", "FOR CONSTRUCTION", "RELEASED", "DEFINITIEF",
+                          # A US revision table's word for a sheet sent to the shop.
+                          "ISSUED FOR FABRICATION"}
 
 # Machine routing - only ever offered for geometry that is actually proven.
 ROUTE_PLATE = "V-325"

@@ -153,3 +153,30 @@ The fabricator's, and not negotiable:
 - **The review tool teaches.** A correction fixes one part; an identification
   fixes every future sheet from that issuer. An identification that only
   changes the current model is a bug.
+
+---
+
+## The converter app (US shop sheets)
+
+For the ACY9 / KERR2 US Tekla sheets - single beams and column assemblies -
+there is a local app: drop PDFs in, get IFC and DSTV NC1 out, see each sheet in
+3D with its NC programs and the evidence for every hole, slot, plate and weld.
+
+```bash
+py -m converter.server            # or double-click converter.bat on Windows
+```
+
+It opens in your browser at `http://127.0.0.1:8765/`. Nothing leaves the
+machine: the server listens on the loopback address only, and everything it
+writes goes under `%USERPROFILE%\ACY9_converter` (`--workspace DIR` to change).
+Every drawing added is converted together, about a quarter of a second each,
+because revisions and part marks are only checked across the whole set.
+Downloads: per sheet IFC, evidence and NC register; per drawing an NC1 zip of
+its current revision; everything as one zip.
+
+Same conversion from the command line, without the app:
+
+```bash
+py tools/build_us_beams.py <folder of PDFs> --out <dir>
+py tools/export_viewer.py <dir> <viewer folder>
+```

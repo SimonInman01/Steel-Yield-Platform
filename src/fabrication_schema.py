@@ -170,7 +170,15 @@ class Hole(BaseModel):
     feature_id: str
     kind: Literal["ROUND", "SLOT", "COUNTERSUNK", "UNKNOWN"] = "ROUND"
     diameter_mm: float | None = None
+    # A slot's travel: centre to centre of its two end arcs, so the overall
+    # length is diameter_mm + slot_length_mm. One meaning everywhere - the
+    # reader that stored the overall length here and the writer that took it as
+    # travel made a 22 x 52 slot 74 mm long.
     slot_length_mm: float | None = None
+    # Which way a slot runs in the part's own frame: "LENGTH" along the part,
+    # "WIDTH" across it. A slot is cut oversize in one direction so the steel
+    # can move that way on site, so the direction cannot be left to a default.
+    slot_axis: str | None = None
     # Plate/member local coordinates. None == not proven.
     x_mm: float | None = None
     y_mm: float | None = None
