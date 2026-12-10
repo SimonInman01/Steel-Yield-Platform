@@ -268,3 +268,54 @@ def test_the_bill_can_be_adjusted_and_keeps_its_adjustments(reg):
     q = reg.adjust_bom(n, "Sam", {"reset_all": True})
     assert q["result"]["adjustments"]["added"] == 0 and q["result"]["total"] == pytest.approx(before)
     assert sum(h["what"].startswith("bill:") for h in q["history"]) >= 5
+
+
+# -- notes and currency ------------------------------------------------------------------
+
+def test_notes_at_quote_and_line_level(reg):
+    q = _priced(reg)
+    n = q["number"]
+    item = next(i["item"] for i in q["result"]["items"] if i["sell"] > 0)
+    with pytest.raises(QuoteError, match="your name"):
+        reg.set_notes(n, "", {"customer": "x"})
+    q = reg.set_notes(n, "Sam", {"customer": "Delivery in two loads.\nGalvanising by others.",
+                                 "internal": "Margin is thin - ask Jo",
+                                 "items": {item: "To C3, 120 micron", "nothing": ""}})
+    assert q["notes"]["items"] == {item: "To C3, 120 micron"}
+    part = next(r for r in reg.bom(n)["rows"] if r["line"] == "PART")
+    before = q["result"]["total"]
+    q = reg.adjust_bom(n, "Sam", {"set": {part["_id"]: {"note": "check stock"}}})
+    assert q["result"]["total"] == before                 # a note is not priced
+    assert next(r for r in reg.bom(n)["rows"] if r["_id"] == part["_id"])["note"] == "check stock"
+    reg.approve(n, "Sam", accept_exclusions=True)
+    doc = reg.document(n)
+    assert "Delivery in two loads.<br>Galvanising by others." in doc and "To C3, 120 micron" in doc
+    assert "Margin is thin" not in doc and "check stock" not in doc
+    with pytest.raises(QuoteError, match="fixed"):
+        reg.set_notes(n, "Sam", {"customer": "late"})
+
+
+def test_a_quote_in_another_currency(reg):
+    with pytest.raises(QuoteError, match="three-letter"):
+        reg.set_currency("EURO", 1.17, "Sam")
+    with pytest.raises(QuoteError, match="more than 0"):
+        reg.set_currency("EUR", 0, "Sam")
+    with pytest.raises(QuoteError, match="rates are in"):
+        reg.set_currency("GBP", 1, "Sam")
+    reg.set_currency("eur", 1.17, "Sam")
+    assert reg.currencies() ["rates"]["EUR"]["rate"] == 1.17
+    q = _priced(reg)
+    n, base = q["number"], q["result"]["total"]
+    with pytest.raises(QuoteError, match="No conversion rate held for JPY"):
+        reg.set_terms(n, "Sam", {"markup_percent": 15, "currency": "JPY"})
+    q = reg.set_terms(n, "Sam", {"markup_percent": 15, "currency": "EUR",
+                                 "discount": {"type": "amount", "value": 50, "reason": "Offer"}})
+    r = q["result"]
+    assert r["currency"] == "EUR" and r["base_currency"] == "GBP" and r["fx"]["rate"] == 1.17
+    assert r["commercial"]["discount"] == 50                 # exactly, in euros
+    assert r["total"] == pytest.approx(base * 1.17 - 50, abs=0.1)
+    reg.approve(n, "Sam", accept_exclusions=True)
+    reg.set_currency("EUR", 2.0, "Sam")                      # later change: quote keeps its rate
+    assert reg.get(n)["result"]["fx"]["rate"] == 1.17
+    doc = reg.document(n)
+    assert "€" in doc and "All prices in EUR" in doc

@@ -336,7 +336,8 @@ class Register:
 
     def _reprice(self, folder: Path, q: dict, runs: list[dict] | None = None) -> dict:
         return price_job(folder / "out", self.rates_path, self._adj(folder), q.get("terms"),
-                         runs if runs is not None else (q.get("result") or {}).get("runs", []))
+                         runs if runs is not None else (q.get("result") or {}).get("runs", []),
+                         self.currencies()["rates"])
 
     def _adjustable(self, folder: Path, operator: str) -> dict:
         q = self._load(folder)
@@ -348,6 +349,80 @@ class Register:
         if not (operator or "").strip():
             raise QuoteError("Enter your name so the change is recorded against it.")
         return q
+
+    # -- currencies -------------------------------------------------------------
+
+    def currencies(self) -> dict:
+        """The rates' own currency, and conversion rates the operator keeps:
+        {"base": "GBP", "rates": {"EUR": {"rate": 1.17, "as_of": ..., "by": ...}}}.
+        1 unit of base = rate units of the other. Kept by hand - the app is
+        offline - so each carries the date it was set."""
+        import sys
+        sys.path.insert(0, str(ROOT))
+        from src import pricing
+        try:
+            base = pricing.load(self.rates_path).get("currency", "") or "GBP"
+        except Exception:                                   # noqa: BLE001
+            base = "GBP"
+        p = self.home / "currencies.json"
+        rates = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+        rates.pop(base, None)
+        return {"base": base, "rates": dict(sorted(rates.items()))}
+
+    def set_currency(self, code: str, rate, operator: str) -> dict:
+        code = str(code or "").strip().upper()
+        if not re.fullmatch(r"[A-Z]{3}", code):
+            raise QuoteError("Use the three-letter currency code, e.g. EUR or USD.")
+        cur = self.currencies()
+        if code == cur["base"]:
+            raise QuoteError(f"{code} is the currency the rates are in.")
+        try:
+            r = float(rate)
+        except (TypeError, ValueError):
+            raise QuoteError("The conversion rate must be a number.") from None
+        if not 0 < r < 1e6:
+            raise QuoteError("The conversion rate must be more than 0.")
+        if not (operator or "").strip():
+            raise QuoteError("Enter your name so the rate is recorded against it.")
+        with self._lock:
+            rates = cur["rates"]
+            rates[code] = {"rate": round(r, 6), "as_of": now(), "by": operator.strip()}
+            (self.home / "currencies.json").write_text(json.dumps(rates, indent=2), encoding="utf-8")
+        return self.currencies()
+
+    def remove_currency(self, code: str) -> dict:
+        with self._lock:
+            rates = self.currencies()["rates"]
+            rates.pop(str(code or "").upper(), None)
+            (self.home / "currencies.json").write_text(json.dumps(rates, indent=2), encoding="utf-8")
+        return self.currencies()
+
+    # -- notes --------------------------------------------------------------------
+
+    def set_notes(self, number: str, operator: str, notes: dict) -> dict:
+        """Notes on the quote: ``customer`` (printed on the quote), ``internal``
+        (never printed), and ``items`` {work item: note printed under it}."""
+        with self._lock:
+            folder = self._folder(number)
+            q = self._load(folder)
+            if q["status"] in ("APPROVED", "SENT"):
+                raise QuoteError(f"The quote is {q['status'].lower()}; its notes are fixed.")
+            if not (operator or "").strip():
+                raise QuoteError("Enter your name so the note is recorded against it.")
+            old = q.get("notes") or {}
+            new = {"customer": str(notes.get("customer") or "").strip()[:4000],
+                   "internal": str(notes.get("internal") or "").strip()[:4000],
+                   "items": {str(k): str(v).strip()[:500]
+                             for k, v in (notes.get("items") or {}).items() if str(v).strip()}}
+            q["notes"] = new
+            for k, what in (("customer", "note to customer"), ("internal", "internal note")):
+                if old.get(k, "") != new[k]:
+                    self._log(q, f"{what} {'changed' if new[k] else 'cleared'}", operator.strip())
+            if old.get("items", {}) != new["items"]:
+                self._log(q, "work line notes: " + (", ".join(new["items"]) or "cleared"),
+                          operator.strip())
+            self._save(folder, q)
+            return self._public(folder, q)
 
     def bom(self, number: str) -> dict:
         from src import bill_of_work
@@ -375,7 +450,9 @@ class Register:
             q["result"] = self._reprice(folder, q)
             for line in said:
                 self._log(q, "bill: " + line, operator.strip())
-            self._log(q, f"re-priced {before:,.2f} -> {q['result']['total']:,.2f}", operator.strip())
+            if before != q["result"]["total"]:
+                self._log(q, f"re-priced {before:,.2f} -> {q['result']['total']:,.2f}",
+                          operator.strip())
             self._save(folder, q)
             return self._public(folder, q)
 
@@ -389,6 +466,12 @@ class Register:
                 new = check(terms or {}, items)
             except TermsError as e:
                 raise QuoteError(str(e)) from None
+            cur = self.currencies()
+            if new["currency"] in (None, cur["base"]):
+                new["currency"] = None
+            elif new["currency"] not in cur["rates"]:
+                raise QuoteError(f"No conversion rate held for {new['currency']}; "
+                                 "add it under Currencies.")
             old = (q["result"] or {}).get("terms") or {}
             q["terms"] = new
             q["result"] = self._reprice(folder, q)
@@ -398,6 +481,9 @@ class Register:
             if old.get("item_markup", {}) != new["item_markup"]:
                 said.append("item markups " + (", ".join(f"{k} {v:g}%" for k, v in
                                                           new["item_markup"].items()) or "cleared"))
+            if (old.get("currency") or None) != new["currency"]:
+                said.append(f"currency {new['currency'] or self.currencies()['base']}"
+                            + (f" at {q['result']['fx']['rate']:g}" if q["result"].get("fx") else ""))
             if old.get("discount") != new["discount"]:
                 d = new["discount"]
                 said.append("no discount" if not d else
@@ -540,7 +626,7 @@ def read_job(src: Path, out: Path) -> list[dict]:
 
 
 def price_job(out: Path, rates_path: Path, adj: dict, terms: dict | None,
-              runs: list[dict]) -> dict:
+              runs: list[dict], fx: dict | None = None) -> dict:
     """Lay the operator's adjustments over the bill as read, price it, apply
     markup and discount. Writes the adjusted bill and the priced lines."""
     import sys
@@ -558,7 +644,18 @@ def price_job(out: Path, rates_path: Path, adj: dict, terms: dict | None,
     summ = pricing.summary(priced, rates)
     pricing.write(rows, rates, out, "job")
     terms = terms or commercial.defaults(rates)
-    build = commercial.apply(summ[:-1], terms)
+    base = rates.get("currency", "")
+    want = (terms.get("currency") or base) if terms else base
+    rate, as_of = 1.0, None
+    if want != base:
+        hit = (fx or {}).get(want)
+        if not hit:
+            raise QuoteError(f"No conversion rate held for {want}; add it under Currencies.")
+        rate, as_of = float(hit["rate"]), hit.get("as_of")
+    # Everything is worked in the quote's currency, so a discount of 50 is 50.
+    build = commercial.apply([{**i, "cost": float(i.get("cost") or 0) * rate}
+                              for i in summ[:-1]], terms)
+    base_total = round(build["total"] / rate, 2)
 
     parts = [r for r in rows if r["line"] == "PART"]
     steel_kg = sum(float(r["kg_total"]) for r in parts if r["kg_total"] not in ("", None))
@@ -590,7 +687,9 @@ def price_job(out: Path, rates_path: Path, adj: dict, terms: dict | None,
                          "longer in the files and were not applied")
     example = rates_path.read_bytes() == EXAMPLE_RATES.read_bytes() if EXAMPLE_RATES.exists() else False
     return {
-        "currency": rates.get("currency", ""),
+        "currency": want,
+        "base_currency": base,
+        "fx": {"rate": rate, "as_of": as_of, "base_total": base_total} if want != base else None,
         "total": build["total"],
         "items": build["lines"],
         "commercial": {k: v for k, v in build.items() if k != "lines"},

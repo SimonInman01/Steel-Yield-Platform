@@ -45,7 +45,7 @@ def check(terms: dict, items: list[str]) -> dict:
         return round(n, 3)
 
     out = {"markup_percent": pct(terms.get("markup_percent", 0), "Markup"), "item_markup": {},
-           "discount": None}
+           "discount": None, "currency": str(terms.get("currency") or "").strip().upper() or None}
     for k, v in (terms.get("item_markup") or {}).items():
         if k not in items:
             raise TermsError(f"No priced item called {k}.")
@@ -68,7 +68,8 @@ def check(terms: dict, items: list[str]) -> dict:
 
 
 def apply(items: list[dict], terms: dict) -> dict:
-    """items: pricing summary rows (item, cost, ...). Returns the price build."""
+    """items: pricing summary rows (item, cost, ...), costs already in the
+    quote's currency. Returns the price build."""
     lines, cost, sub = [], 0.0, 0.0
     for i in items:
         c = float(i.get("cost") or 0)

@@ -26,6 +26,7 @@ EDITABLE = {
     "kg_per_m": True, "kg_each": True, "paint_m2_each": True,
     "holes_by_diameter": False, "slots_total": True, "copes_notches_total": True,
     "weld_size": False, "weld_mm": True,
+    "note": False,                       # the operator's own note on the line; not priced
 }
 #: Totals that go with the piece count: scaled when the quantity changes.
 PER_PIECE_TOTALS = ("holes_total", "slots_total", "copes_notches_total",
@@ -81,7 +82,7 @@ def check_value(field: str, value) -> str:
             d, x, n = part.partition("x")
             if not x or _f(d) is None or _f(n) is None:
                 raise BomError("Write holes as diameter x count per piece, e.g. 22x4|18x2.")
-    return text[:200]
+    return text[:500] if field == "note" else text[:200]
 
 
 def _recompute(row: dict, old: dict, changed: set) -> None:
@@ -96,10 +97,10 @@ def _recompute(row: dict, old: dict, changed: set) -> None:
             and _f(row.get("length_mm")):
         row["kg_each"] = _fmt(round(_f(row["kg_per_m"]) * _f(row["length_mm"]) / 1000, 3))
         changed.add("kg_each")
-    if qty is not None:
-        if _f(row.get("kg_each")) is not None:
+    if qty is not None and changed & {"qty_total", "kg_each", "paint_m2_each", "holes_by_diameter"}:
+        if _f(row.get("kg_each")) is not None and changed & {"qty_total", "kg_each"}:
             row["kg_total"] = _fmt(round(_f(row["kg_each"]) * qty, 3))
-        if _f(row.get("paint_m2_each")) is not None:
+        if _f(row.get("paint_m2_each")) is not None and changed & {"qty_total", "paint_m2_each"}:
             row["paint_m2_total"] = _fmt(round(_f(row["paint_m2_each"]) * qty, 3))
         if "holes_by_diameter" in changed or "qty_total" in changed:
             per = sum(_f(p.partition("x")[2]) or 0
@@ -146,7 +147,7 @@ def apply(base: list[dict], adj: dict) -> tuple[list[dict], dict]:
 
 
 def priceable(rows: list[dict]) -> list[dict]:
-    return [{k: v for k, v in r.items() if not k.startswith("_")}
+    return [{k: v for k, v in r.items() if not k.startswith("_") and k != "note"}
             for r in rows if not r["_removed"]]
 
 

@@ -86,6 +86,8 @@ def handler_for(reg: Register):
                 return self._json(200, reg.list())
             if path == "/api/branding":
                 return self._json(200, _clean(reg.branding()))
+            if path == "/api/currencies":
+                return self._json(200, reg.currencies())
             if path == "/branding/logo":
                 b = reg.branding()
                 if not b["logo_path"]:
@@ -123,9 +125,15 @@ def handler_for(reg: Register):
             if path == "/api/branding/logo":
                 return self._guard(lambda: self._json(200, _clean(reg.set_logo(
                     (q.get("name") or [""])[0], self._body()))))
+            if path == "/api/currencies":
+                return self._guard(lambda: (lambda f: self._json(200, reg.set_currency(
+                    f.get("code"), f.get("rate"), f.get("operator"))))(self._form()))
+            if path == "/api/currencies/remove":
+                return self._guard(lambda: self._json(200, reg.remove_currency(
+                    self._form().get("code"))))
             if path == "/api/branding/logo/remove":
                 return self._guard(lambda: self._json(200, _clean(reg.remove_logo())))
-            m = re.fullmatch(rf"/api/quotes/{NUM}/(files|remove|price|approve|send|bom|terms)", path)
+            m = re.fullmatch(rf"/api/quotes/{NUM}/(files|remove|price|approve|send|bom|terms|notes)", path)
             if not m:
                 return self._json(404, {"error": "not found"})
             n, action = m.group(1), m.group(2)
@@ -140,6 +148,8 @@ def handler_for(reg: Register):
                     return self._json(200, reg.process(n))
                 if action == "bom":
                     return self._json(200, reg.adjust_bom(n, f.pop("operator", ""), f))
+                if action == "notes":
+                    return self._json(200, reg.set_notes(n, f.get("operator", ""), f.get("notes") or {}))
                 if action == "terms":
                     return self._json(200, reg.set_terms(n, f.get("operator", ""), f.get("terms") or {}))
                 if action == "approve":

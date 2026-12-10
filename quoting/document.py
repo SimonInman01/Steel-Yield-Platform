@@ -35,8 +35,12 @@ UNITS = {"t": "t", "kg": "kg", "m": "m", "m2": "m²", "each": "no."}
 VALID_DAYS = 30
 
 
+SYMBOLS = {"GBP": "£", "EUR": "€", "USD": "$", "AUD": "A$", "CAD": "C$", "NZD": "NZ$",
+           "JPY": "¥", "INR": "₹"}
+
+
 def _money(v, cur: str) -> str:
-    sym = {"GBP": "£", "EUR": "€", "USD": "$"}.get(cur, "")
+    sym = SYMBOLS.get(cur, "")
     return f"{sym}{v:,.2f}" + ("" if sym else f" {cur}")
 
 
@@ -79,8 +83,12 @@ def render(q: dict, brand: dict | None = None) -> str:
         accent = "#1c2733"
     sell = lambda i: float(i.get("sell", i.get("cost")) or 0)  # noqa: E731
     items = [i for i in r.get("items", []) if sell(i) > 0]
+    notes = q.get("notes") or {}
+    item_notes = notes.get("items") or {}
     rows = "".join(
-        f"<tr><td>{escape(LABELS.get(i['item'], i['item'].replace('_', ' ').capitalize()))}</td>"
+        f"<tr><td>{escape(LABELS.get(i['item'], i['item'].replace('_', ' ').capitalize()))}"
+        + (f'<div class="inote">{escape(item_notes[i["item"]])}</div>' if item_notes.get(i["item"]) else "")
+        + "</td>"
         f"<td class=n>{_qty(i['quantity'], i['unit'])} {UNITS.get(i['unit'], i['unit'])}</td>"
         f"<td class=n>{_money(sell(i), cur)}</td></tr>" for i in items)
     com = r.get("commercial") or {}
@@ -139,6 +147,8 @@ tfoot tr.tot td{{font-weight:700;font-size:16px;border-bottom:none;border-top:2p
 tfoot tr.sub td{{border-bottom:none;padding:4px 6px}}
 tfoot tr.sub:first-child td{{border-top:2px solid var(--accent)}}
 .excl li{{margin:2px 0}}
+.inote{{color:var(--muted);font-size:12px;margin-top:2px;white-space:pre-line}}
+p.note{{white-space:normal}}
 .terms{{color:var(--muted);font-size:12px;margin-top:28px}}
 footer{{margin-top:28px;padding-top:10px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:16px;font-size:11px;color:var(--muted)}}
 .sy{{display:flex;align-items:center;gap:5px;white-space:nowrap;opacity:.8}}
@@ -162,9 +172,14 @@ footer{{margin-top:28px;padding-top:10px;border-top:1px solid var(--line);displa
 <tbody>{rows}</tbody>
 <tfoot>{disc_rows}<tr class=tot><td>Total (excluding VAT)</td><td></td><td class=n>{_money(total, cur)}</td></tr></tfoot></table>
 {excl_html}
-<p class="terms">{terms}</p>
+{f'<h2>Notes</h2><p class="note">{_lines(notes["customer"])}</p>' if notes.get("customer") else ""}
+<p class="terms">{"All prices in " + escape(cur) + ". " if cur else ""}{terms}</p>
 <footer><span>{legal}</span><span class="sy">{SY_MARK}Prepared with Steel Yield</span></footer>
 </div></body></html>"""
+
+
+def _lines(text: str) -> str:
+    return "<br>".join(escape(x) for x in str(text).splitlines())
 
 
 def _plain(reason: str) -> str:
