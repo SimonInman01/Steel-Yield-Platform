@@ -60,6 +60,82 @@ class Register:
         if not self.rates_path.exists() and EXAMPLE_RATES.exists():
             shutil.copyfile(EXAMPLE_RATES, self.rates_path)
 
+    # -- the fabricator's own branding ------------------------------------------
+    #
+    # The quote goes out as the fabricator's document: their name, logo,
+    # contact details and colour. Steel Yield shows only as a small mark in
+    # the footer. Kept in <home>/branding.json and <home>/logo.<ext>; each
+    # approved quote keeps its own copy, so a later change of logo or address
+    # does not alter a quote already approved.
+
+    BRAND_FIELDS = ("company", "address", "phone", "email", "website", "registration",
+                    "vat_number", "colour", "terms")
+    LOGO_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+                  ".svg": "image/svg+xml"}
+    MAX_LOGO = 2 * 1024 * 1024
+
+    def branding(self, folder: Path | None = None) -> dict:
+        base = folder / "brand" if folder and (folder / "brand" / "branding.json").exists() else self.home
+        b = {}
+        if (base / "branding.json").exists():
+            b = json.loads((base / "branding.json").read_text(encoding="utf-8"))
+        b = {k: str(b.get(k) or "") for k in self.BRAND_FIELDS}
+        logo = next((base / f"logo{e}" for e in self.LOGO_TYPES if (base / f"logo{e}").is_file()), None)
+        b["logo"] = logo.name if logo else ""
+        b["logo_path"] = str(logo) if logo else ""
+        return b
+
+    def set_branding(self, fields: dict) -> dict:
+        b = {k: str((fields or {}).get(k) or "").strip()[:2000] for k in self.BRAND_FIELDS}
+        if b["colour"] and not re.fullmatch(r"#[0-9A-Fa-f]{6}", b["colour"]):
+            raise QuoteError("Pick the colour as #RRGGBB, for example #0b4f8a.")
+        if b["email"] and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", b["email"]):
+            raise QuoteError(f"{b['email']} is not an email address.")
+        with self._lock:
+            (self.home / "branding.json").write_text(json.dumps(b, indent=2), encoding="utf-8")
+        return self.branding()
+
+    def set_logo(self, name: str, data: bytes) -> dict:
+        ext = Path(name or "").suffix.lower()
+        if ext not in self.LOGO_TYPES:
+            raise QuoteError("Use a PNG, JPG or SVG file for the logo.")
+        if not data:
+            raise QuoteError("That logo file is empty.")
+        if len(data) > self.MAX_LOGO:
+            raise QuoteError("Keep the logo under 2 MB.")
+        ok = {".png": data.startswith(b"\x89PNG"), ".jpg": data.startswith(b"\xff\xd8"),
+              ".jpeg": data.startswith(b"\xff\xd8"),
+              ".svg": b"<svg" in data[:4000].lower()}[ext]
+        if not ok:
+            raise QuoteError(f"{name} is not a {ext[1:].upper()} image inside.")
+        with self._lock:
+            for e in self.LOGO_TYPES:
+                (self.home / f"logo{e}").unlink(missing_ok=True)
+            (self.home / f"logo{'.jpg' if ext == '.jpeg' else ext}").write_bytes(data)
+        return self.branding()
+
+    def remove_logo(self) -> dict:
+        with self._lock:
+            for e in self.LOGO_TYPES:
+                (self.home / f"logo{e}").unlink(missing_ok=True)
+        return self.branding()
+
+    def _keep_brand(self, folder: Path) -> None:
+        """Copy today's branding into the quote, so it is sent as approved."""
+        dest = folder / "brand"
+        if dest.exists():
+            shutil.rmtree(dest)
+        dest.mkdir()
+        b = self.branding()
+        (dest / "branding.json").write_text(
+            json.dumps({k: b[k] for k in self.BRAND_FIELDS}, indent=2), encoding="utf-8")
+        if b["logo_path"]:
+            shutil.copyfile(b["logo_path"], dest / b["logo"])
+
+    def _render(self, folder: Path, q: dict) -> str:
+        from .document import render
+        return render(q, self.branding(folder))
+
     # -- numbering ------------------------------------------------------------
 
     def _counter(self) -> Path:
@@ -227,9 +303,10 @@ class Register:
 
     def _run(self, folder: Path) -> None:
         try:
-            result = run_job(folder / "in", folder / "out", self.rates_path)
+            runs = read_job(folder / "in", folder / "out")
             with self._lock:
                 q = self._load(folder)
+                result = self._reprice(folder, q, runs)
                 q["result"], q["status"] = result, "READY"
                 self._log(q, f"priced at {result['total']:,.2f} {result['currency']}")
                 self._save(folder, q)
@@ -241,6 +318,87 @@ class Register:
                 q["trace"] = traceback.format_exc()[-4000:]
                 self._log(q, "pricing failed")
                 self._save(folder, q)
+
+    # -- adjusting: the bill, the markup, the discount -------------------------
+
+    def _adj(self, folder: Path) -> dict:
+        from .bom import empty
+        p = folder / "adjustments.json"
+        return json.loads(p.read_text(encoding="utf-8")) if p.exists() else empty()
+
+    def _reprice(self, folder: Path, q: dict, runs: list[dict] | None = None) -> dict:
+        return price_job(folder / "out", self.rates_path, self._adj(folder), q.get("terms"),
+                         runs if runs is not None else (q.get("result") or {}).get("runs", []))
+
+    def _adjustable(self, folder: Path, operator: str) -> dict:
+        q = self._load(folder)
+        if q["status"] != "READY":
+            raise QuoteError({"APPROVED": "The quote is approved; its price is fixed.",
+                              "SENT": "The quote is sent; its price is fixed.",
+                              "PROCESSING": "Wait for the pricing to finish."}
+                             .get(q["status"], "Price the quote first."))
+        if not (operator or "").strip():
+            raise QuoteError("Enter your name so the change is recorded against it.")
+        return q
+
+    def bom(self, number: str) -> dict:
+        from src import bill_of_work
+        from .bom import EDITABLE, apply
+        folder = self._folder(number)
+        base = folder / "out" / "bill_as_read.csv"
+        if not base.exists():
+            raise QuoteError("Price the quote first.")
+        rows, stats = apply(bill_of_work.read(base), self._adj(folder))
+        return {"rows": rows, "stats": stats, "editable": list(EDITABLE)}
+
+    def adjust_bom(self, number: str, operator: str, req: dict) -> dict:
+        from src import bill_of_work
+        from .bom import BomError, change
+        with self._lock:
+            folder = self._folder(number)
+            q = self._adjustable(folder, operator)
+            try:
+                adj, said = change(self._adj(folder),
+                                   bill_of_work.read(folder / "out" / "bill_as_read.csv"), req)
+            except BomError as e:
+                raise QuoteError(str(e)) from None
+            (folder / "adjustments.json").write_text(json.dumps(adj, indent=2), encoding="utf-8")
+            before = (q["result"] or {}).get("total")
+            q["result"] = self._reprice(folder, q)
+            for line in said:
+                self._log(q, "bill: " + line, operator.strip())
+            self._log(q, f"re-priced {before:,.2f} -> {q['result']['total']:,.2f}", operator.strip())
+            self._save(folder, q)
+            return self._public(folder, q)
+
+    def set_terms(self, number: str, operator: str, terms: dict) -> dict:
+        from .commercial import TermsError, check
+        with self._lock:
+            folder = self._folder(number)
+            q = self._adjustable(folder, operator)
+            items = [i["item"] for i in (q["result"] or {}).get("items", [])]
+            try:
+                new = check(terms or {}, items)
+            except TermsError as e:
+                raise QuoteError(str(e)) from None
+            old = (q["result"] or {}).get("terms") or {}
+            q["terms"] = new
+            q["result"] = self._reprice(folder, q)
+            said = []
+            if old.get("markup_percent") != new["markup_percent"]:
+                said.append(f"markup {old.get('markup_percent', 0):g}% -> {new['markup_percent']:g}%")
+            if old.get("item_markup", {}) != new["item_markup"]:
+                said.append("item markups " + (", ".join(f"{k} {v:g}%" for k, v in
+                                                          new["item_markup"].items()) or "cleared"))
+            if old.get("discount") != new["discount"]:
+                d = new["discount"]
+                said.append("no discount" if not d else
+                            f"discount {d['value']:g}{'%' if d['type'] == 'percent' else ' ' + q['result']['currency']}"
+                            + (f" ({d['reason']})" if d["reason"] else ""))
+            for line in said or ["terms saved, unchanged"]:
+                self._log(q, line, operator.strip())
+            self._save(folder, q)
+            return self._public(folder, q)
 
     # -- approval and sending ---------------------------------------------------
 
@@ -259,6 +417,7 @@ class Register:
             if excl and not accept_exclusions:
                 raise QuoteError(f"{len(excl)} item(s) could not be priced. Tick to quote "
                                  "them as exclusions, or fix the rates and price again.")
+            self._keep_brand(folder)
             q["status"], q["approved_by"], q["date_quoted"] = "APPROVED", operator, now()
             self._log(q, "approved" + (f" with {len(excl)} exclusion(s)" if excl else ""), operator)
             self._save(folder, q)
@@ -273,8 +432,8 @@ class Register:
             email = (email or "").strip() or None
             if email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
                 raise QuoteError(f"{email} is not an email address.")
-            from .document import render
-            (folder / f"{q['number']} Quote.html").write_text(render(q), encoding="utf-8")
+            (folder / f"{q['number']} Quote.html").write_text(self._render(folder, q),
+                                                              encoding="utf-8")
             first = q["status"] == "APPROVED"
             q["status"], q["email"] = "SENT", email
             q["sent_at"] = q.get("sent_at") or now()
@@ -284,11 +443,11 @@ class Register:
             return self._public(folder, q)
 
     def document(self, number: str) -> str:
-        from .document import render
-        q = self.get(number)
-        if q["status"] not in ("APPROVED", "SENT"):
-            raise QuoteError("The quote document is made once the quote is approved.")
-        return render(q)
+        folder = self._folder(number)
+        q = self._load(folder)
+        if q["status"] not in ("APPROVED", "SENT", "READY"):
+            raise QuoteError("Price the quote to see its document.")
+        return self._render(folder, q)
 
     def output_file(self, number: str, name: str) -> Path:
         folder = self._folder(number)
@@ -304,11 +463,12 @@ class Register:
 
 # -- the job itself -------------------------------------------------------------------
 
-def run_job(src: Path, out: Path, rates_path: Path) -> dict:
-    """Convert everything loaded, gather one bill of work, price it."""
+def read_job(src: Path, out: Path) -> list[dict]:
+    """Convert everything loaded and gather one bill, as read: out/bill_as_read.csv.
+    Returns what happened to each file."""
     import sys
     sys.path.insert(0, str(ROOT))
-    from src import bill_of_work, pricing
+    from src import bill_of_work
     from src.cli import convert
     from src.model_convert import convert_model
 
@@ -347,12 +507,30 @@ def run_job(src: Path, out: Path, rates_path: Path) -> dict:
     if not rows:
         raise QuoteError("Nothing could be read from the files: "
                          + "; ".join(r.get("error", "") for r in runs if not r["ok"]))
+    bill_of_work.write(rows, out / "bill_as_read.csv")
+    return runs
+
+
+def price_job(out: Path, rates_path: Path, adj: dict, terms: dict | None,
+              runs: list[dict]) -> dict:
+    """Lay the operator's adjustments over the bill as read, price it, apply
+    markup and discount. Writes the adjusted bill and the priced lines."""
+    import sys
+    sys.path.insert(0, str(ROOT))
+    from src import bill_of_work, pricing
+    from . import bom, commercial
+
+    base = bill_of_work.read(out / "bill_as_read.csv")
+    shown, stats = bom.apply(base, adj)
+    rows = bom.priceable(shown)
     bill_of_work.write(rows, out / "bill_of_work.csv")
     bill_of_work.write_summary(rows, out / "bill_of_work_summary.csv")
     rates = pricing.load(rates_path)
     priced = pricing.price(rows, rates)
     summ = pricing.summary(priced, rates)
     pricing.write(rows, rates, out, "job")
+    terms = terms or commercial.defaults(rates)
+    build = commercial.apply(summ[:-1], terms)
 
     parts = [r for r in rows if r["line"] == "PART"]
     steel_kg = sum(float(r["kg_total"]) for r in parts if r["kg_total"] not in ("", None))
@@ -379,11 +557,17 @@ def run_job(src: Path, out: Path, rates_path: Path) -> dict:
     failed = [r for r in runs if not r["ok"]]
     if failed:
         attention.append(f"{len(failed)} file(s) could not be read")
+    if stats["no_longer_found"]:
+        attention.append(f"{stats['no_longer_found']} earlier adjustment(s) refer to lines no "
+                         "longer in the files and were not applied")
     example = rates_path.read_bytes() == EXAMPLE_RATES.read_bytes() if EXAMPLE_RATES.exists() else False
     return {
         "currency": rates.get("currency", ""),
-        "total": summ[-1]["cost"],
-        "items": [s for s in summ[:-1]],
+        "total": build["total"],
+        "items": build["lines"],
+        "commercial": {k: v for k, v in build.items() if k != "lines"},
+        "terms": terms,
+        "adjustments": stats,
         "exclusions": list(excl.values()),
         "attention": attention,
         "runs": runs,

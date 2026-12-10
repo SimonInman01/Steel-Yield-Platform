@@ -11,7 +11,11 @@
 #                                               banded: lower bound in, upper out
 #   formula: "0.35 + 0.012 * material_t_mm * diameter_mm / 22"
 #                                               from the part's own figures
-# Optional: min (minimum charge per line), note.
+# Optional: min (minimum charge per line), note, markup_percent (this
+# item's profit on cost, overriding the default below).
+#
+# Rates are COST. Each quote adds markup_percent on top as profit; the
+# operator can change it, per item too, and add a discount, on each quote.
 #
 # Measures: steel_t steel_kg pieces plate_cut_m holes slots copes mitres
 #           end_cuts paint_m2 weld_m weld_joints bought_in_each
@@ -20,6 +24,7 @@
 #             diameter_mm (holes only) release
 
 currency: GBP
+markup_percent: 15
 
 items:
   steel:

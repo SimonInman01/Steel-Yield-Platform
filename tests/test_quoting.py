@@ -172,7 +172,7 @@ def test_the_whole_flow_over_http(app):
         time.sleep(0.25)
     assert status == "READY"
     code, doc = _call(app + f"/quotes/{n}/quote.html")
-    assert code == 400 and b"approved" in doc
+    assert code == 200 and b"not yet approved" in doc
     code, _ = _call(app + f"/api/quotes/{n}/approve", {"operator": "Sam", "accept_exclusions": True})
     assert code == 200
     code, doc = _call(app + f"/quotes/{n}/quote.html")
@@ -185,3 +185,77 @@ def test_the_whole_flow_over_http(app):
     assert code == 200 and json.loads(q)["status"] == "SENT"
     listing = json.loads(_call(app + "/api/quotes")[1])
     assert listing[0]["number"] == n and listing[0]["status"] == "SENT" and listing[0]["total"] > 0
+
+
+# -- branding, the bill, profit and discount --------------------------------------------
+
+def test_the_quote_carries_the_fabricators_brand_and_steel_yield_small(reg):
+    with pytest.raises(QuoteError, match="RRGGBB"):
+        reg.set_branding({"company": "Acme Fabrication", "colour": "blue"})
+    reg.set_branding({"company": "Acme Fabrication", "colour": "#0b4f8a",
+                      "address": "1 Mill Lane\nSteeltown", "vat_number": "GB1"})
+    with pytest.raises(QuoteError, match="not a PNG"):
+        reg.set_logo("logo.png", b"hello")
+    reg.set_logo("logo.svg", b'<svg xmlns="http://www.w3.org/2000/svg"></svg>')
+    q = _priced(reg)
+    reg.approve(q["number"], "Sam", accept_exclusions=True)
+    reg.set_branding({"company": "Renamed Ltd"})          # after approval: not on this quote
+    doc = reg.document(q["number"])
+    assert "Acme Fabrication" in doc and "Renamed" not in doc
+    assert "data:image/svg+xml;base64," in doc and "#0b4f8a" in doc and "VAT no. GB1" in doc
+    assert "Prepared with Steel Yield" in doc
+
+
+def test_markup_and_discount(reg):
+    q = _priced(reg)
+    n, r = q["number"], q["result"]
+    c = r["commercial"]
+    assert c["subtotal"] == pytest.approx(round(c["cost"] * 1.15, 2), abs=0.05)
+    first = r["items"][0]["item"]
+    with pytest.raises(QuoteError, match="your name"):
+        reg.set_terms(n, "", {"markup_percent": 20})
+    with pytest.raises(QuoteError, match="between 0 and 100"):
+        reg.set_terms(n, "Sam", {"markup_percent": 20, "discount": {"type": "percent", "value": 120}})
+    q = reg.set_terms(n, "Sam", {"markup_percent": 20, "item_markup": {first: 50},
+                                 "discount": {"type": "amount", "value": 10, "reason": "Loyalty"}})
+    c, items = q["result"]["commercial"], q["result"]["items"]
+    want = sum(round(i["cost"] * (1.5 if i["item"] == first else 1.2), 2) for i in items)
+    assert c["subtotal"] == pytest.approx(want, abs=0.02)
+    assert c["discount"] == 10 and c["total"] == pytest.approx(c["subtotal"] - 10)
+    assert c["profit"] == pytest.approx(c["total"] - c["cost"])
+    assert q["result"]["total"] == c["total"]
+    assert any("discount 10" in h["what"] and h["by"] == "Sam" for h in q["history"])
+    reg.approve(n, "Sam", accept_exclusions=True)
+    doc = reg.document(n)
+    assert "Discount - Loyalty" in doc and "Subtotal" in doc
+    with pytest.raises(QuoteError, match="fixed"):
+        reg.set_terms(n, "Sam", {"markup_percent": 0})
+
+
+def test_the_bill_can_be_adjusted_and_keeps_its_adjustments(reg):
+    q = _priced(reg)
+    n = q["number"]
+    bill = reg.bom(n)
+    part = next(r for r in bill["rows"] if r["line"] == "PART")
+    before = q["result"]["total"]
+    qty = float(part["qty_total"])
+    with pytest.raises(QuoteError, match="0 or more"):
+        reg.adjust_bom(n, "Sam", {"set": {part["_id"]: {"qty_total": "-1"}}})
+    q = reg.adjust_bom(n, "Sam", {"set": {part["_id"]: {"qty_total": str(qty * 2)}}})
+    row = next(r for r in reg.bom(n)["rows"] if r["_id"] == part["_id"])
+    assert row["_changed"] and float(row["kg_total"]) == pytest.approx(float(part["kg_total"]) * 2, rel=1e-3)
+    assert q["result"]["total"] > before
+    q = reg.adjust_bom(n, "Sam", {"add": {"kind": "BOUGHT_IN", "description": "M20 bolt sets",
+                                         "qty_total": "40"}})
+    assert q["result"]["adjustments"]["added"] == 1
+    with pytest.raises(QuoteError, match="weight"):
+        reg.adjust_bom(n, "Sam", {"add": {"kind": "PART", "description": "Cleat", "qty_total": "2"}})
+    q = reg.adjust_bom(n, "Sam", {"remove": [part["_id"]]})
+    assert q["result"]["adjustments"]["removed"] == 1
+    # reading the files again keeps every adjustment
+    q = reg.process(n, wait=True)
+    assert q["result"]["adjustments"] == {"edited": 1, "removed": 1, "added": 1, "no_longer_found": 0}
+    q = reg.adjust_bom(n, "Sam", {"restore": [part["_id"]], "reset": [part["_id"]]})
+    q = reg.adjust_bom(n, "Sam", {"reset_all": True})
+    assert q["result"]["adjustments"]["added"] == 0 and q["result"]["total"] == pytest.approx(before)
+    assert sum(h["what"].startswith("bill:") for h in q["history"]) >= 5

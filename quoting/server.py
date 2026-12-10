@@ -29,6 +29,11 @@ MAX_UPLOAD = 500 * 1024 * 1024
 NUM = r"([A-Z]+\d+)"
 
 
+def _clean(b: dict) -> dict:
+    """Branding for the page: no file paths."""
+    return {k: v for k, v in b.items() if k != "logo_path"}
+
+
 def handler_for(reg: Register):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -77,6 +82,17 @@ def handler_for(reg: Register):
                                         "home": str(reg.home)})
             if path == "/api/quotes":
                 return self._json(200, reg.list())
+            if path == "/api/branding":
+                return self._json(200, _clean(reg.branding()))
+            if path == "/branding/logo":
+                b = reg.branding()
+                if not b["logo_path"]:
+                    return self._json(404, {"error": "no logo"})
+                return self._send(200, Path(b["logo_path"]).read_bytes(),
+                                  reg.LOGO_TYPES[Path(b["logo_path"]).suffix.lower()])
+            m = re.fullmatch(rf"/api/quotes/{NUM}/bom", path)
+            if m:
+                return self._guard(lambda: self._json(200, reg.bom(m.group(1))))
             m = re.fullmatch(rf"/api/quotes/{NUM}", path)
             if m:
                 return self._guard(lambda: self._json(200, reg.get(m.group(1))))
@@ -100,7 +116,14 @@ def handler_for(reg: Register):
             if path == "/api/quotes":
                 return self._guard(lambda: (lambda f: self._json(
                     200, reg.create(f.get("customer"), f.get("operator"))))(self._form()))
-            m = re.fullmatch(rf"/api/quotes/{NUM}/(files|remove|price|approve|send)", path)
+            if path == "/api/branding":
+                return self._guard(lambda: self._json(200, _clean(reg.set_branding(self._form()))))
+            if path == "/api/branding/logo":
+                return self._guard(lambda: self._json(200, _clean(reg.set_logo(
+                    (q.get("name") or [""])[0], self._body()))))
+            if path == "/api/branding/logo/remove":
+                return self._guard(lambda: self._json(200, _clean(reg.remove_logo())))
+            m = re.fullmatch(rf"/api/quotes/{NUM}/(files|remove|price|approve|send|bom|terms)", path)
             if not m:
                 return self._json(404, {"error": "not found"})
             n, action = m.group(1), m.group(2)
@@ -113,6 +136,10 @@ def handler_for(reg: Register):
                     return self._json(200, reg.remove_file(n, f.get("name", "")))
                 if action == "price":
                     return self._json(200, reg.process(n))
+                if action == "bom":
+                    return self._json(200, reg.adjust_bom(n, f.pop("operator", ""), f))
+                if action == "terms":
+                    return self._json(200, reg.set_terms(n, f.get("operator", ""), f.get("terms") or {}))
                 if action == "approve":
                     return self._json(200, reg.approve(n, f.get("operator"),
                                                        bool(f.get("accept_exclusions"))))
