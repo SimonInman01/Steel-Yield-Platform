@@ -429,7 +429,10 @@ def read(path: str | Path) -> tuple[FabricationProject, dict]:
         asms.append(a)
 
     bolts = Counter()
-    for b in f.by_type("IfcMechanicalFastener") + f.by_type("IfcFastener"):
+    # In IFC2X3 a mechanical fastener is a kind of fastener and in IFC4 it is
+    # not, so the two lists overlap in one schema and not the other.
+    fasteners = {b.id(): b for b in f.by_type("IfcMechanicalFastener") + f.by_type("IfcFastener")}
+    for b in fasteners.values():
         bolts[(b.Name or b.ObjectType or b.is_a()).strip()] += 1
     bought_in = [{"item": str(i), "qty": n, "material_no": "", "description": name}
                  for i, (name, n) in enumerate(sorted(bolts.items()), 1)]

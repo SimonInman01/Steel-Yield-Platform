@@ -26,7 +26,7 @@ COLUMNS = [
     "drawing", "assembly", "line", "mark", "description",
     "qty_per_assembly", "assemblies", "qty_total",
     "profile", "family", "dstv_code", "grade",
-    "length_mm", "width_mm", "thickness_mm",
+    "length_mm", "width_mm", "thickness_mm", "material_t_mm", "kg_per_m",
     "kg_each", "kg_total", "weight_basis",
     "paint_m2_each", "paint_m2_total",
     "holes_by_diameter", "holes_total", "slots_total",
@@ -84,6 +84,17 @@ def paint_m2(part) -> tuple[float | None, str]:
     else:
         return None, "PROFILE_GEOMETRY_UNKNOWN"
     return per * L / 1e6, "SECTION_PERIMETER_FILLETS_IGNORED"
+
+
+def _material_t(part) -> float | None:
+    """The thickness a drill or burner goes through: the plate, the web of
+    an I or channel, the leg of an angle, the wall of a tube."""
+    prof = part.profile
+    if part.part_type == "PLATE" or (prof and prof.dstv_code == "B"):
+        return part.thickness_mm or (prof.thickness_mm if prof else None)
+    if not prof:
+        return None
+    return prof.web_thickness_mm or prof.thickness_mm or prof.flange_thickness_mm
 
 
 def _perimeter(points) -> float:
@@ -146,6 +157,9 @@ def part_row(drawing: str, asm, part) -> dict:
         "dstv_code": prof.dstv_code if prof else "",
         "grade": mat.grade if mat and mat.grade else "NOT_STATED",
         "length_mm": _n(L), "width_mm": _n(W), "thickness_mm": _n(t),
+        "material_t_mm": _n(_material_t(part)),
+        "kg_per_m": _n(prof.mass_per_m if prof and prof.mass_per_m else
+                       (kg / L * 1000 if kg and L else None), 2),
         "kg_each": _n(kg, 2), "kg_total": _n(kg * total, 2) if kg is not None else None,
         "weight_basis": basis,
         "paint_m2_each": _n(area, 3),
@@ -192,6 +206,9 @@ def weld_rows(drawing: str, asm) -> list[dict]:
 
 
 def assembly_rows(drawing: str, asm, diag: dict | None) -> list[dict]:
+    """Welds of one assembly, then - given ``diag`` - the reading's own
+    job-level lines (bought-in items, unassigned holes). Pass ``diag`` for
+    one assembly only, or those lines are counted once per assembly."""
     diag = diag or {}
     rows = weld_rows(drawing, asm)
     n_asm = asm.quantity or 1
@@ -225,10 +242,11 @@ def rows_for(project, diag: dict | None = None, drawing: str | None = None) -> l
     for sheet in project.sheets:
         name = drawing or (sheet.provenance.drawing_number if sheet.provenance else None) \
             or sheet.sheet_id
-        for asm in sheet.assemblies:
+        for i, asm in enumerate(sheet.assemblies):
             for part in asm.parts:
                 out.append(part_row(name, asm, part))
-            out.extend(assembly_rows(name, asm, diag))
+            out.extend(assembly_rows(name, asm, diag if i == 0 else None))
+        diag = None                      # job-level lines once per project
     # Semicolons are the column separator; keep them out of the text.
     return [{c: ("" if r.get(c) is None else
                  str(r.get(c, "")).replace(";", ",") if isinstance(r.get(c), str) else r.get(c))

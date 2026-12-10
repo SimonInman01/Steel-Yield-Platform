@@ -1266,6 +1266,19 @@ def _batch_job(task: tuple) -> dict:
         return row
 
 
+def _price(args, bill: Path) -> None:
+    """Price a written bill of work when a rates table was given."""
+    if not getattr(args, "rates", None):
+        return
+    from . import bill_of_work, pricing
+    rates = pricing.load(args.rates)
+    stem = bill.stem.replace("_Bill_of_Work", "").replace("bill_of_work", "job")
+    p1, p2, total = pricing.write(bill_of_work.read(bill), rates, bill.parent, stem)
+    print(f"Price           : {total['cost']:,.2f} {rates.get('currency', '')}"
+          + (f"  - {total['unpriced_lines']} line(s) UNPRICED, total incomplete"
+             if total["unpriced_lines"] else "") + f"  ({p2.name})")
+
+
 def run_batch(args) -> int:
     """Convert every PDF in a folder and report one line each."""
     used = [flag for dest, flag in PER_DRAWING_FLAGS.items() if getattr(args, dest, None)]
@@ -1364,6 +1377,7 @@ def run_batch(args) -> int:
           f"({elapsed / len(rows):.2f} s per drawing)")
     print(f"Summary         : {summary_path}")
     print(f"Bill of work    : {bow_path}  (totals: {bow_sum.name})")
+    _price(args, bow_path)
     return 1 if failed else 0
 
 
@@ -1387,6 +1401,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Convert a fabrication PDF into an IFC Fabrication Manufacturing View draft.")
     ap.add_argument("pdf", type=Path,
                     help="A drawing, or a folder of drawings to convert as a batch.")
+    ap.add_argument("--rates", type=Path, default=None,
+                    help="A rates table (see rates/example_rates.yaml). With it, the "
+                         "bill of work is priced: *_Priced.csv and *_Price_Summary.csv.")
     ap.add_argument("--out", type=Path, default=Path("out"),
                     help="Output folder. In batch mode each drawing gets a "
                          "sub-folder named after it, beside a batch_summary.csv.")
@@ -1661,8 +1678,10 @@ def main(argv: list[str] | None = None) -> int:
     from .model_convert import convert_model, kind_of, print_summary
     if kind_of(args.pdf):
         # NC1 files or an IFC model, not a drawing: same outputs, its own reader.
-        print_summary(convert_model(args.pdf, args.out / args.pdf.stem, schema=args.schema,
-                                    author=args.author, reviewer=args.reviewer))
+        result = convert_model(args.pdf, args.out / args.pdf.stem, schema=args.schema,
+                               author=args.author, reviewer=args.reviewer)
+        print_summary(result)
+        _price(args, Path(result["outputs"]["Bill of work"]))
         return 0
 
     if args.pdf.is_dir():
@@ -1743,6 +1762,7 @@ def main(argv: list[str] | None = None) -> int:
     print("")
     for name, path in result["outputs"].items():
         print(f"  {name:<22} {path}")
+    _price(args, Path(result["outputs"]["Bill of work"]))
     return 0
 
 
