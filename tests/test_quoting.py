@@ -349,3 +349,38 @@ def test_details_carry_the_bom_of_each_file(reg):
     (d,) = reg.details(q["number"])
     assert d["ok"] and d["bom"] and all(r["drawing"] == d["bom"][0]["drawing"] for r in d["bom"])
     assert d["summary"].get("parts") == 1
+
+
+def test_each_part_lists_its_features(reg):
+    from quoting.register import feature_rows, part_features
+    part = {"part_mark": "F1", "part_type": "PLATE", "quantity_in_project": 4,
+            "manufacturing_length_mm": 210, "mass_kg": None, "mass_kg_computed": 2.5,
+            "profile": {"designation": "PL10*150"}, "material": {"grade": "S355"},
+            "features": {
+                "holes": [{"feature_id": "H1", "kind": "ROUND", "diameter_mm": 22, "x_mm": 35, "y_mm": 40, "face": "v"},
+                          {"feature_id": "H2", "kind": "ROUND", "diameter_mm": 22, "x_mm": 175, "y_mm": 40, "face": "v"},
+                          {"feature_id": "S1", "kind": "SLOT", "diameter_mm": 18, "slot_length_mm": 40, "x_mm": 105, "y_mm": 110, "face": "v"}],
+                "contours": [{"contour_id": "OUT", "points": [[0, 0], [210, 0], [210, 150], [0, 150], [0, 0]], "is_outer": True}],
+                "end_cuts": [{"end": "START", "angle_deg": 30}],
+                "cope_features": [{"end": "FINISH", "flange": "TOP", "length_mm": 80, "depth_mm": 40}],
+                "notch_features": [{"edge": "TOP", "start_mm": 100, "length_mm": 50, "depth_mm": 20}],
+                "corner_cuts": [{"end": "START", "corner": "TOE", "kind": "CHAMFER", "along_mm": 15, "across_mm": 15}],
+                "bend_features": [{"bend_id": "B1", "at_mm": 60, "angle_deg": 90, "direction": "UP"}]}}
+    p = part_features(part, {"assembly_mark": "A1"}, [{"size": "a5", "mm": "400", "what": "2 welds"}])
+    assert p["plate"] and p["mass_kg"] == 2.5 and p["contours"][0]["corners"] == 4
+    assert {(g["kind"], g["dia"], g["count"]) for g in p["hole_groups"]} == {("ROUND", 22.0, 2), ("SLOT", 18.0, 1)}
+    assert all(h["face"] == "plate" for h in p["holes"])
+    assert p["end_cuts"][0]["kind"] == "mitre/bevel"
+    kinds = [r["feature"] for r in feature_rows(p)]
+    assert kinds == ["hole", "hole", "hole", "contour", "end cut", "cope", "notch",
+                     "corner cut", "bend", "assembly weld"]
+
+
+def test_features_of_a_quoted_file_and_the_csv(reg):
+    q = _priced(reg)
+    parts = reg.features(q["number"], 0)
+    assert parts and all("holes" in p for p in parts)
+    body = reg.features_csv(q["number"]).decode("utf-8-sig")
+    assert body.splitlines()[0].startswith("file;assembly;part;profile")
+    with pytest.raises(QuoteError):
+        reg.features(q["number"], 7)

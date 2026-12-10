@@ -20,6 +20,7 @@ was approved is what is sent.
 from __future__ import annotations
 
 import contextlib
+import csv
 import io
 import json
 import re
@@ -482,6 +483,60 @@ class Register:
             out.append(d)
         return out
 
+    def features(self, number: str, index: int) -> list[dict]:
+        """Every part one file gave, with each feature cut into it: holes,
+        outline and cut-outs, end cuts (mitres and bevels on member ends),
+        copes, notches, corner cuts and bends - as a nesting or saw-drill
+        line lists them."""
+        folder = self._folder(number)
+        runs = ((self._load(folder).get("result") or {}).get("runs") or [])
+        if not 0 <= index < len(runs):
+            raise QuoteError("No such file in this quote.")
+        rd = self._run_dir(folder, runs[index]) if runs[index]["ok"] else None
+        if not rd:
+            return []
+        # Welds are counted per assembly, not per part: they go with its main member.
+        welds: dict = {}
+        drawings = set(runs[index].get("drawings") or [])
+        bill = folder / "out" / "bill_of_work.csv"
+        if bill.is_file():
+            with bill.open(encoding="utf-8-sig", newline="") as fh:
+                for r in csv.DictReader(fh, delimiter=";"):
+                    if r.get("line") == "WELD" and r.get("drawing") in drawings:
+                        welds.setdefault(r.get("assembly"), []).append(
+                            {"size": r.get("weld_size") or "", "mm": r.get("weld_mm") or None,
+                             "what": r.get("description") or ""})
+        out = []
+        for f in sorted(rd.rglob("*_Fabrication_Features.json")):
+            doc = json.loads(f.read_text(encoding="utf-8"))
+            for a in doc.get("assemblies") or []:
+                parts = a.get("parts") or []
+                main = next((p for p in parts if p.get("part_mark") == a.get("assembly_mark")),
+                            next((p for p in parts if p.get("part_type") == "MAIN_MEMBER"), None))
+                for p in parts:
+                    out.append(part_features(p, a, welds.get(a.get("assembly_mark"), [])
+                                             if p is main else []))
+        return out
+
+    def features_csv(self, number: str) -> bytes:
+        """One line per feature, every file in the quote."""
+        import io
+        runs = ((self._load(self._folder(number)).get("result") or {}).get("runs") or [])
+        buf = io.StringIO()
+        w = csv.writer(buf, delimiter=";")
+        w.writerow(["file", "assembly", "part", "profile", "grade", "length_mm", "qty",
+                    "feature", "id", "detail", "face", "x_mm", "y_mm", "size_mm", "status"])
+        for i, run in enumerate(runs):
+            for p in self.features(number, i):
+                base = [run["source"], p["assembly"], p["mark"], p["profile"], p["grade"],
+                        p["length_mm"], p["qty"]]
+                rows = feature_rows(p)
+                for r in rows or [{"feature": "", "id": "", "detail": "no features read"}]:
+                    w.writerow(base + [r.get(k, "") if r.get(k) is not None else ""
+                                       for k in ("feature", "id", "detail", "face", "x_mm",
+                                                 "y_mm", "size_mm", "status")])
+        return ("\ufeff" + buf.getvalue()).encode("utf-8")
+
     def _sheet_pdf(self, folder: Path, run: dict) -> Path | None:
         if run.get("sheet"):
             for p in (folder / "out" / "_work" / "sheets").glob(f"{run['sheet']}.pdf"):
@@ -640,6 +695,120 @@ class Register:
         if not p.is_file():
             raise QuoteError("Price the quote first.")
         return p
+
+
+# -- features of a part -----------------------------------------------------------------
+
+FACES = {"v": "web", "o": "top flange", "u": "bottom flange", "h": "back"}
+
+
+def _r(x, nd=1):
+    return None if x is None else round(float(x), nd)
+
+
+def part_features(p: dict, a: dict, welds: list) -> dict:
+    """A part from the features file, cut down to what a workshop list shows."""
+    f = p.get("features") or {}
+    prof = p.get("profile") or {}
+    designation = str(prof.get("designation") or prof.get("raw_text") or "").upper()
+    plate = (str(prof.get("family") or "").upper() in {"PL", "PLT", "FL", "BL", "FLT", "PLATE"}
+             or designation.startswith(("PL", "FL", "BL")) or prof.get("dstv_code") == "B")
+    holes = []
+    for h in f.get("holes") or []:
+        holes.append({"id": h.get("feature_id"), "kind": h.get("kind"),
+                      "dia": _r(h.get("diameter_mm")), "slot": _r(h.get("slot_length_mm")),
+                      "slot_axis": h.get("slot_axis"),
+                      "face": "plate" if plate else FACES.get(h.get("face"), h.get("face")),
+                      "x": _r(h.get("x_mm")), "y": _r(h.get("y_mm")),
+                      "status": h.get("validation_status"), "why": h.get("block_reason")})
+    groups: dict = {}
+    for h in holes:
+        key = (h["kind"], h["dia"], h["slot"], h["face"])
+        groups[key] = groups.get(key, 0) + 1
+    contours = []
+    for c in f.get("contours") or []:
+        pts = list(c.get("points") or [])
+        if len(pts) > 1 and pts[0] == pts[-1]:      # a closed ring repeats its start
+            pts.pop()
+        xs, ys = [q[0] for q in pts], [q[1] for q in pts]
+        contours.append({"id": c.get("contour_id"), "outer": c.get("is_outer", True),
+                         "points": [[_r(x), _r(y)] for x, y in pts], "corners": len(pts),
+                         "size": [_r(max(xs) - min(xs)), _r(max(ys) - min(ys))] if pts else None,
+                         "area_mm2": _r(c.get("area_mm2"), 0), "closed": c.get("closed"),
+                         "status": c.get("status")})
+    end_cuts = []
+    for e in f.get("end_cuts") or []:
+        ang = float(e.get("angle_deg") or 0)
+        end_cuts.append({"end": e.get("end"), "angle": _r(ang, 2),
+                         "kind": "square" if abs(ang) < 0.05 else "mitre/bevel",
+                         "source": e.get("source")})
+    return {
+        "mark": p.get("part_mark"), "assembly": a.get("assembly_mark"),
+        "type": p.get("part_type"), "plate": plate, "profile": prof.get("designation") or prof.get("raw_text"),
+        "family": prof.get("family"), "profile_resolved": prof.get("resolved"),
+        "grade": (p.get("material") or {}).get("grade"),
+        "qty": p.get("quantity_in_project"), "length_mm": _r(p.get("manufacturing_length_mm")),
+        "width_mm": _r(p.get("width_mm")), "thickness_mm": _r(p.get("thickness_mm")),
+        "mass_kg": _r(p.get("mass_kg") if p.get("mass_kg") is not None else p.get("mass_kg_computed"), 2),
+        "end1": p.get("end1_condition"), "end2": p.get("end2_condition"),
+        "end_plate": p.get("end_plate_class"),
+        "corner_relief": p.get("corner_relief"), "corner_relief_mm": _r(p.get("corner_relief_mm")),
+        "holes": holes,
+        "hole_groups": [{"kind": k[0], "dia": k[1], "slot": k[2], "face": k[3], "count": n}
+                        for k, n in groups.items()],
+        "contours": contours, "end_cuts": end_cuts,
+        "copes": [{"end": c.get("end"), "flange": c.get("flange"), "length": _r(c.get("length_mm")),
+                   "depth": _r(c.get("depth_mm")), "radius": _r(c.get("radius_mm"))}
+                  for c in f.get("cope_features") or []],
+        "notches": [{"edge": n.get("edge"), "start": _r(n.get("start_mm")), "length": _r(n.get("length_mm")),
+                     "depth": _r(n.get("depth_mm")), "radius": _r(n.get("radius_mm")),
+                     "face": FACES.get(n.get("face"), n.get("face"))}
+                    for n in f.get("notch_features") or []],
+        "corner_cuts": [{"end": c.get("end"), "corner": c.get("corner"), "kind": c.get("kind"),
+                         "along": _r(c.get("along_mm")), "across": _r(c.get("across_mm")),
+                         "radius": _r(c.get("radius_mm"))}
+                        for c in f.get("corner_cuts") or []],
+        "bends": [{"id": b.get("bend_id"), "at": _r(b.get("at_mm")), "angle": _r(b.get("angle_deg")),
+                   "direction": b.get("direction"), "radius": _r(b.get("inside_radius_mm"))}
+                  for b in f.get("bend_features") or []],
+        "mitres": f.get("mitres") or 0, "scribes": f.get("scribes") or 0,
+        "welds": welds,
+        "geometry": p.get("geometry_status"), "release": p.get("release_state"),
+        "blocks": p.get("nc_block_reasons") or [],
+    }
+
+
+def feature_rows(p: dict) -> list[dict]:
+    """The features of one part as flat rows, for the CSV."""
+    rows = []
+    for h in p["holes"]:
+        det = f"slot {h['dia']} x {h['slot']}" if h["kind"] == "SLOT" else f"{(h['kind'] or 'ROUND').lower()} hole"
+        rows.append({"feature": "hole", "id": h["id"], "detail": det, "face": h["face"],
+                     "x_mm": h["x"], "y_mm": h["y"], "size_mm": h["dia"], "status": h["status"]})
+    for c in p["contours"]:
+        rows.append({"feature": "contour" if c["outer"] else "cut-out", "id": c["id"],
+                     "detail": " ".join(f"({x},{y})" for x, y in c["points"]),
+                     "size_mm": "x".join(str(v) for v in c["size"] or []), "status": c["status"]})
+    for e in p["end_cuts"]:
+        rows.append({"feature": "end cut", "id": e["end"], "detail": f"{e['kind']} {e['angle']} deg"})
+    for c in p["copes"]:
+        rows.append({"feature": "cope", "id": c["end"], "detail": f"{c['flange']} flange",
+                     "size_mm": f"{c['length']}x{c['depth']}" + (f" R{c['radius']}" if c["radius"] else "")})
+    for n in p["notches"]:
+        rows.append({"feature": "notch", "id": n["edge"], "face": n["face"], "x_mm": n["start"],
+                     "size_mm": f"{n['length']}x{n['depth']}" + (f" R{n['radius']}" if n["radius"] else "")})
+    for c in p["corner_cuts"]:
+        rows.append({"feature": "corner cut", "id": f"{c['end']} {c['corner']}",
+                     "detail": (c["kind"] or "").lower(),
+                     "size_mm": f"{c['along']}x{c['across']}" + (f" R{c['radius']}" if c["radius"] else "")})
+    for b in p["bends"]:
+        rows.append({"feature": "bend", "id": b["id"], "x_mm": b["at"],
+                     "detail": f"{b['angle']} deg {(b['direction'] or '').lower()}",
+                     "size_mm": f"R{b['radius']}" if b["radius"] else ""})
+    for w in p["welds"]:
+        rows.append({"feature": "assembly weld", "detail": " ".join(x for x in (w["what"], w["size"]) if x),
+                     "size_mm": w["mm"]})
+    return rows
 
 
 # -- the job itself -------------------------------------------------------------------

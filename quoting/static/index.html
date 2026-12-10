@@ -102,6 +102,22 @@ input[type=number]{padding:7px 8px;border:1px solid var(--line);border-radius:8p
 .detail-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(280px,2fr);gap:16px;align-items:start}
 .detail-grid .card{margin-bottom:0}
 @media (max-width:1100px){.detail-grid{grid-template-columns:1fr}}
+.featsum{font-size:13px;margin-bottom:10px}
+details.part{border:1px solid var(--line);border-radius:8px;margin:8px 0;background:#fff}
+details.part>summary{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:10px 12px;cursor:pointer;font-size:14px}
+details.part>summary .pm{font-weight:700;min-width:70px}
+details.part .chips{display:flex;flex-wrap:wrap;gap:4px;flex-basis:100%}
+.fchip{font-size:12px;background:#eef2f6;border-radius:999px;padding:2px 8px}
+.pbody{padding:0 12px 12px}
+.pbody h3{font-size:13px;margin:10px 0 4px}
+.pgrid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px;align-items:start}
+@media (max-width:900px){.pgrid{grid-template-columns:1fr}}
+table.ftab{font-size:12px;width:100%;border-collapse:collapse}
+table.ftab th,table.ftab td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left}
+svg.sketch{width:100%;height:auto;max-height:260px;background:#fafbfc;border:1px solid var(--line);border-radius:6px}
+svg.sketch .po{fill:#dde5ee;stroke:#2b3a4d;stroke-width:var(--sw)}
+svg.sketch .pi{fill:#fafbfc;stroke:#2b3a4d;stroke-width:var(--sw)}
+svg.sketch .ph{fill:#fff;stroke:#c0392b;stroke-width:var(--sw)}
 img.sheet{width:100%;height:auto;margin-top:10px;border:1px solid var(--line);border-radius:6px;background:#fff}
 ul.issues{margin:0;padding-left:18px;font-size:13px}
 ul.issues li{margin:3px 0}
@@ -449,7 +465,7 @@ function filesCard(q, r) {
 let detailState = null;
 async function showDetails(q, index) {
   stopPoll();
-  try { detailState = {list: await api(`/api/quotes/${q.number}/details`), index, view: "overlay"}; }
+  try { detailState = {list: await api(`/api/quotes/${q.number}/details`), index, view: "overlay", feats: {}}; }
   catch (err) { alert(err.message); return; }
   renderDetails(); $("#main").scrollTop = 0;
 }
@@ -500,13 +516,107 @@ function renderDetails() {
     <div class="bomwrap"><table class="bom"><thead><tr>${COLS.map(([, h]) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>
     ${d.bom.map(r => `<tr class="${r._removed ? "gone" : ""}">${COLS.map(([k]) => `<td class="${(r._changed||[]).includes(k) ? "chg" : ""}">${esc(r[k] ?? "")}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${COLS.length}" class="muted">No lines.</td></tr>`}
     </tbody></table></div>
+  </div>
+  <div class="card" style="max-width:none" id="featcard">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Parts and features</h2>
+      <a class="btn link" href="/quotes/${esc(q.number)}/features.csv" download>Download features (all files, CSV)</a></div>
+    <div id="feats" class="muted" style="margin-top:8px">${d.ok ? "Loading features…" : "This file was not read."}</div>
   </div>`;
+  if (d.ok) loadFeatures(q, d.index);
   $("#dback").addEventListener("click", () => render());
   $("#dprev").addEventListener("click", () => { detailState.index--; renderDetails(); });
   $("#dnext").addEventListener("click", () => { detailState.index++; renderDetails(); });
   $("#main").querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { detailState.view = b.dataset.view; renderDetails(); }));
   const adj = $("#dadjust");
   if (adj) adj.addEventListener("click", async () => { await showBom(q); const m = d.bom[0]; if (m) { bomState.filter = m.drawing; renderBom(); } });
+}
+
+async function loadFeatures(q, index) {
+  let parts = detailState.feats[index];
+  if (!parts) {
+    try { parts = detailState.feats[index] = await api(`/api/quotes/${q.number}/features/${index}`); }
+    catch (err) { const el = $("#feats"); if (el) el.textContent = err.message; return; }
+  }
+  const el = $("#feats");
+  if (!el || detailState.index !== index) return;
+  el.classList.remove("muted");
+  el.innerHTML = parts.length ? featureSummary(parts) + parts.map((p, i) => partBlock(p, parts.length <= 4)).join("")
+                              : `<span class="muted">No parts.</span>`;
+}
+
+const n1 = v => v == null || v === "" ? "–" : esc(v);
+function holeLabel(g) {
+  return g.kind === "SLOT" ? `${g.count} × slot ${n1(g.dia)}×${n1(g.slot)}` : `${g.count} × Ø${n1(g.dia)}`;
+}
+function featureSummary(parts) {
+  const t = k => parts.reduce((a, p) => a + (p[k] || []).length * (p.qty || 1), 0);
+  const cuts = parts.reduce((a, p) => a + p.end_cuts.filter(e => e.kind !== "square").length * (p.qty || 1), 0);
+  return `<div class="featsum">${parts.length} part mark${parts.length === 1 ? "" : "s"} ·
+    holes ${t("holes")} · copes ${t("copes")} · notches ${t("notches")} · corner cuts ${t("corner_cuts")} ·
+    mitre/bevel ends ${cuts} · bends ${t("bends")} <span class="muted">(totals across all pieces)</span></div>`;
+}
+function chips(p) {
+  const c = [];
+  p.hole_groups.forEach(g => c.push(`${holeLabel(g)}${g.face ? " " + esc(g.face) : ""}`));
+  const outer = p.contours.find(x => x.outer), inner = p.contours.filter(x => !x.outer);
+  if (outer && outer.corners > 4) c.push(`shaped outline (${outer.corners} corners)`);
+  if (inner.length) c.push(`${inner.length} cut-out${inner.length > 1 ? "s" : ""}`);
+  p.end_cuts.filter(e => e.kind !== "square").forEach(e => c.push(`${esc(e.end.toLowerCase())} end ${esc(e.angle)}°`));
+  if (p.copes.length) c.push(`${p.copes.length} cope${p.copes.length > 1 ? "s" : ""}`);
+  if (p.notches.length) c.push(`${p.notches.length} notch${p.notches.length > 1 ? "es" : ""}`);
+  if (p.corner_cuts.length) c.push(`${p.corner_cuts.length} corner cut${p.corner_cuts.length > 1 ? "s" : ""}`);
+  if (p.bends.length) c.push(`${p.bends.length} bend${p.bends.length > 1 ? "s" : ""}`);
+  p.welds.forEach(w => c.push(`assembly welds: ${esc(w.what || w.size)}${w.mm ? " · " + esc(Math.round(w.mm)) + " mm" : ""}`));
+  return c.length ? c.map(x => `<span class="fchip">${x}</span>`).join("") : `<span class="muted">no features read</span>`;
+}
+function plateSketch(p) {
+  const outer = p.plate && p.contours.find(x => x.outer && x.points.length > 2);
+  if (!outer) return "";
+  const pts = p.contours.flatMap(c => c.points);
+  const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 || 1, h = Math.max(...ys) - y0 || 1;
+  const pad = Math.max(w, h) * 0.06, vb = `${x0 - pad} ${-(y0 + h) - pad} ${w + 2 * pad} ${h + 2 * pad}`;
+  const poly = c => `<polygon points="${c.points.map(q => `${q[0]},${-q[1]}`).join(" ")}" class="${c.outer ? "po" : "pi"}"/>`;
+  const holes = p.holes.filter(x => x.x != null && x.y != null && x.dia).map(x => x.kind === "SLOT" && x.slot
+    ? `<rect x="${x.x - x.slot / 2}" y="${-x.y - x.dia / 2}" width="${x.slot}" height="${x.dia}" rx="${x.dia / 2}" class="ph"><title>${esc(x.id)} slot ${esc(x.dia)}×${esc(x.slot)}</title></rect>`
+    : `<circle cx="${x.x}" cy="${-x.y}" r="${x.dia / 2}" class="ph"><title>${esc(x.id)} Ø${esc(x.dia)} at ${esc(x.x)}, ${esc(x.y)}</title></circle>`).join("");
+  const sw = Math.max(w, h) / 250;
+  return `<svg class="sketch" viewBox="${vb}" style="--sw:${sw}" role="img" aria-label="Outline of ${esc(p.mark)}, ${esc(Math.round(w))} by ${esc(Math.round(h))} mm, with ${p.holes.length} holes">
+    ${p.contours.map(poly).join("")}${holes}</svg>
+    <div class="muted" style="font-size:12px">${esc(Math.round(w))} × ${esc(Math.round(h))} mm, to scale</div>`;
+}
+function tbl(head, rows) {
+  return `<table class="ftab"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(r => `<tr>${r.map(v => `<td>${n1(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+function partBlock(p, open) {
+  const sec = [];
+  if (p.holes.length) sec.push(`<h3>Holes (${p.holes.length})</h3>` + tbl(["ID","Type","Ø mm","Slot mm","Face","X mm","Y mm","Status"],
+    p.holes.map(h => [h.id, (h.kind||"").toLowerCase(), h.dia, h.slot, h.face, h.x, h.y, h.why ? `${h.status}: ${h.why}` : h.status])));
+  if (p.contours.length) sec.push(`<h3>Outline and cut-outs</h3>` + tbl(["ID","Kind","Size mm","Corners","Area mm²","Points (mm)"],
+    p.contours.map(c => [c.id, c.outer ? "outline" : "cut-out", c.size ? c.size.join(" × ") : null, c.corners, c.area_mm2,
+      c.points.slice(0, 12).map(q => `(${q[0]}, ${q[1]})`).join(" ") + (c.points.length > 12 ? " …" : "")])));
+  if (p.end_cuts.length) sec.push(`<h3>End cuts</h3>` + tbl(["End","Cut","Angle °","From"], p.end_cuts.map(e => [e.end, e.kind, e.angle, e.source])));
+  if (p.copes.length) sec.push(`<h3>Copes</h3>` + tbl(["End","Flange","Length mm","Depth mm","Radius mm"], p.copes.map(c => [c.end, c.flange, c.length, c.depth, c.radius])));
+  if (p.notches.length) sec.push(`<h3>Notches</h3>` + tbl(["Edge","Face","From mm","Length mm","Depth mm","Radius mm"], p.notches.map(n => [n.edge, n.face, n.start, n.length, n.depth, n.radius])));
+  if (p.corner_cuts.length) sec.push(`<h3>Corner cuts</h3>` + tbl(["End","Corner","Kind","Along mm","Across mm","Radius mm"], p.corner_cuts.map(c => [c.end, c.corner, (c.kind||"").toLowerCase(), c.along, c.across, c.radius])));
+  if (p.bends.length) sec.push(`<h3>Bends</h3>` + tbl(["ID","At mm","Angle °","Direction","Inside radius mm"], p.bends.map(b => [b.id, b.at, b.angle, b.direction, b.radius])));
+  if (p.welds.length) sec.push(`<h3>Assembly welds</h3>` + tbl(["What","Size","Length mm"], p.welds.map(w => [w.what, w.size, w.mm])));
+  const ends = [p.end1, p.end2].some(e => e && e !== "UNKNOWN") ? `ends: ${n1(p.end1)} / ${n1(p.end2)}` : "";
+  const extra = [ends, p.end_plate ? "end plate: " + esc(p.end_plate.toLowerCase().replace(/_/g, " ")) : "",
+                 p.corner_relief ? `corner relief: ${esc(p.corner_relief)} ${n1(p.corner_relief_mm)} mm` : ""].filter(Boolean).join(" · ");
+  return `<details class="part" ${open ? "open" : ""}>
+    <summary><span class="pm">${esc(p.mark)}</span>
+      <span>${n1(p.profile)}</span><span>${n1(p.grade)}</span>
+      <span>${n1(p.length_mm)} mm</span><span>× ${n1(p.qty)}</span><span>${n1(p.mass_kg)} kg</span>
+      <span class="chips">${chips(p)}</span></summary>
+    <div class="pbody">
+      <div class="muted" style="font-size:12px;margin-bottom:6px">${esc((p.type||"").toLowerCase().replace(/_/g, " "))}${p.assembly && p.assembly !== p.mark ? " in assembly " + esc(p.assembly) : ""}${extra ? " · " + extra : ""}
+        · geometry ${esc((p.geometry||"").toLowerCase().replace(/_/g, " "))} · ${esc(p.release)}</div>
+      <div class="pgrid"><div>${sec.join("") || `<div class="muted">Nothing is cut into this part beyond its length, as far as the drawing shows.</div>`}</div>
+        <div>${plateSketch(p)}</div></div>
+      ${p.blocks.length ? `<details style="margin-top:6px"><summary class="muted">Why it is not released for NC (${p.blocks.length})</summary><ul class="issues">${p.blocks.map(b => `<li>${esc(b)}</li>`).join("")}</ul></details>` : ""}
+    </div></details>`;
 }
 
 function notesCard(q, r, fixed) {

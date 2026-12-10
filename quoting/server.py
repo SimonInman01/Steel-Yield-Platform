@@ -94,6 +94,13 @@ def handler_for(reg: Register):
                     return self._json(404, {"error": "no logo"})
                 return self._send(200, Path(b["logo_path"]).read_bytes(),
                                   reg.LOGO_TYPES[Path(b["logo_path"]).suffix.lower()])
+            m = re.fullmatch(rf"/api/quotes/{NUM}/features/(\d+)", path)
+            if m:
+                return self._guard(lambda: self._json(200, reg.features(m.group(1), int(m.group(2)))))
+            m = re.fullmatch(rf"/quotes/{NUM}/features\.csv", path)
+            if m:
+                return self._guard(lambda: self._send(200, reg.features_csv(m.group(1)), "text/csv",
+                                                      filename=f"{m.group(1)} features.csv"))
             m = re.fullmatch(rf"/api/quotes/{NUM}/details", path)
             if m:
                 return self._guard(lambda: self._json(200, reg.details(m.group(1))))
