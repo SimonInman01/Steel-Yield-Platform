@@ -1142,6 +1142,9 @@ def convert(pdf: Path, out_dir: Path, schema: str = "IFC2X3", page: int = 0,
     editor_path = write_feature_evidence(project, ifc_path)
     evidence_path = write_evidence_json(project, diag, out_dir / f"{stem}_Evidence_and_Validation.json")
     register_path = write_nc_register(project, out_dir / f"{stem}_NC_Release_Register.csv")
+    from . import bill_of_work
+    bow_rows = bill_of_work.rows_for(project, diag, drawing=stem)
+    bow_path = bill_of_work.write(bow_rows, out_dir / f"{stem}_Bill_of_Work.csv")
 
     prov, doc = intake(pdf, page_index=page)
     idx = extract(doc[page])
@@ -1162,6 +1165,7 @@ def convert(pdf: Path, out_dir: Path, schema: str = "IFC2X3", page: int = 0,
         "Evidence JSON": evidence_path.name,
         **({"Evidence overlay": overlay_path.name} if overlay_path else {}),
         "NC release register": register_path.name,
+        "Bill of work": bow_path.name,
     }
     report_path = write_report(project, diag, ifc_check, outputs, out_dir / f"{stem}_Validation_Report.md")
     outputs["Validation report"] = report_path.name
@@ -1331,6 +1335,16 @@ def run_batch(args) -> int:
         for r in rows:
             writer.writerow(r)
 
+    # One bill of work for the job: every drawing's rows, then the totals.
+    from . import bill_of_work
+    bow = []
+    for r in ok:
+        sheet_bow = args.out / r["drawing"] / f"{r['drawing']}_Bill_of_Work.csv"
+        if sheet_bow.is_file():
+            bow.extend(bill_of_work.read(sheet_bow))
+    bow_path = bill_of_work.write(bow, args.out / "bill_of_work.csv")
+    bow_sum = bill_of_work.write_summary(bow, args.out / "bill_of_work_summary.csv")
+
     print("")
     print(f"Drawings        : {len(rows)}  ({len(ok)} converted, {len(failed)} failed)")
     print(f"Parts           : {sum(r['parts'] for r in ok)}  "
@@ -1349,6 +1363,7 @@ def run_batch(args) -> int:
     print(f"Elapsed         : {elapsed:.1f} s on {jobs} {unit} "
           f"({elapsed / len(rows):.2f} s per drawing)")
     print(f"Summary         : {summary_path}")
+    print(f"Bill of work    : {bow_path}  (totals: {bow_sum.name})")
     return 1 if failed else 0
 
 
