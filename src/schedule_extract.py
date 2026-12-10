@@ -24,6 +24,17 @@ COLUMN_VOCAB: dict[str, tuple[str, ...]] = {
 }
 TOTAL_MARKERS = ("totaal", "total", "sum", "som")
 
+#: Headings of columns that are not read but must keep their place. The DRIOUN
+#: workshop lists carry "AREA M2" between length and weight; unknown, it was no
+#: wall, the weight column reached back over it, and every member was weighed
+#: at its paint area - a 305 kg beam came out at 9.37 kg.
+OTHER_HEADINGS = ("area", "surface", "oppervlak", "opp.", "paint", "verf")
+
+
+def _other_heading(text: str) -> bool:
+    n = _norm(text)
+    return any(n.startswith(h) and len(n) - len(h) <= 8 for h in OTHER_HEADINGS)
+
 #: How many consecutive text lines a table heading may be stacked over, and how
 #: far apart they may sit. A heading split over three lines is ordinary in a US
 #: bill of material and unknown on the Dutch sheets; reading at most three, and
@@ -150,6 +161,8 @@ def extract_schedule(idx: SourceIndex, region: tuple[float, float, float, float]
             for t in band:
                 col = _match_column(t.text)
                 if not col:
+                    if _other_heading(t.text):
+                        repeats.append(t)
                     continue
                 if col not in hits:
                     hits[col] = t
