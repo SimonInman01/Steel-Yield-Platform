@@ -456,7 +456,13 @@ def read(pdf: str | Path) -> Reading:
 
     order = [("eltel", _eltel), ("pipeline", lambda p: run(p, schema="IFC2X3")),
              ("detail", _detail), ("stated", _stated)]
-    if not looks_outlined(pdf):
+    from .mech_sheet import build as build_mech, is_mech_sheet
+
+    if is_mech_sheet(pdf):
+        # A Voortman weldment sheet: its parts list is the whole inventory and
+        # the Tekla readers find nothing on it, so it goes first and alone.
+        order = [("mech", build_mech)]
+    elif not looks_outlined(pdf):
         # A typed sheet is a Tekla one; the pipeline first, then the
         # single-part detail reader for the sheets that carry no cutting
         # list at all, then the sheet's own printed cutting list, and the

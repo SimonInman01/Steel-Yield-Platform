@@ -151,9 +151,19 @@ def convert(pdf: Path, out_dir: Path, schema: str = "IFC2X3", page: int = 0,
     # force *before* the sheet is read, because not recognising it is what
     # stopped the sheet being read.
     store = DecisionStore.load(decisions)
-    project, diag = run(pdf, schema=schema, page=page,
-                        notation_profile=notation,
-                        notation_words=store.notation_words(pdf.stem))
+    from .mech_sheet import build as build_mech, is_mech_sheet
+
+    mech = notation is None and is_mech_sheet(pdf)
+    if mech:
+        # Weldment sheets have their own reader; their welds are read from the
+        # ISO callouts, not generated from part contact, so the weld stage
+        # below is skipped for them and says why.
+        project, diag = build_mech(pdf)
+        skip_welds = True
+    else:
+        project, diag = run(pdf, schema=schema, page=page,
+                            notation_profile=notation,
+                            notation_words=store.notation_words(pdf.stem))
 
     _prov, _doc = intake(pdf, page_index=page)
     idx_for_symbols = extract(_doc[page])
@@ -1064,6 +1074,12 @@ def convert(pdf: Path, out_dir: Path, schema: str = "IFC2X3", page: int = 0,
             "note": "no weld was generated or written; this is not a finding "
                     "that the assembly has none",
         }
+        if mech:
+            diag.pop("welds_skipped")
+            diag["weld_rules"] = {
+                a.assembly_mark: {"welds": len(a.welds), "source": "ISO 2553 callouts",
+                                  "total_length_mm": diag.get("weld_length_mm")}
+                for s in project.sheets for a in s.assemblies}
     for sheet in (() if skip_welds else project.sheets):
         for asm in sheet.assemblies:
             kind, size = _weld_size_from_notes(sheet.general_notes) or ("a", 4.0)

@@ -344,6 +344,21 @@
     },
     "dstv_code": "I"
   },
+  "HEM": {
+    "ifc_profile_class": "IfcIShapeProfileDef",
+    "note": "EN 10365:2017 nominal dimensions. HEM 160 only, added for the Voortman 012- weldment sheets (012-6345, 012-6355). Cross-checked against those sheets: the end plate welded to it is 180 x 166, which is h x b.",
+    "sections": {
+      "HEM160": {
+        "h": 180,
+        "b": 166,
+        "tw": 14.0,
+        "tf": 23.0,
+        "r": 15,
+        "mass_per_m": 76.2
+      }
+    },
+    "dstv_code": "I"
+  },
     "UNP": {
       "ifc_profile_class": "IfcUShapeProfileDef",
       "standard": "DIN 1026-1 hot rolled tapered flange channels (UNP/UPN)",
