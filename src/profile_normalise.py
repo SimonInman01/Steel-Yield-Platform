@@ -192,7 +192,7 @@ class Catalogues:
             return ProfileDef(
                 designation=norm,
                 raw_text=raw,
-                catalogue_id=f"EN10365:{norm}",
+                catalogue_id=f"{d.get('standard', 'EN10365')}:{norm}",
                 family=family,
                 ifc_profile_class=ifc_class,
                 dstv_code=self.profiles.get(family, {}).get("dstv_code"),

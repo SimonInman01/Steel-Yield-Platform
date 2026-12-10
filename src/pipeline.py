@@ -1739,6 +1739,20 @@ def run(pdf_path: str | Path, schema: str = "IFC2X3", page: int = 0,
                                  "distance; nothing measured"),
                         **printed_report,
                     }
+            # Single-part sheets that state every hole by callout ("3 - 22ø")
+            # and place it by the dimension its extension line runs to. The
+            # count stands even where a position is not printed.
+            if not recovered:
+                from .callout_holes import holes_from_callouts
+                called, called_report = holes_from_callouts(main, idx)
+                diag["callout_holes"] = called_report
+                if called:
+                    main.features.holes = called
+                    recovered = {"part": main.part_mark, **called_report}
+                    if called_report["unplaced"]:
+                        main.nc_block_reasons.append(
+                            f"HOLES_NOT_ALL_PLACED: {called_report['unplaced']} of "
+                            f"{len(called)} stated holes have no printed position")
             if recovered:
                 diag["member_holes"] = recovered
             else:
@@ -1779,6 +1793,16 @@ def run(pdf_path: str | Path, schema: str = "IFC2X3", page: int = 0,
                 ]
                 break
         main.features.cope_features = copes
+
+        # Ends cut on the skew, read off the web view's outline and checked
+        # against the slope or offset the sheet prints.
+        if not main.features.end_cuts:
+            from .callout_holes import skewed_ends
+            cuts, ends_report = skewed_ends(main, idx)
+            diag["skewed_ends"] = ends_report
+            if cuts:
+                main.features.end_cuts = cuts
+                main.features.mitres = max(main.features.mitres, len(cuts))
         diag["copes"] = [
             {"part": main.part_mark, "end": c.end, "flange": c.flange,
              "length_mm": c.length_mm, "depth_mm": c.depth_mm}

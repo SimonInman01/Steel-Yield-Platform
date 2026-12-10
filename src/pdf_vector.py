@@ -108,6 +108,10 @@ class SourceIndex:
     texts: list[TextObj] = field(default_factory=list)
     lines: list[LineObj] = field(default_factory=list)
     circles: list[CircleObj] = field(default_factory=list)
+    #: Filled round marks, (cx, cy, r): drilled holes drawn solid, and the dots a
+    #: dimension puts on each point it measures. Kept apart from ``circles`` so
+    #: no reader built on those sees anything new.
+    dots: list[tuple[float, float, float]] = field(default_factory=list)
     images: int = 0
 
     def by_id(self, oid: str):
@@ -181,11 +185,34 @@ def _circle_from_path(path: dict) -> tuple[float, float, float] | None:
     return ((rect.x0 + rect.x1) / 2.0, (rect.y0 + rect.y1) / 2.0, (w + h) / 4.0)
 
 
-def _extract_paths(page: pymupdf.Page) -> tuple[list[LineObj], list[CircleObj]]:
+def _dot(path: dict) -> tuple[float, float, float] | None:
+    """A filled round mark. A dimension dot is drawn as a hair of line and four
+    arcs, so a leading line no longer than the mark itself is allowed."""
+    if not path.get("fill") or path.get("type") not in ("f", "fs"):
+        return None
+    items = path["items"]
+    curves = [it for it in items if it[0] == "c"]
+    if len(curves) < 3 or any(it[0] not in ("c", "l") for it in items):
+        return None
+    rect = path["rect"]
+    w, h = rect.width, rect.height
+    if not (0 < w < 30 and 0 < h < 30) or abs(w - h) / max(w, h) > 0.15:
+        return None
+    if any(it[0] == "l" and abs(it[1].x - it[2].x) + abs(it[1].y - it[2].y) > max(w, h)
+           for it in items):
+        return None
+    return ((rect.x0 + rect.x1) / 2.0, (rect.y0 + rect.y1) / 2.0, (w + h) / 4.0)
+
+
+def _extract_paths(page: pymupdf.Page, dots: list | None = None) -> tuple[list[LineObj], list[CircleObj]]:
     lines: list[LineObj] = []
     circles: list[CircleObj] = []
     nl = nc = 0
     for path in page.get_drawings():
+        if dots is not None:
+            d = _dot(path)
+            if d:
+                dots.append(d)
         circ = _circle_from_path(path)
         if circ is not None:
             nc += 1
@@ -216,13 +243,15 @@ def _extract_paths(page: pymupdf.Page) -> tuple[list[LineObj], list[CircleObj]]:
 
 
 def extract(page: pymupdf.Page) -> SourceIndex:
-    lines, circles = _extract_paths(page)
+    dots: list = []
+    lines, circles = _extract_paths(page, dots)
     r = page.rect
     return SourceIndex(
         page_rect=(r.x0, r.y0, r.x1, r.y1),
         texts=_extract_text(page),
         lines=lines,
         circles=circles,
+        dots=dots,
         images=len(page.get_images(full=True)),
     )
 
