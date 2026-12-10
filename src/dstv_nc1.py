@@ -56,6 +56,8 @@ READ_POSITION = frozenset({
     "MOVED_BY_REVIEWER",
     "ADDED_BY_REVIEWER",
     "VALIDATED",
+    # Read from a DSTV NC1 the job supplied: a machine file's own position.
+    "AUTHORITATIVE_DSTV_NC1",
 })
 
 #: DSTV face letters, in the order the blocks are written.
@@ -191,7 +193,8 @@ def refusals(part, assembly, project) -> list[str]:
                                       "ASSEMBLY_MARK_FROM", "NO_HOLES_DRAWN",
                                       "OUTLINE_FROM", "HOLE_MOVED_BY",
                                       "HOLE_ADDED_BY", "CORNER_CUT_",
-                                      "END_CUT_"))]
+                                      "END_CUT_", "MODEL_SOURCE",
+                                      "NC1_PAINT_M2_PER_M"))]
     out += [f"open: {m.split(':')[0]}" for m in open_msgs]
 
     for conflict in getattr(project, "conflicts", None) or []:
@@ -199,6 +202,10 @@ def refusals(part, assembly, project) -> list[str]:
             if str(getattr(conflict, "resolution", "")).upper() != "RESOLVED":
                 out.append(f"unresolved conflict {getattr(conflict, 'kind', '')}")
     return out
+
+
+#: Outline statuses that are the part's real shape, written as they stand.
+OWN_OUTLINE = frozenset({"AUTHORITATIVE_DSTV_NC1", "IFC_PROFILE_OUTLINE"})
 
 
 def contour_rows(part):
@@ -213,6 +220,13 @@ def contour_rows(part):
     Counter-clockwise from the datum corner, closing by repeating the first
     vertex, which is what the samples do.
     """
+    # An outline read from a machine file or a model is the part's own shape,
+    # cut-outs and all. Rebuilding it from the blank would cut a rectangle.
+    own = next((c for c in part.features.contours
+                if c.is_outer and c.points and c.status in OWN_OUTLINE), None)
+    if own is not None:
+        rows = [(float(x), float(y), 0.0) for x, y in own.points]
+        return rows if rows[0][:2] == rows[-1][:2] else rows + [rows[0]]
     L = float(part.manufacturing_length_mm or 0.0)
     W = float(part.width_mm or (part.profile.width_mm if part.profile else 0.0) or 0.0)
     if not (L and W):

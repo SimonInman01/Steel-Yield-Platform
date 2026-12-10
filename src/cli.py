@@ -1658,6 +1658,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
 
+    from .model_convert import convert_model, kind_of, print_summary
+    if kind_of(args.pdf):
+        # NC1 files or an IFC model, not a drawing: same outputs, its own reader.
+        print_summary(convert_model(args.pdf, args.out / args.pdf.stem, schema=args.schema,
+                                    author=args.author, reviewer=args.reviewer))
+        return 0
+
     if args.pdf.is_dir():
         return run_batch(args)
 
