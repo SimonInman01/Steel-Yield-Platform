@@ -319,3 +319,33 @@ def test_a_quote_in_another_currency(reg):
     assert reg.get(n)["result"]["fx"]["rate"] == 1.17
     doc = reg.document(n)
     assert "€" in doc and "All prices in EUR" in doc
+
+
+def test_a_combined_pdf_is_quoted_sheet_by_sheet_with_details(reg, tmp_path):
+    import pymupdf
+    src = Path(__file__).resolve().parent
+    import os
+    roots = [src.parent / "drawings", Path(os.environ.get("MERK_SAMPLES", "/nonexistent"))]
+    one = next((p for r in roots if r.exists() for p in sorted(r.rglob("*.pdf"))), None)
+    if one is None:
+        pytest.skip("no sample drawing PDF")
+    doc = pymupdf.open()
+    for _ in range(2):
+        doc.insert_pdf(pymupdf.open(one))
+    q = reg.create("Acme", "Sam")
+    reg.add_file(q["number"], "set.pdf", doc.tobytes())
+    q = reg.process(q["number"], wait=True)
+    runs = q["result"]["runs"]
+    assert [r["source"] for r in runs] == ["set.pdf, sheet 1 of 2", "set.pdf, sheet 2 of 2"]
+    details = reg.details(q["number"])
+    assert len(details) == 2 and all(d["has_sheet"] for d in details)
+    assert reg.view_png(q["number"], 0, "sheet", dpi=30).startswith(b"\x89PNG")
+    with pytest.raises(QuoteError):
+        reg.view_png(q["number"], 5, "sheet")
+
+
+def test_details_carry_the_bom_of_each_file(reg):
+    q = _priced(reg)
+    (d,) = reg.details(q["number"])
+    assert d["ok"] and d["bom"] and all(r["drawing"] == d["bom"][0]["drawing"] for r in d["bom"])
+    assert d["summary"].get("parts") == 1

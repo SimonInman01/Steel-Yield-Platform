@@ -1287,8 +1287,13 @@ def run_batch(args) -> int:
               "a folder: " + ", ".join(sorted(used)), file=sys.stderr)
         return 2
 
-    pdfs = sorted(p for p in args.pdf.iterdir()
-                  if p.is_file() and p.suffix.lower() == ".pdf")
+    from .pdf_pages import split
+    pdfs = []
+    for p in sorted(q for q in args.pdf.iterdir()
+                    if q.is_file() and q.suffix.lower() == ".pdf"):
+        # A combined PDF is read sheet by sheet, each as its own drawing.
+        pdfs += split(p, args.out / "_pages") if args.page is None else [p]
+    args.page = args.page or 0
     if not pdfs:
         print(f"error: no PDFs in {args.pdf}", file=sys.stderr)
         return 2
@@ -1423,7 +1428,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="Batch only: worker processes. 1 (the default) keeps "
                          "one process, 0 uses every core.")
     ap.add_argument("--schema", default="IFC2X3", choices=["IFC2X3", "IFC4"])
-    ap.add_argument("--page", type=int, default=0)
+    ap.add_argument("--page", type=int, default=None,
+                    help="read only this page (0-based) of a combined PDF; "
+                         "default: every page, each as its own sheet")
     ap.add_argument("--author", default=None)
     ap.add_argument(
         "--member-is-drilled",
@@ -1701,6 +1708,16 @@ def main(argv: list[str] | None = None) -> int:
     if not args.pdf.is_file():
         print(f"error: not a file or folder: {args.pdf}", file=sys.stderr)
         return 2
+
+    if args.page is None and args.pdf.suffix.lower() == ".pdf":
+        from .pdf_pages import page_count, split
+        if page_count(args.pdf) > 1:
+            sheets = args.out / args.pdf.stem / "_sheets"
+            split(args.pdf, sheets)
+            print(f"{args.pdf.name}: {page_count(args.pdf)} sheets, each read as its own drawing")
+            args.pdf, args.out = sheets, args.out / args.pdf.stem
+            return run_batch(args)
+    args.page = args.page or 0
 
     # Keyword arguments throughout: this call had drifted out of step with the
     # signature as options were added, and a float landed where a list belonged.

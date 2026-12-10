@@ -424,6 +424,93 @@ class Register:
             self._save(folder, q)
             return self._public(folder, q)
 
+    # -- what each file gave ------------------------------------------------------
+
+    def _run_dir(self, folder: Path, run: dict) -> Path | None:
+        bill = run.get("bill")
+        if not bill:
+            return None
+        d = Path(bill).resolve().parent
+        out = (folder / "out").resolve()
+        return d if out in d.parents else None
+
+    def details(self, number: str) -> list[dict]:
+        """Per file (and per sheet of a combined PDF): what was read - title
+        block, scale, the bill lines it gave as they now stand, and its issues."""
+        folder = self._folder(number)
+        q = self._load(folder)
+        runs = (q.get("result") or {}).get("runs") or []
+        rows = self.bom(number)["rows"] if (folder / "out" / "bill_as_read.csv").exists() else []
+        out = []
+        for i, run in enumerate(runs):
+            d = {"index": i, "source": run["source"], "file": run.get("file") or run["source"],
+                 "sheet": run.get("sheet"), "ok": run["ok"], "error": run.get("error"),
+                 "parts": run.get("parts"), "pieces": run.get("pieces"),
+                 "title_block": {}, "scale": None, "views": [], "issues": [], "conflicts": [],
+                 "questions": [], "welds": None, "has_sheet": False, "has_overlay": False,
+                 "summary": {}}
+            rd = self._run_dir(folder, run) if run["ok"] else None
+            drawings = set(run.get("drawings") or [])
+            d["bom"] = [r for r in rows if r.get("drawing") in drawings and not r["_added"]]
+            if rd:
+                ev = next(rd.glob("*_Evidence_and_Validation.json"), None)
+                if ev:
+                    e = json.loads(ev.read_text(encoding="utf-8"))
+                    d["title_block"] = {k: v for k, v in (e.get("title_block_keys") or {}).items()
+                                        if str(v).strip()}
+                    sc = e.get("scale_calibration") or {}
+                    d["scale"] = {"resolved": sc.get("resolved"),
+                                  "pt_per_mm": sc.get("pt_per_mm"),
+                                  "why": sc.get("block_reason")}
+                    d["views"] = [v.get("label") or v.get("kind") for v in
+                                  (e.get("layout") or {}).get("views", [])]
+                    d["issues"] = list(e.get("blockers") or [])
+                    d["conflicts"] = [c.get("description") for c in e.get("conflicts") or []]
+                    d["questions"] = [x.get("asks") for x in e.get("open_questions") or []]
+                    w = e.get("weld_rules") or {}
+                    d["welds"] = {k: {"welds": v.get("welds"), "mm": v.get("total_length_mm")}
+                                  for k, v in w.items() if isinstance(v, dict)}
+                rep = next(rd.glob("*_Model_Conversion_Report.json"), None)
+                if rep:
+                    r = json.loads(rep.read_text(encoding="utf-8"))
+                    d["summary"] = {k: v for k, v in r.items()
+                                    if isinstance(v, (int, float, str)) and k not in ("outputs",)}
+                    d["issues"] += [f"{x.get('file')}: {x.get('error')}" for x in r.get("failed") or []
+                                    if isinstance(x, dict)]
+                d["has_overlay"] = next(rd.glob("*_Source_Evidence_Overlay.pdf"), None) is not None
+                d["has_sheet"] = self._sheet_pdf(folder, run) is not None
+            out.append(d)
+        return out
+
+    def _sheet_pdf(self, folder: Path, run: dict) -> Path | None:
+        if run.get("sheet"):
+            for p in (folder / "out" / "_work" / "sheets").glob(f"{run['sheet']}.pdf"):
+                return p
+        p = folder / "in" / (run.get("file") or "")
+        return p if p.suffix.lower() == ".pdf" and p.is_file() else None
+
+    def view_png(self, number: str, index: int, kind: str, dpi: int = 110) -> bytes:
+        """The sheet as read (``sheet``), or with what was read marked (``overlay``)."""
+        import pymupdf
+        folder = self._folder(number)
+        runs = ((self._load(folder).get("result") or {}).get("runs") or [])
+        if not 0 <= index < len(runs):
+            raise QuoteError("No such file in this quote.")
+        run = runs[index]
+        pdf = None
+        if kind == "overlay":
+            rd = self._run_dir(folder, run)
+            pdf = next(rd.glob("*_Source_Evidence_Overlay.pdf"), None) if rd else None
+        elif kind == "sheet":
+            pdf = self._sheet_pdf(folder, run)
+        if not pdf:
+            raise QuoteError("No picture of that sheet.")
+        dpi = max(30, min(int(dpi), 200))
+        with pymupdf.open(pdf) as doc:
+            page = doc[0]
+            zoom = dpi / 72 * min(1.0, 3370 / max(page.rect.width, 1))
+            return page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom)).tobytes("png")
+
     def bom(self, number: str) -> dict:
         from src import bill_of_work
         from .bom import EDITABLE, apply
@@ -573,7 +660,7 @@ def read_job(src: Path, out: Path) -> list[dict]:
     runs = []
     rows: list[dict] = []
 
-    def one(label, fn):
+    def one(label, fn, file=None, sheet=None):
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 bill = fn()
@@ -581,12 +668,25 @@ def read_job(src: Path, out: Path) -> list[dict]:
             rows.extend(got)
             parts = [r for r in got if r["line"] == "PART"]
             runs.append({"source": label, "ok": True, "parts": len(parts),
-                         "pieces": sum(int(float(r["qty_total"] or 0)) for r in parts)})
+                         "pieces": sum(int(float(r["qty_total"] or 0)) for r in parts),
+                         "file": file or label, "sheet": sheet,
+                         "drawings": sorted({r["drawing"] for r in got if r.get("drawing")}),
+                         "bill": str(bill)})
         except Exception as exc:                          # noqa: BLE001
-            runs.append({"source": label, "ok": False, "error": f"{type(exc).__name__}: {exc}"[:300]})
+            runs.append({"source": label, "ok": False, "error": f"{type(exc).__name__}: {exc}"[:300],
+                         "file": file or label, "sheet": sheet})
 
+    from src.pdf_pages import split
     for pdf in (p for p in files if p.suffix.lower() == ".pdf"):
-        one(pdf.name, lambda pdf=pdf: Path(convert(pdf, out / pdf.stem)["outputs"]["Bill of work"]))
+        try:
+            sheets = split(pdf, out / "_work" / "sheets")
+        except Exception as exc:                          # noqa: BLE001
+            runs.append({"source": pdf.name, "ok": False, "error": f"{type(exc).__name__}: {exc}"[:300]})
+            continue
+        for sheet in sheets:          # a combined PDF: every sheet read as its own drawing
+            label = pdf.name if len(sheets) == 1 else f"{pdf.name}, sheet {sheets.index(sheet) + 1} of {len(sheets)}"
+            one(label, lambda s=sheet: Path(convert(s, out / s.stem)["outputs"]["Bill of work"]),
+                file=pdf.name, sheet=sheet.stem)
     nc1 = [p for p in files if p.suffix.lower() in (".nc1", ".nc")]
     if nc1:
         folder = out / "_work" / "NC1"           # its name labels the parts
@@ -607,7 +707,7 @@ def read_job(src: Path, out: Path) -> list[dict]:
         for p in sheets:              # drawing sheets: drawn to PDF, read as drawings
             one(p.name, lambda p=p: Path(convert(
                 render_pdf(p, out / "_work" / "sheets" / f"{p.stem}.pdf"),
-                out / p.stem)["outputs"]["Bill of work"]))
+                out / p.stem)["outputs"]["Bill of work"]), file=p.name, sheet=p.stem)
         if profs:                     # cut profiles: read as parts, all together
             folder = out / "_work" / "DXF"
             folder.mkdir(parents=True)

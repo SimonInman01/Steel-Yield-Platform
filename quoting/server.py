@@ -94,6 +94,15 @@ def handler_for(reg: Register):
                     return self._json(404, {"error": "no logo"})
                 return self._send(200, Path(b["logo_path"]).read_bytes(),
                                   reg.LOGO_TYPES[Path(b["logo_path"]).suffix.lower()])
+            m = re.fullmatch(rf"/api/quotes/{NUM}/details", path)
+            if m:
+                return self._guard(lambda: self._json(200, reg.details(m.group(1))))
+            m = re.fullmatch(rf"/quotes/{NUM}/view/(\d+)/(sheet|overlay)\.png", path)
+            if m:
+                raw = (urllib.parse.parse_qs(u.query).get("dpi") or ["110"])[0]
+                dpi = int(raw) if raw.isdigit() else 110
+                return self._guard(lambda: self._send(
+                    200, reg.view_png(m.group(1), int(m.group(2)), m.group(3), dpi), "image/png"))
             m = re.fullmatch(rf"/api/quotes/{NUM}/bom", path)
             if m:
                 return self._guard(lambda: self._json(200, reg.bom(m.group(1))))

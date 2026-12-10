@@ -99,10 +99,31 @@ input[type=number]{padding:7px 8px;border:1px solid var(--line);border-radius:8p
 .bomwrap{overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:8px}
 .bom input[data-k=description],.bom input[data-k=note]{min-width:200px}
 .bom input[data-k=profile],.bom input[data-k=holes_by_diameter]{min-width:110px}
+.detail-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(280px,2fr);gap:16px;align-items:start}
+.detail-grid .card{margin-bottom:0}
+@media (max-width:1100px){.detail-grid{grid-template-columns:1fr}}
+img.sheet{width:100%;height:auto;margin-top:10px;border:1px solid var(--line);border-radius:6px;background:#fff}
+ul.issues{margin:0;padding-left:18px;font-size:13px}
+ul.issues li{margin:3px 0}
 .bomwrap thead th{position:sticky;top:0;background:#fff;z-index:1}
 .err{color:var(--bad);font-weight:600;margin-top:8px}
 .sr{position:absolute;left:-9999px}
 @media (prefers-reduced-motion:reduce){.spinner{animation:none}}
+/* Narrow windows: the quote list goes above the quote instead of squeezing it. */
+@media (max-width:900px){
+  .app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  aside{border-right:none;border-bottom:1px solid var(--line);max-height:48vh}
+  aside .head{flex-direction:row}
+  aside .head .btn{white-space:nowrap}
+  aside .foot{flex-direction:row !important;padding:8px 14px}
+  aside .foot .btn{padding:6px 10px;font-size:13px}
+  main{padding:14px}
+  .card{padding:16px}
+  .grid2,.build{grid-template-columns:1fr}
+  .steps li{font-size:0}
+  .steps li .dot{font-size:12px}
+  .steps li.now{font-size:12px}
+}
 </style>
 </head>
 <body>
@@ -359,7 +380,6 @@ function reviewPanel(q, r) {
     ${ex.length ? `<div class="note warn"><b>${ex.length} item${ex.length === 1 ? "" : "s"} could not be priced</b> and will be listed on the quote as not included:<ul>${ex.map(e => `<li>${esc(e.item.replace(/_/g," "))}: ${esc(e.reason)} (${e.lines} line${e.lines === 1 ? "" : "s"}${e.examples.length ? ", e.g. " + esc(e.examples.join(", ")) : ""})</li>`).join("")}</ul></div>` : `<div class="note ok">Every line is priced.</div>`}
     ${att.length ? `<div class="note warn"><b>Check before approving</b><ul>${att.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>` : ""}
     ${priceTable(q, r, items, fixed)}
-    <details style="margin-top:12px"><summary>Files read (${(r.runs||[]).length})</summary><ul>${(r.runs||[]).map(x => `<li>${esc(x.source)}: ${x.ok ? `${x.parts} part lines, ${x.pieces} pieces` : `<span style="color:var(--bad)">not read: ${esc(x.error)}</span>`}</li>`).join("")}</ul></details>
     <details style="margin-top:6px"><summary>History (${(q.history||[]).length})</summary><table style="margin-top:6px"><tbody>
       ${(q.history||[]).slice().reverse().map(h => `<tr><td class="muted" style="white-space:nowrap">${esc(new Date(h.at).toLocaleString(undefined,{dateStyle:"short",timeStyle:"short"}))}</td><td>${esc(h.what)}</td><td class="muted">${esc(h.by || "")}</td></tr>`).join("")}
     </tbody></table></details>
@@ -369,6 +389,7 @@ function reviewPanel(q, r) {
       <a class="btn link" href="/quotes/${esc(q.number)}/files/bill_of_work.csv">Bill of work</a>
       ${!fixed ? `<a class="btn link" href="/quotes/${esc(q.number)}/quote.html" target="_blank" rel="noopener">Preview quote</a>` : ""}</div>
   </div>
+  ${filesCard(q, r)}
   ${notesCard(q, r, fixed)}
   ${bomCard(q, r, fixed)}
   ${approvePanel(q, ex)}
@@ -412,6 +433,80 @@ function priceTable(q, r, items, fixed) {
     <div id="terr" class="err" role="alert"></div>
     <div class="row" style="margin-top:10px"><button class="btn primary" type="submit">Apply to price</button><span class="why" id="tok" role="status"></span></div>`}
   </form>`;
+}
+
+function filesCard(q, r) {
+  const runs = r.runs || [];
+  return `<div class="card"><h2>Files</h2>
+    <table class="files-t"><thead><tr><th>File</th><th>Read</th><th class="n">Part lines</th><th class="n">Pieces</th><th></th></tr></thead><tbody>
+    ${runs.map((x, i) => `<tr><td>${esc(x.source)}</td>
+      <td>${x.ok ? '<span class="chip APPROVED">Read</span>' : `<span class="chip FAILED">Not read</span><div class="muted" style="font-size:12px">${esc(x.error)}</div>`}</td>
+      <td class="n">${x.ok ? esc(x.parts) : ""}</td><td class="n">${x.ok ? esc(x.pieces) : ""}</td>
+      <td>${x.ok ? `<button class="btn link" type="button" data-detail="${i}" aria-label="Details for ${esc(x.source)}">Details &amp; BOM</button>` : ""}</td></tr>`).join("")}
+    </tbody></table></div>`;
+}
+
+let detailState = null;
+async function showDetails(q, index) {
+  stopPoll();
+  try { detailState = {list: await api(`/api/quotes/${q.number}/details`), index, view: "overlay"}; }
+  catch (err) { alert(err.message); return; }
+  renderDetails(); $("#main").scrollTop = 0;
+}
+function renderDetails() {
+  const q = current, L = detailState.list, d = L[detailState.index];
+  if (!d.has_overlay && detailState.view === "overlay") detailState.view = "sheet";
+  const tb = Object.entries(d.title_block || {});
+  const COLS = [["drawing","Drawing"],["mark","Mark"],["line","Line"],["description","Description"],["profile","Profile"],["grade","Grade"],
+    ["qty_total","Qty"],["length_mm","Length mm"],["kg_each","kg each"],["kg_total","kg total"],["holes_by_diameter","Holes (dia x no.)"],
+    ["copes_notches_total","Copes"],["weld_size","Weld"],["weld_mm","Weld mm"],["release","Release"],["note","Note"]];
+  const issues = d.issues || [], conflicts = d.conflicts || [];
+  $("#main").innerHTML = `
+  <div class="card" style="max-width:none">
+    <div class="row" style="justify-content:space-between">
+      <div><h1>${esc(q.number)} · ${esc(d.source)}</h1>
+        <div class="muted">${d.ok ? `${esc(d.parts)} part lines, ${esc(d.pieces)} pieces` : "Not read: " + esc(d.error)}
+        ${d.scale ? ` · scale ${d.scale.resolved ? "resolved" : "<b>not resolved</b>"}` : ""}${d.views.length ? ` · views: ${esc(d.views.join(", "))}` : ""}</div></div>
+      <div class="row">
+        <button class="btn" type="button" id="dprev" ${detailState.index ? "" : "disabled"} aria-label="Previous file">&larr; Previous</button>
+        <span class="muted">${detailState.index + 1} of ${L.length}</span>
+        <button class="btn" type="button" id="dnext" ${detailState.index < L.length - 1 ? "" : "disabled"} aria-label="Next file">Next &rarr;</button>
+        <button class="btn" type="button" id="dback">Back to the price</button></div>
+    </div>
+  </div>
+  <div class="detail-grid">
+    ${(d.has_sheet || d.has_overlay) ? `<div class="card" style="max-width:none">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Sheet</h2>
+        <div class="row" role="group" aria-label="Picture">
+          ${d.has_overlay ? `<button class="btn ${detailState.view === "overlay" ? "primary" : ""}" type="button" data-view="overlay" aria-pressed="${detailState.view === "overlay"}">What was read</button>` : ""}
+          ${d.has_sheet ? `<button class="btn ${detailState.view === "sheet" ? "primary" : ""}" type="button" data-view="sheet" aria-pressed="${detailState.view === "sheet"}">As supplied</button>` : ""}
+          <a class="btn link" href="/quotes/${esc(q.number)}/view/${d.index}/${detailState.view}.png?dpi=200" target="_blank" rel="noopener">Open large</a></div></div>
+      <img class="sheet" src="/quotes/${esc(q.number)}/view/${d.index}/${detailState.view}.png" alt="${esc(detailState.view === "overlay" ? "Sheet with what was read marked" : "Sheet as supplied")}: ${esc(d.source)}" loading="lazy">
+    </div>` : ""}
+    <div class="card" style="max-width:none">
+      ${tb.length ? `<h2>Title block</h2><table><tbody>${tb.map(([k,v]) => `<tr><td class="muted" style="width:40%">${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</tbody></table>` : ""}
+      ${Object.keys(d.summary||{}).length ? `<h2>Read</h2><table><tbody>${Object.entries(d.summary).map(([k,v]) => `<tr><td class="muted" style="width:40%">${esc(k.replace(/_/g," "))}</td><td>${esc(v)}</td></tr>`).join("")}</tbody></table>` : ""}
+      ${d.welds && Object.keys(d.welds).length ? `<h2 style="margin-top:14px">Welds</h2><ul>${Object.entries(d.welds).map(([k,w]) => `<li>${esc(k)}: ${esc(w.welds)} welds, ${esc(Math.round(w.mm||0))} mm</li>`).join("")}</ul>` : ""}
+      ${issues.length ? `<h2 style="margin-top:14px">Issues (${issues.length})</h2><ul class="issues">${issues.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      ${conflicts.length ? `<details ${conflicts.length <= 4 ? "open" : ""} style="margin-top:10px"><summary><b>Conflicts on the sheet (${conflicts.length})</b></summary><ul class="issues">${conflicts.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
+      ${!issues.length && !conflicts.length ? `<div class="note ok">No issues raised on this file.</div>` : ""}
+      ${(d.questions||[]).length ? `<details><summary>Open questions (${d.questions.length})</summary><ul>${d.questions.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
+    </div>
+  </div>
+  <div class="card" style="max-width:none">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Bill of materials from this file (${d.bom.length} line${d.bom.length === 1 ? "" : "s"})</h2>
+      ${q.status === "READY" ? `<button class="btn" type="button" id="dadjust">Adjust in the bill of materials</button>` : ""}</div>
+    <div class="muted" style="font-size:12px;margin:4px 0 8px">As it stands now, with any adjustments: changed cells are shaded, removed lines struck through.</div>
+    <div class="bomwrap"><table class="bom"><thead><tr>${COLS.map(([, h]) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>
+    ${d.bom.map(r => `<tr class="${r._removed ? "gone" : ""}">${COLS.map(([k]) => `<td class="${(r._changed||[]).includes(k) ? "chg" : ""}">${esc(r[k] ?? "")}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${COLS.length}" class="muted">No lines.</td></tr>`}
+    </tbody></table></div>
+  </div>`;
+  $("#dback").addEventListener("click", () => render());
+  $("#dprev").addEventListener("click", () => { detailState.index--; renderDetails(); });
+  $("#dnext").addEventListener("click", () => { detailState.index++; renderDetails(); });
+  $("#main").querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { detailState.view = b.dataset.view; renderDetails(); }));
+  const adj = $("#dadjust");
+  if (adj) adj.addEventListener("click", async () => { await showBom(q); const m = d.bom[0]; if (m) { bomState.filter = m.drawing; renderBom(); } });
 }
 
 function notesCard(q, r, fixed) {
@@ -508,6 +603,7 @@ function wire(q) {
         notes: {customer: $("#n-cust").value, internal: $("#n-int").value, items}});
       render(); $("#nok").textContent = "Saved."; say("Notes saved."); }
     catch (err) { $("#nerr").textContent = err.message; } });
+  $("#main").querySelectorAll("[data-detail]").forEach(b => b.addEventListener("click", () => showDetails(q, Number(b.dataset.detail))));
   const bo = $("#bomopen"); if (bo) bo.addEventListener("click", () => showBom(q));
   const gb = $("#gobrand"); if (gb) gb.addEventListener("click", showBrand);
   const ed = $("#edit"); if (ed) ed.addEventListener("click", () => { current.editing = true; render(); });
