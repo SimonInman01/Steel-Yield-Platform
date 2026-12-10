@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Steel Yield Quotes</title>
+<style>
+:root{--bg:#f3f5f7;--panel:#fff;--ink:#17202a;--muted:#5d6b78;--line:#dde3e8;--soft:#eef2f5;
+--brand:#1c2733;--brand2:#27384a;--accent:#e8a33d;--blue:#2f6f9f;--blue-soft:#e4eef6;
+--ok:#1f8a4c;--ok-soft:#e3f4ea;--warn:#8a5a14;--warn-soft:#fbf1dd;--bad:#c0392b;--bad-soft:#fbe7e4;
+--radius:10px;--shadow:0 1px 2px rgba(16,24,32,.06),0 4px 14px rgba(16,24,32,.05)}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+header.top{background:var(--brand);color:#fff;display:flex;align-items:center;gap:16px;padding:10px 20px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;font-size:16px}
+.logo svg{width:28px;height:28px}
+.logo small{font-weight:500;color:#aab7c4;margin-left:2px}
+.app{flex:1;display:grid;grid-template-columns:300px 1fr;min-height:0}
+aside{border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+aside .head{padding:14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+aside ul{list-style:none;margin:0;padding:6px;overflow:auto;flex:1}
+aside li button{all:unset;display:block;width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;cursor:pointer}
+aside li button:hover{background:var(--soft)}
+aside li button[aria-current="true"]{background:var(--blue-soft)}
+aside li .num{font-weight:700}
+aside li .sub{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+main{overflow:auto;padding:24px 32px}
+.card{background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px 22px;margin-bottom:16px;max-width:980px}
+h1{font-size:22px;margin:0}
+h2{font-size:16px;margin:0 0 12px}
+.muted{color:var(--muted)}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input[type=text],input[type=email],input[type=search]{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+input:focus{border-color:var(--blue)}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 14px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--brand2);border-color:var(--brand2);color:#fff}
+.btn.primary:hover{background:var(--brand)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.link{border:none;background:none;color:var(--blue);padding:4px 6px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;background:var(--soft);color:var(--muted)}
+.chip.DRAFT{background:var(--soft);color:var(--muted)}
+.chip.PROCESSING{background:var(--blue-soft);color:var(--blue)}
+.chip.READY{background:var(--warn-soft);color:var(--warn)}
+.chip.FAILED{background:var(--bad-soft);color:var(--bad)}
+.chip.APPROVED{background:var(--ok-soft);color:var(--ok)}
+.chip.SENT{background:var(--brand2);color:#fff}
+.steps{display:flex;gap:0;margin:18px 0 6px;padding:0;list-style:none;max-width:980px}
+.steps li{flex:1;display:flex;align-items:center;gap:8px;color:var(--muted);font-weight:600;font-size:13px}
+.steps li .dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#fff;border:2px solid var(--line);font-size:12px}
+.steps li.done .dot{background:var(--ok);border-color:var(--ok);color:#fff}
+.steps li.now{color:var(--ink)}
+.steps li.now .dot{border-color:var(--accent);background:var(--accent);color:var(--brand)}
+.steps li:not(:last-child)::after{content:"";flex:1;height:2px;background:var(--line);margin:0 8px}
+.drop{border:2px dashed var(--line);border-radius:var(--radius);padding:26px;text-align:center;background:var(--soft)}
+.drop.over{border-color:var(--blue);background:var(--blue-soft)}
+.formats{display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+.fmt{font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;background:#fff;border:1px solid var(--line)}
+.fmt.off{color:#a9b3bc;background:var(--soft);border-style:dashed;cursor:help}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.total{font-size:30px;font-weight:700}
+.note{border-radius:8px;padding:10px 12px;margin:10px 0}
+.note.warn{background:var(--warn-soft);color:var(--warn)}
+.note.bad{background:var(--bad-soft);color:var(--bad)}
+.note.ok{background:var(--ok-soft);color:var(--ok)}
+.note ul{margin:4px 0 0 18px;padding:0}
+.files li{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.files{list-style:none;padding:0;margin:12px 0}
+.spinner{width:22px;height:22px;border:3px solid var(--blue-soft);border-top-color:var(--blue);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.why{font-size:12px;color:var(--muted);margin-left:4px}
+.err{color:var(--bad);font-weight:600;margin-top:8px}
+.sr{position:absolute;left:-9999px}
+@media (prefers-reduced-motion:reduce){.spinner{animation:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#27384a"/><path d="M7 23h18M9 17.5h14M11 12h10" stroke="#e8a33d" stroke-width="3" stroke-linecap="round"/></svg>
+    <span>Steel Yield <small>Quotes</small></span>
+  </div>
+</header>
+<div class="app">
+  <aside aria-label="Quotes">
+    <div class="head">
+      <button class="btn primary" id="new" type="button">+ New quote</button>
+      <input type="search" id="search" placeholder="Find a quote or customer" aria-label="Find a quote or customer">
+    </div>
+    <ul id="list"></ul>
+  </aside>
+  <main id="main" tabindex="-1"></main>
+</div>
+<div id="live" class="sr" aria-live="polite"></div>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = (v, cur) => { const sym = {GBP:"£",EUR:"€",USD:"$"}[cur] || ""; return sym + Number(v||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) + (sym ? "" : " " + (cur||"")); };
+const day = iso => iso ? new Date(iso).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}) : "";
+const STATUS = {DRAFT:"Draft", PROCESSING:"Pricing", READY:"Ready to approve", FAILED:"Needs attention", APPROVED:"Approved", SENT:"Sent"};
+const STEP = {DRAFT:0, FAILED:0, PROCESSING:1, READY:1, APPROVED:2, SENT:3};
+let config = {accept:[], disabled:{}}, quotes = [], current = null, poll = null;
+const operator = () => localStorage.getItem("sy.operator") || "";
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error || ("Request failed (" + r.status + ")"));
+  return body;
+}
+const post = (path, obj) => api(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(obj||{})});
+const say = msg => { $("#live").textContent = msg; };
+
+async function loadList() {
+  quotes = await api("/api/quotes");
+  renderList();
+}
+function renderList() {
+  const f = $("#search").value.trim().toLowerCase();
+  const shown = quotes.filter(q => !f || (q.number + " " + q.customer).toLowerCase().includes(f));
+  $("#list").innerHTML = shown.length ? shown.map(q => `
+    <li><button type="button" data-n="${esc(q.number)}" aria-current="${current && current.number === q.number}">
+      <div class="row" style="justify-content:space-between"><span class="num">${esc(q.number)}</span>
+      <span class="chip ${esc(q.status)}">${esc(STATUS[q.status]||q.status)}</span></div>
+      <div>${esc(q.customer)}</div>
+      <div class="sub"><span>${esc(day(q.date_quoted || q.created))}</span><span>${q.total != null ? esc(money(q.total, q.currency)) : ""}</span></div>
+    </button></li>`).join("") : `<li class="muted" style="padding:10px">${quotes.length ? "No match." : "No quotes yet."}</li>`;
+}
+$("#list").addEventListener("click", e => { const b = e.target.closest("button[data-n]"); if (b) open(b.dataset.n); });
+$("#search").addEventListener("input", renderList);
+$("#new").addEventListener("click", showNew);
+
+function showNew() {
+  current = null; stopPoll(); renderList();
+  $("#main").innerHTML = `
+  <div class="card" style="max-width:520px">
+    <h1>New quote</h1>
+    <p class="muted">The next quote number is given when you create it.</p>
+    <form id="newform" novalidate>
+      <label for="customer">Customer</label>
+      <input type="text" id="customer" required autocomplete="organization">
+      <label for="op">Your name</label>
+      <input type="text" id="op" required value="${esc(operator())}" autocomplete="name">
+      <div class="err" id="newerr" role="alert"></div>
+      <div class="row" style="margin-top:16px"><button class="btn primary" type="submit">Create quote</button></div>
+    </form>
+  </div>`;
+  $("#customer").focus();
+  $("#newform").addEventListener("submit", async e => {
+    e.preventDefault();
+    const customer = $("#customer").value.trim(), op = $("#op").value.trim();
+    if (!customer) { $("#newerr").textContent = "Enter the customer's name."; $("#customer").focus(); return; }
+    if (!op) { $("#newerr").textContent = "Enter your name."; $("#op").focus(); return; }
+    try {
+      localStorage.setItem("sy.operator", op);
+      const q = await post("/api/quotes", {customer, operator: op});
+      say(`Quote ${q.number} created for ${q.customer}.`);
+      await loadList(); open(q.number);
+    } catch (err) { $("#newerr").textContent = err.message; }
+  });
+}
+
+async function open(n) {
+  stopPoll();
+  try { current = await api("/api/quotes/" + encodeURIComponent(n)); }
+  catch (err) { $("#main").innerHTML = `<div class="card note bad">${esc(err.message)}</div>`; return; }
+  renderList(); render();
+  if (current.status === "PROCESSING") startPoll();
+}
+function startPoll() {
+  stopPoll();
+  poll = setInterval(async () => {
+    const q = await api("/api/quotes/" + current.number).catch(() => null);
+    if (!q) return;
+    if (q.status !== "PROCESSING") { stopPoll(); current = q; render(); loadList();
+      say(q.status === "READY" ? `Priced: ${money(q.result.total, q.result.currency)}.` : "Pricing needs attention."); }
+  }, 1500);
+}
+function stopPoll() { if (poll) clearInterval(poll); poll = null; }
+
+function stepper(status) {
+  const at = STEP[status] ?? 0, names = ["Load files", "Review price", "Approve", "Send quote"];
+  return `<ol class="steps" aria-label="Progress">${names.map((n, i) => {
+    const done = i < at || status === "SENT", now = i === at && status !== "SENT";
+    return `<li class="${done ? "done" : now ? "now" : ""}" ${now ? 'aria-current="step"' : ""}><span class="dot">${done ? "✓" : i + 1}</span>${n}</li>`;
+  }).join("")}</ol>`;
+}
+
+function render() {
+  const q = current, r = q.result || {};
+  let body = "";
+  if (q.status === "DRAFT" || q.status === "FAILED" || (q.status === "READY" && q.editing)) body = loadPanel(q);
+  else if (q.status === "PROCESSING") body = `<div class="card row"><div class="spinner" aria-hidden="true"></div>
+      <div><b>Reading ${q.files.length} file${q.files.length === 1 ? "" : "s"} and pricing…</b><div class="muted">Large models take up to a minute. You can open other quotes meanwhile.</div></div></div>`;
+  else body = reviewPanel(q, r);
+  $("#main").innerHTML = `
+    <div class="card"><div class="row" style="justify-content:space-between">
+      <div><h1>${esc(q.number)} · ${esc(q.customer)}</h1>
+      <div class="muted">Created ${esc(day(q.created))} by ${esc(q.operator)}${q.date_quoted ? ` · Quoted ${esc(day(q.date_quoted))} by ${esc(q.approved_by)}` : ""}</div></div>
+      <span class="chip ${esc(q.status)}">${esc(STATUS[q.status])}</span></div>
+      ${stepper(q.status)}</div>
+    ${body}`;
+  wire(q);
+}
+
+function loadPanel(q) {
+  const fmts = config.accept.map(a => `<span class="fmt">${esc(a.slice(1).toUpperCase())}</span>`).join("")
+    + Object.entries(config.disabled).map(([ext, why]) => `<span class="fmt off" title="${esc(why)}" aria-label="${esc(ext.slice(1).toUpperCase())}: not available. ${esc(why)}">${esc(ext.slice(1).toUpperCase())}</span>`).join("");
+  return `<div class="card">
+    <h2>1 · Load files</h2>
+    ${q.status === "FAILED" ? `<div class="note bad" role="alert"><b>Pricing could not finish.</b> ${esc(q.error)}<br>Check the files, then price again.</div>` : ""}
+    <div class="drop" id="drop">
+      <p style="margin:0 0 8px"><b>Drop drawings, NC1 or IFC files here</b></p>
+      <button class="btn" type="button" id="browse">Choose files…</button>
+      <input type="file" id="picker" multiple hidden accept="${esc(config.accept.join(","))}">
+      <div class="formats" aria-label="Formats">${fmts}</div>
+      <div class="muted" style="font-size:12px;margin-top:6px">A zip of NC1 files or drawings is unpacked for you.</div>
+    </div>
+    <div id="uperr" class="err" role="alert"></div>
+    <ul class="files" id="files">${q.files.map(f => `<li><span>${esc(f)}</span><button class="btn link" type="button" data-rm="${esc(f)}" aria-label="Remove ${esc(f)}">Remove</button></li>`).join("")}</ul>
+    <div class="row"><button class="btn primary" type="button" id="price" ${q.files.length ? "" : "disabled"}>Price quote</button>
+      ${q.files.length ? `<span class="why">${q.files.length} file${q.files.length === 1 ? "" : "s"} loaded</span>` : `<span class="why">Load at least one file to price</span>`}
+      ${q.status === "READY" ? `<button class="btn link" type="button" id="cancel-edit">Back to the price</button>` : ""}</div>
+  </div>`;
+}
+
+function reviewPanel(q, r) {
+  const ex = r.exclusions || [], att = r.attention || [];
+  const items = (r.items || []).filter(i => Number(i.cost) > 0 || i.unpriced_lines);
+  const fixed = q.status === "APPROVED" || q.status === "SENT";
+  return `<div class="card">
+    <div class="row" style="justify-content:space-between;align-items:flex-end">
+      <div><h2>2 · Review price</h2><div class="total">${esc(money(r.total, r.currency))}</div>
+      <div class="muted">excluding VAT · ${esc(Number(r.steel_t||0).toLocaleString())} t of steel, ${esc((r.pieces||0).toLocaleString())} pieces</div></div>
+      ${!fixed ? `<button class="btn" type="button" id="edit">Change files</button>` : ""}
+    </div>
+    ${r.rates_are_example ? `<div class="note warn" role="note"><b>These are the example rates.</b> Put your own in <code>${esc(r.rates_file)}</code> before quoting a customer, then price again.</div>` : ""}
+    ${ex.length ? `<div class="note warn"><b>${ex.length} item${ex.length === 1 ? "" : "s"} could not be priced</b> and will be listed on the quote as not included:<ul>${ex.map(e => `<li>${esc(e.item.replace(/_/g," "))}: ${esc(e.reason)} (${e.lines} line${e.lines === 1 ? "" : "s"}${e.examples.length ? ", e.g. " + esc(e.examples.join(", ")) : ""})</li>`).join("")}</ul></div>` : `<div class="note ok">Every line is priced.</div>`}
+    ${att.length ? `<div class="note warn"><b>Check before approving</b><ul>${att.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>` : ""}
+    <table><thead><tr><th>Work</th><th class="n">Quantity</th><th class="n">Amount</th></tr></thead><tbody>
+    ${items.map(i => `<tr><td>${esc(i.item.replace(/_/g," "))}${i.note ? `<div class="muted" style="font-size:12px">${esc(i.note)}</div>` : ""}</td>
+      <td class="n">${esc(Number(i.quantity||0).toLocaleString(undefined,{maximumFractionDigits:3}))} ${esc(i.unit)}</td>
+      <td class="n">${Number(i.cost) > 0 || !i.unpriced_lines ? esc(money(i.cost, r.currency)) : '<span class="muted">not included</span>'}</td></tr>`).join("")}
+    </tbody></table>
+    <details style="margin-top:12px"><summary>Files read (${(r.runs||[]).length})</summary><ul>${(r.runs||[]).map(x => `<li>${esc(x.source)}: ${x.ok ? `${x.parts} part lines, ${x.pieces} pieces` : `<span style="color:var(--bad)">not read: ${esc(x.error)}</span>`}</li>`).join("")}</ul></details>
+    <div class="row" style="margin-top:8px"><span class="muted">Download:</span>
+      <a class="btn link" href="/quotes/${esc(q.number)}/files/job_Price_Summary.csv">Price summary</a>
+      <a class="btn link" href="/quotes/${esc(q.number)}/files/job_Priced.csv">Priced lines</a>
+      <a class="btn link" href="/quotes/${esc(q.number)}/files/bill_of_work.csv">Bill of work</a></div>
+  </div>
+  ${approvePanel(q, ex)}
+  ${sendPanel(q)}`;
+}
+
+function approvePanel(q, ex) {
+  if (q.status === "APPROVED" || q.status === "SENT")
+    return `<div class="card"><h2>3 · Approve</h2><div class="note ok">Approved by ${esc(q.approved_by)} on ${esc(day(q.date_quoted))}. The price and files are now fixed.</div></div>`;
+  return `<div class="card"><h2>3 · Approve</h2>
+    <label for="apop">Approved by</label><input type="text" id="apop" value="${esc(operator() || q.operator)}" style="max-width:320px" autocomplete="name">
+    ${ex.length ? `<div class="row" style="margin-top:12px"><input type="checkbox" id="accept"><label for="accept" style="font-weight:400;margin:0">Quote with the ${ex.length} item${ex.length === 1 ? "" : "s"} above listed as not included</label></div>` : ""}
+    <div id="aperr" class="err" role="alert"></div>
+    <div class="row" style="margin-top:12px"><button class="btn primary" type="button" id="approve" ${ex.length ? "disabled" : ""}>Approve quote</button>
+    ${ex.length ? `<span class="why" id="apwhy">Tick the box to quote with exclusions</span>` : ""}</div></div>`;
+}
+
+function sendPanel(q) {
+  if (q.status !== "APPROVED" && q.status !== "SENT") return "";
+  const sent = q.status === "SENT";
+  return `<div class="card"><h2>4 · Send quote</h2>
+    ${sent ? `<div class="note ok">Sent ${esc(day(q.sent_at))}${q.email ? " to " + esc(q.email) : ""}.</div>` : ""}
+    <label for="email">Customer email <span class="muted" style="font-weight:400">(optional)</span></label>
+    <input type="email" id="email" value="${esc(q.email || "")}" style="max-width:360px" autocomplete="email">
+    <div id="snerr" class="err" role="alert"></div>
+    <div class="row" style="margin-top:12px">
+      <a class="btn" href="/quotes/${esc(q.number)}/quote.html" target="_blank" rel="noopener">Preview quote</a>
+      <button class="btn primary" type="button" id="send">${sent ? "Send again" : "Send quote"}</button></div>
+    <p class="muted" style="font-size:12px">Sending opens your email with the quote summary. Attach the quote from the preview (Print, then Save as PDF).</p></div>`;
+}
+
+function wire(q) {
+  const drop = $("#drop");
+  if (drop) {
+    const picker = $("#picker");
+    $("#browse").addEventListener("click", () => picker.click());
+    picker.addEventListener("change", () => upload([...picker.files]));
+    ["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+    ["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+    drop.addEventListener("drop", e => upload([...e.dataTransfer.files]));
+    $("#files").addEventListener("click", async e => { const b = e.target.closest("[data-rm]"); if (!b) return;
+      current = await post(`/api/quotes/${q.number}/remove`, {name: b.dataset.rm}); say(`Removed ${b.dataset.rm}.`); render(); loadList(); });
+    $("#price").addEventListener("click", async () => {
+      try { current = await post(`/api/quotes/${q.number}/price`); say("Pricing started."); render(); startPoll(); loadList(); }
+      catch (err) { $("#uperr").textContent = err.message; } });
+    const c = $("#cancel-edit"); if (c) c.addEventListener("click", () => { current.editing = false; render(); });
+  }
+  const ed = $("#edit"); if (ed) ed.addEventListener("click", () => { current.editing = true; render(); });
+  const acc = $("#accept"); if (acc) acc.addEventListener("change", () => { $("#approve").disabled = !acc.checked; $("#apwhy").textContent = acc.checked ? "" : "Tick the box to quote with exclusions"; });
+  const ap = $("#approve");
+  if (ap) ap.addEventListener("click", async () => {
+    const op = $("#apop").value.trim();
+    if (!op) { $("#aperr").textContent = "Enter your name to approve."; $("#apop").focus(); return; }
+    try { localStorage.setItem("sy.operator", op);
+      current = await post(`/api/quotes/${q.number}/approve`, {operator: op, accept_exclusions: !!(acc && acc.checked)});
+      say(`Quote ${q.number} approved.`); render(); loadList(); }
+    catch (err) { $("#aperr").textContent = err.message; } });
+  const sd = $("#send");
+  if (sd) sd.addEventListener("click", async () => {
+    const email = $("#email").value.trim();
+    try { current = await post(`/api/quotes/${q.number}/send`, {operator: operator(), email});
+      say(`Quote ${q.number} marked sent.`); render(); loadList();
+      const r = current.result;
+      const subject = `Quotation ${current.number} - ${current.customer}`;
+      const text = `Dear ${current.customer},\n\nPlease find attached our quotation ${current.number}, `
+        + `${money(r.total, r.currency)} excluding VAT, valid for 30 days.\n\nKind regards,\n${current.approved_by}\nSteel Yield`;
+      window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+    } catch (err) { $("#snerr").textContent = err.message; } });
+}
+
+async function upload(files) {
+  $("#uperr").textContent = "";
+  const errs = [];
+  for (const f of files) {
+    const ext = "." + f.name.split(".").pop().toLowerCase();
+    if (config.disabled[ext]) { errs.push(`${f.name}: ${config.disabled[ext]}`); continue; }
+    if (!config.accept.includes(ext) && ext !== ".nc") { errs.push(`${f.name} is not a PDF, NC1, IFC or zip.`); continue; }
+    say(`Loading ${f.name}…`);
+    try { current = await api(`/api/quotes/${current.number}/files?name=${encodeURIComponent(f.name)}`, {method:"POST", body:f}); }
+    catch (err) { errs.push(err.message); }
+  }
+  current.editing = current.status === "READY";
+  render(); loadList();
+  if (errs.length) { $("#uperr").innerHTML = errs.map(esc).join("<br>"); say(errs.join(" ")); }
+  else say(`${files.length} file${files.length === 1 ? "" : "s"} loaded.`);
+}
+
+(async () => {
+  config = await api("/api/config");
+  await loadList();
+  if (quotes.length) open(quotes[0].number); else showNew();
+})();
+</script>
+</body>
+</html>
