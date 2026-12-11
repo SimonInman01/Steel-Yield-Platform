@@ -370,9 +370,9 @@ def test_each_part_lists_its_features(reg):
     assert p["plate"] and p["mass_kg"] == 2.5 and p["contours"][0]["corners"] == 4
     assert {(g["kind"], g["dia"], g["count"]) for g in p["hole_groups"]} == {("ROUND", 22.0, 2), ("SLOT", 18.0, 1)}
     assert all(h["face"] == "plate" for h in p["holes"])
-    assert p["end_cuts"][0]["kind"] == "mitre/bevel"
+    assert p["end_cuts"][0]["kind"] == "bevel"
     kinds = [r["feature"] for r in feature_rows(p)]
-    assert kinds == ["hole", "hole", "hole", "contour", "end cut", "cope", "notch",
+    assert kinds == ["hole", "hole", "hole", "contour", "ends", "end cut", "cope", "notch",
                      "corner cut", "bend", "assembly weld"]
 
 
@@ -384,3 +384,22 @@ def test_features_of_a_quoted_file_and_the_csv(reg):
     assert body.splitlines()[0].startswith("file;assembly;part;profile")
     with pytest.raises(QuoteError):
         reg.features(q["number"], 7)
+
+
+def test_bevels_at_both_ends_are_named_with_their_cuts():
+    from quoting.register import end_summary, part_features
+    ev = {"raw_value": "START end leans 4.99 deg over the 298 mm depth; offset 26 printed"}
+    part = {"part_mark": "M/179", "profile": {"designation": "UB310*32", "depth_mm": 298, "width_mm": 149},
+            "end1_condition": "UNKNOWN", "end2_condition": "UNKNOWN",
+            "features": {"end_cuts": [
+                {"end": "START", "normal": [-0.996195, -0.087157, 0], "angle_deg": 4.99, "evidence": ev},
+                {"end": "FINISH", "normal": [0.996195, 0.087151, 0], "angle_deg": 4.99, "evidence": ev}]}}
+    got = part_features(part, {"assembly_mark": "RB21/2"}, [])
+    assert got["ends"]["cuts"] == 2 and got["ends"]["shape"] == "parallel"
+    assert "bevel both ends, 4.99°" in got["ends"]["text"]
+    assert (got["end1"], got["end2"]) == ("BEVEL 4.99°", "BEVEL 4.99°")
+    assert [(e["plane"], e["offset"], e["printed"]) for e in got["end_cuts"]] == [("web", 26, True)] * 2
+    # Leaning towards each other: a trapezium.
+    part["features"]["end_cuts"][1]["normal"] = [0.996195, -0.087151, 0]
+    assert part_features(part, {}, [])["ends"]["shape"] == "opposed"
+    assert end_summary([]) is None

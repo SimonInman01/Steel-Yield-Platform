@@ -62,6 +62,29 @@ class Register:
         self.rates_path = self.home / "rates.yaml"
         if not self.rates_path.exists() and EXAMPLE_RATES.exists():
             shutil.copyfile(EXAMPLE_RATES, self.rates_path)
+        from .catalogue import Catalogue
+        from .db import DB
+        from .sales import Sales
+        fresh = not (self.home / "steel_yield.db").exists()
+        self.db = DB(self.home / "steel_yield.db")
+        from .master import Master
+        self.master = Master(self.db)
+        self.catalogue = Catalogue(self.db, self.master)
+        self.sales = Sales(self.db)
+        if fresh or self.db.migrated:
+            self.import_all()
+
+    def import_all(self) -> int:
+        """Bring every quote folder into the database (done once, on first use)."""
+        n = 0
+        for p in sorted(self.home.iterdir()):
+            if (p / "quote.json").is_file():
+                q = self._load(p)
+                if q.get("customer"):
+                    self.sales.ensure_customer(q["customer"])
+                self.db.sync_quote(q, p)
+                n += 1
+        return n
 
     # -- the fabricator's own branding ------------------------------------------
     #
@@ -160,6 +183,10 @@ class Register:
         customer, operator = (customer or "").strip(), (operator or "").strip()
         if not customer:
             raise QuoteError("Enter the customer's name.")
+        cust = self.sales.ensure_customer(customer)
+        if cust["status"] == "Closed":
+            raise QuoteError(f"{cust['name']} is a closed customer; reopen them under Settings, Customers.")
+        customer = cust["name"]
         if not operator:
             raise QuoteError("Enter your name as the operator.")
         with self._lock:
@@ -168,7 +195,7 @@ class Register:
             (folder / "in").mkdir(parents=True)
             (folder / "out").mkdir()
             q = {"number": number, "customer": customer, "operator": operator,
-                 "created": now(), "status": "DRAFT", "files": [],
+                 "created": now(), "status": "DRAFT", "sales_status": "Open", "files": [],
                  "date_quoted": None, "approved_by": None, "sent_at": None,
                  "email": None, "result": None, "error": None, "history": []}
             self._log(q, "created", operator)
@@ -191,6 +218,90 @@ class Register:
         tmp = folder / "quote.json.tmp"
         tmp.write_text(json.dumps(q, indent=2), encoding="utf-8")
         tmp.replace(folder / "quote.json")
+        self.db.sync_quote(q, folder)
+
+    # -- rates ------------------------------------------------------------------------
+
+    def rates(self) -> dict:
+        """The rates file as the page edits it, with each machine's, overhead's
+        and labour rate's cost per hour worked out."""
+        import yaml
+        from src import pricing
+        data = yaml.safe_load(self.rates_path.read_text(encoding="utf-8")) or {}
+        data.setdefault("resources", {})
+        for t in ("labour", "machines", "overheads"):
+            data["resources"].setdefault(t, {})
+        hourly, problems = {}, []
+        for t in ("labour", "machines", "overheads"):
+            for k in data["resources"][t]:
+                try:
+                    hourly[f"{t}/{k}"] = round(pricing.hourly(data["resources"], t, k), 4)
+                except ValueError as exc:
+                    problems.append(str(exc))
+        try:
+            pricing.load(self.rates_path)
+        except ValueError as exc:
+            problems.append(str(exc))
+        return {"data": data, "hourly": hourly, "problems": problems, "file": str(self.rates_path),
+                "measures": {k: v[1] for k, v in pricing.MEASURES.items()},
+                "models": {k: list(v) for k, v in pricing.MODELS.items()}}
+
+    def set_rates(self, data: dict, operator: str) -> dict:
+        """Check the rates as pricing would read them, then keep them. The file
+        as it was before the first change from this page is kept beside it as
+        rates.yaml.bak (its comments are not carried into the new file)."""
+        import tempfile
+
+        import yaml
+        from src import pricing
+        if not (operator or "").strip():
+            raise QuoteError("Enter your name so the change is recorded against it.")
+        if not isinstance(data, dict) or not isinstance(data.get("items"), dict) or not data["items"]:
+            raise QuoteError("The rates need at least one item.")
+        text = yaml.safe_dump(data, sort_keys=False, allow_unicode=True)
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False, encoding="utf-8") as fh:
+            fh.write(text)
+            tmp = Path(fh.name)
+        try:
+            pricing.load(tmp)
+        except ValueError as exc:
+            raise QuoteError(str(exc)) from None
+        finally:
+            tmp.unlink(missing_ok=True)
+        with self._lock:
+            bak = self.rates_path.with_suffix(".yaml.bak")
+            if not bak.exists():
+                shutil.copyfile(self.rates_path, bak)
+            head = (f"# Steel Yield rates. Saved from Settings, Rates by {operator.strip()} on {now()}.\n"
+                    "# Rates are COST; quotes add markup. The file as it was is in rates.yaml.bak.\n")
+            tmp = self.rates_path.with_suffix(".yaml.tmp")
+            tmp.write_text(head + text, encoding="utf-8")
+            tmp.replace(self.rates_path)
+        return self.rates()
+
+    def set_sales_status(self, number: str, status: str, operator: str) -> dict:
+        """Where the quote stands with the customer. Won raises a sales order."""
+        allowed = self.db.settings()["sales_statuses"]
+        if status not in allowed:
+            raise QuoteError(f"Choose one of: {', '.join(allowed)}.")
+        if not (operator or "").strip():
+            raise QuoteError("Enter your name so the change is recorded against it.")
+        with self._lock:
+            folder = self._folder(number)
+            q = self._load(folder)
+            if status == "Won" and not q.get("result"):
+                raise QuoteError("Price the quote before marking it won.")
+            old = q.get("sales_status") or "Open"
+            q["sales_status"] = status
+            self._log(q, f"status: {old} -> {status}", operator)
+            self._save(folder, q)
+            if status == "Won":
+                so = self.sales.raise_order(number)
+                if not q.get("so_number"):
+                    q["so_number"] = so["son"]
+                    self._log(q, f"sales order {so['son']} raised", operator)
+                    self._save(folder, q)
+            return self._public(folder, q)
 
     @staticmethod
     def _log(q: dict, what: str, who: str | None = None) -> None:
@@ -210,7 +321,8 @@ class Register:
                 q = self._load(p)
                 res = q.get("result") or {}
                 out.append({k: q.get(k) for k in ("number", "customer", "operator", "created",
-                                                   "status", "date_quoted")}
+                                                   "status", "date_quoted", "sales_status",
+                                                   "so_number")}
                            | {"total": res.get("total"), "currency": res.get("currency")})
         return out
 
@@ -338,7 +450,8 @@ class Register:
     def _reprice(self, folder: Path, q: dict, runs: list[dict] | None = None) -> dict:
         return price_job(folder / "out", self.rates_path, self._adj(folder), q.get("terms"),
                          runs if runs is not None else (q.get("result") or {}).get("runs", []),
-                         self.currencies()["rates"])
+                         self.currencies()["rates"], self.catalogue,
+                         self.db.settings()["material_items"])
 
     def _adjustable(self, folder: Path, operator: str) -> dict:
         q = self._load(folder)
@@ -517,6 +630,61 @@ class Register:
                     out.append(part_features(p, a, welds.get(a.get("assembly_mark"), [])
                                              if p is main else []))
         return out
+
+    def nc_part(self, number: str, index: int, mark: str) -> dict:
+        """One part's DSTV NC1, written from what was read off the drawing, for the
+        NC viewer. The bevel angles go in the ST header (items 17-20, DSTV sign),
+        which the plain writer leaves square. Where the writer refuses (a hole with
+        no position, a section not resolved) the reason comes back instead."""
+        import tempfile
+
+        from src.fabrication_schema import Part
+        from src.nc1_writer import status_lines, write_nc1
+
+        from .db import _end_cuts
+        folder = self._folder(number)
+        runs = ((self._load(folder).get("result") or {}).get("runs") or [])
+        if not 0 <= index < len(runs):
+            raise QuoteError("No such file in this quote.")
+        rd = self._run_dir(folder, runs[index]) if runs[index]["ok"] else None
+        if not rd:
+            raise QuoteError("This file was not read.")
+        for f in sorted(rd.rglob("*_Fabrication_Features.json")):
+            doc = json.loads(f.read_text(encoding="utf-8"))
+            for a in doc.get("assemblies") or []:
+                for p in a.get("parts") or []:
+                    if p.get("part_mark") != mark:
+                        continue
+                    part = Part.model_validate(p)
+                    prof = p.get("profile") or {}
+                    ends = _end_cuts(f.parent).get((mark, str(prof.get("designation") or ""))) or {}
+                    nest = ends.get("nest") or {}
+                    view = {"mark": mark, "name": prof.get("designation"), "code": prof.get("dstv_code"),
+                            "grade": (p.get("material") or {}).get("grade"), "qty": p.get("quantity_in_project") or 1,
+                            "length": p.get("manufacturing_length_mm") or 0, "h": prof.get("depth_mm"),
+                            "b": prof.get("width_mm"), "tw": prof.get("web_thickness_mm"),
+                            "tf": prof.get("flange_thickness_mm"), "r": prof.get("fillet_radius_mm"),
+                            "kgm": prof.get("mass_per_m"), "file": f.name.replace("_Fabrication_Features.json", ""),
+                            "order": number, "tiltS": nest.get("tiltS", 0), "tiltE": nest.get("tiltE", 0),
+                            "flS": nest.get("flS", 0), "flE": nest.get("flE", 0),
+                            "plane": "flange" if (nest.get("flS") or nest.get("flE")) and not (nest.get("tiltS") or nest.get("tiltE")) else "web",
+                            "tiltSrc": "from the drawing's end cuts" if ends else ""}
+                    if prof.get("dstv_code") == "B":          # a plate: its face is as tall as it is wide
+                        view.update(h=p.get("width_mm") or prof.get("width_mm"), b=p.get("thickness_mm"),
+                                    tw=p.get("thickness_mm"), tf=p.get("thickness_mm"))
+                    try:
+                        with tempfile.TemporaryDirectory() as td:
+                            out = write_nc1(part, Path(td) / "part.nc1", order=number,
+                                            drawing=view["file"],
+                                            status_lines=status_lines(part, view["file"], None, "PREVIEW"))
+                            text = out.read_text(encoding="ascii")
+                    except (ValueError, NotImplementedError) as e:
+                        return {"part": view, "nc": None, "error": str(e)}
+                    if part.profile and part.profile.dstv_code != "B":
+                        text = _nc_header_angles(text, view)
+                    view["raw"] = text
+                    return {"part": view, "nc": text, "error": None}
+        raise QuoteError(f"No part {mark} in this file.")
 
     def features_csv(self, number: str) -> bytes:
         """One line per feature, every file in the quote."""
@@ -706,6 +874,17 @@ def _r(x, nd=1):
     return None if x is None else round(float(x), nd)
 
 
+def _nc_header_angles(text: str, view: dict) -> str:
+    """Put the end-cut angles into ST items 17-20. DSTV gives the web cut with the
+    opposite sign to the nest engine's lean (the engine reads -item 17 as tiltS)."""
+    lines = text.split("\n")
+    st = lines.index("ST")
+    first = st + 2                      # skip the ** comment after ST: item 1 follows
+    vals = [-(view["tiltS"] or 0), -(view["tiltE"] or 0), view["flS"] or 0, view["flE"] or 0]
+    for k, v in enumerate(vals):
+        lines[first + 16 + k] = f"  {v + 0.0:.3f}"
+    return "\n".join(lines)
+
 def part_features(p: dict, a: dict, welds: list) -> dict:
     """A part from the features file, cut down to what a workshop list shows."""
     f = p.get("features") or {}
@@ -736,12 +915,8 @@ def part_features(p: dict, a: dict, welds: list) -> dict:
                          "size": [_r(max(xs) - min(xs)), _r(max(ys) - min(ys))] if pts else None,
                          "area_mm2": _r(c.get("area_mm2"), 0), "closed": c.get("closed"),
                          "status": c.get("status")})
-    end_cuts = []
-    for e in f.get("end_cuts") or []:
-        ang = float(e.get("angle_deg") or 0)
-        end_cuts.append({"end": e.get("end"), "angle": _r(ang, 2),
-                         "kind": "square" if abs(ang) < 0.05 else "mitre/bevel",
-                         "source": e.get("source")})
+    end_cuts = _end_cuts(f.get("end_cuts") or [], prof)
+    ends = end_summary(end_cuts)
     return {
         "mark": p.get("part_mark"), "assembly": a.get("assembly_mark"),
         "type": p.get("part_type"), "plate": plate, "profile": prof.get("designation") or prof.get("raw_text"),
@@ -750,7 +925,9 @@ def part_features(p: dict, a: dict, welds: list) -> dict:
         "qty": p.get("quantity_in_project"), "length_mm": _r(p.get("manufacturing_length_mm")),
         "width_mm": _r(p.get("width_mm")), "thickness_mm": _r(p.get("thickness_mm")),
         "mass_kg": _r(p.get("mass_kg") if p.get("mass_kg") is not None else p.get("mass_kg_computed"), 2),
-        "end1": p.get("end1_condition"), "end2": p.get("end2_condition"),
+        "end1": _end_word(p.get("end1_condition"), end_cuts, "START"),
+        "end2": _end_word(p.get("end2_condition"), end_cuts, "FINISH"),
+        "ends": ends,
         "end_plate": p.get("end_plate_class"),
         "corner_relief": p.get("corner_relief"), "corner_relief_mm": _r(p.get("corner_relief_mm")),
         "holes": holes,
@@ -778,6 +955,63 @@ def part_features(p: dict, a: dict, welds: list) -> dict:
     }
 
 
+def _end_cuts(cuts: list, prof: dict) -> list[dict]:
+    """Each end cut as the workshop reads it: which end, the angle, the plane
+    it leans in (a skew seen in the web, cut across the flanges; or one seen
+    in plan, across the web), and how far the cut runs along the member over
+    the section - the printed offset where there is one."""
+    import math
+    out = []
+    for e in cuts:
+        ang = float(e.get("angle_deg") or 0)
+        n = e.get("normal") or [1, 0, 0]
+        ny, nz = abs(float(n[1] if len(n) > 1 else 0)), abs(float(n[2] if len(n) > 2 else 0))
+        plane = "web" if ny >= nz else "flange"
+        raw = str((e.get("evidence") or {}).get("raw_value") or "")
+        m = re.search(r"offset (\d+(?:\.\d+)?) printed", raw)
+        over = prof.get("depth_mm") if plane == "web" else prof.get("width_mm")
+        off = float(m.group(1)) if m else (over * math.tan(math.radians(ang)) if over and ang else None)
+        out.append({"end": e.get("end"), "angle": _r(ang, 2),
+                    "kind": "square" if abs(ang) < 0.05 else "bevel",
+                    "plane": None if abs(ang) < 0.05 else plane,
+                    "offset": _r(off, 1) if off else None, "over": _r(over), "printed": bool(m),
+                    "normal": [float(v) for v in n[:3]], "source": e.get("source")})
+    return out
+
+
+def end_summary(cuts: list[dict]) -> dict | None:
+    """The member's ends in one line: bevelled at one end or both, and if both,
+    whether the two cuts are parallel (a parallelogram, both leaning the same
+    way) or opposed (a trapezium). Two cuts either way - the saw is set twice."""
+    bev = [c for c in cuts if c["kind"] == "bevel"]
+    if not bev:
+        return None
+    if len(bev) == 1:
+        c = bev[0]
+        return {"cuts": 1, "both": False, "text": f"bevel at the {c['end'].lower()} end only, {c['angle']}°"
+                + (f", {c['offset']:g} mm over the {c['plane']}" if c["offset"] else "")}
+    a, b = bev[0], bev[1]
+    # Parallel cut planes have opposite outward normals.
+    na, nb = a["normal"], b["normal"]
+    dot = sum(x * y for x, y in zip(na, nb))
+    shape = "parallel (parallelogram)" if dot < -0.999 else "opposed (trapezium)" if dot < 0 else "mixed"
+    same = abs((a["angle"] or 0) - (b["angle"] or 0)) < 0.05
+    ang = f"{a['angle']}°" if same else f"{a['angle']}° / {b['angle']}°"
+    off = a["offset"] if same and a["offset"] == b["offset"] else None
+    return {"cuts": 2, "both": True, "shape": shape.split()[0],
+            "text": f"bevel both ends, {ang}, {shape}" + (f", {off:g} mm over the {a['plane']}" if off else "")}
+
+
+def _end_word(cond, cuts: list[dict], end: str):
+    """The end's condition as stated, or, where nothing was stated, its cut."""
+    if cond and cond != "UNKNOWN":
+        return cond
+    c = next((x for x in cuts if x["end"] == end), None)
+    if not c:
+        return cond
+    return "SQUARE" if c["kind"] == "square" else f"BEVEL {c['angle']}°"
+
+
 def feature_rows(p: dict) -> list[dict]:
     """The features of one part as flat rows, for the CSV."""
     rows = []
@@ -789,8 +1023,12 @@ def feature_rows(p: dict) -> list[dict]:
         rows.append({"feature": "contour" if c["outer"] else "cut-out", "id": c["id"],
                      "detail": " ".join(f"({x},{y})" for x, y in c["points"]),
                      "size_mm": "x".join(str(v) for v in c["size"] or []), "status": c["status"]})
+    if p.get("ends"):
+        rows.append({"feature": "ends", "detail": p["ends"]["text"], "size_mm": p["ends"]["cuts"]})
     for e in p["end_cuts"]:
-        rows.append({"feature": "end cut", "id": e["end"], "detail": f"{e['kind']} {e['angle']} deg"})
+        rows.append({"feature": "end cut", "id": e["end"],
+                     "detail": f"{e['kind']} {e['angle']} deg" + (f" in the {e['plane']}" if e["plane"] else ""),
+                     "size_mm": e["offset"] or ""})
     for c in p["copes"]:
         rows.append({"feature": "cope", "id": c["end"], "detail": f"{c['flange']} flange",
                      "size_mm": f"{c['length']}x{c['depth']}" + (f" R{c['radius']}" if c["radius"] else "")})
@@ -809,6 +1047,47 @@ def feature_rows(p: dict) -> list[dict]:
         rows.append({"feature": "assembly weld", "detail": " ".join(x for x in (w["what"], w["size"]) if x),
                      "size_mm": w["mm"]})
     return rows
+
+
+# -- steel from the catalogue -----------------------------------------------------------
+
+def _catalogue_steel(priced: list[dict], rows: list[dict], catalogue) -> tuple[int, list[str]]:
+    """Re-cost each part's steel from the catalogue where it holds the section
+    and grade. The quantity stays in tonnes so the steel line still adds up;
+    the rule says how it was priced (per tonne or per metre, which length)."""
+    parts = {}
+    for r in rows:
+        if r.get("line") == "PART":
+            parts.setdefault((r.get("drawing"), r.get("assembly"), r.get("mark")), r)
+    n, long = 0, []
+    for p in priced:
+        if p.get("item") != "steel" or p.get("line") != "PART":
+            continue
+        row = parts.get((p.get("drawing"), p.get("assembly"), p.get("mark")))
+        if not row:
+            continue
+        got = catalogue.price_steel(row)
+        if not got:
+            continue
+        tonnes = float(p["quantity"]) if p.get("quantity") not in ("", None) else None
+        p["cost"] = got["cost"]
+        p["rule"] = got["rule"]
+        p["rate"] = round(got["cost"] / tonnes, 4) if tonnes else got["rate"]
+        if p.get("status") == "UNPRICED" and tonnes is not None:
+            p["status"] = "PRICED"
+        if got["long"]:
+            long.append(f"{row.get('drawing')}/{row.get('mark')}")
+        n += 1
+    return n, long
+
+
+def _write_priced(priced, summ, out: Path, pricing) -> None:
+    for path, cols, data in ((out / "job_Priced.csv", pricing.COLUMNS, priced),
+                             (out / "job_Price_Summary.csv", pricing.SUMMARY_COLUMNS, summ)):
+        with path.open("w", newline="", encoding="utf-8-sig") as fh:
+            w = csv.DictWriter(fh, fieldnames=cols, delimiter=";")
+            w.writeheader()
+            w.writerows({c: r.get(c, "") for c in cols} for r in data)
 
 
 # -- the job itself -------------------------------------------------------------------
@@ -895,7 +1174,8 @@ def read_job(src: Path, out: Path) -> list[dict]:
 
 
 def price_job(out: Path, rates_path: Path, adj: dict, terms: dict | None,
-              runs: list[dict], fx: dict | None = None) -> dict:
+              runs: list[dict], fx: dict | None = None, catalogue=None,
+              material_items=("steel", "bought_in")) -> dict:
     """Lay the operator's adjustments over the bill as read, price it, apply
     markup and discount. Writes the adjusted bill and the priced lines."""
     import sys
@@ -910,8 +1190,10 @@ def price_job(out: Path, rates_path: Path, adj: dict, terms: dict | None,
     bill_of_work.write_summary(rows, out / "bill_of_work_summary.csv")
     rates = pricing.load(rates_path)
     priced = pricing.price(rows, rates)
+    from_cat, too_long = (_catalogue_steel(priced, rows, catalogue) if catalogue is not None
+                          else (0, []))
     summ = pricing.summary(priced, rates)
-    pricing.write(rows, rates, out, "job")
+    _write_priced(priced, summ, out, pricing)
     terms = terms or commercial.defaults(rates)
     base = rates.get("currency", "")
     want = (terms.get("currency") or base) if terms else base
@@ -954,7 +1236,21 @@ def price_job(out: Path, rates_path: Path, adj: dict, terms: dict | None,
     if stats["no_longer_found"]:
         attention.append(f"{stats['no_longer_found']} earlier adjustment(s) refer to lines no "
                          "longer in the files and were not applied")
+    if too_long:
+        attention.append(f"{len(too_long)} part line(s) are longer than any stock length held "
+                         f"(e.g. {', '.join(too_long[:3])}); priced without a length premium")
     example = rates_path.read_bytes() == EXAMPLE_RATES.read_bytes() if EXAMPLE_RATES.exists() else False
+    mat = set(material_items)
+    m_cost = sum(float(i.get("cost") or 0) for i in build["lines"] if i["item"] in mat)
+    m_sell = sum(float(i.get("sell") or 0) for i in build["lines"] if i["item"] in mat)
+    all_cost = sum(float(i.get("cost") or 0) for i in build["lines"])
+    all_sell = sum(float(i.get("sell") or 0) for i in build["lines"])
+    split = {"material_items": sorted(mat),
+             "material_cost": round(m_cost, 2), "processing_cost": round(all_cost - m_cost, 2),
+             "material_sell": round(m_sell, 2), "processing_sell": round(all_sell - m_sell, 2),
+             "material_percent_of_cost": round(100 * m_cost / all_cost, 1) if all_cost else None,
+             "processing_percent_of_cost": round(100 * (all_cost - m_cost) / all_cost, 1) if all_cost else None,
+             "steel_lines_from_catalogue": from_cat}
     return {
         "currency": want,
         "base_currency": base,
@@ -972,5 +1268,6 @@ def price_job(out: Path, rates_path: Path, adj: dict, terms: dict | None,
         "part_lines": len(parts),
         "rates_file": str(rates_path),
         "rates_are_example": example,
+        "split": split,
         "priced_at": now(),
     }

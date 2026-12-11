@@ -108,6 +108,7 @@ details.part>summary{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center
 details.part>summary .pm{font-weight:700;min-width:70px}
 details.part .chips{display:flex;flex-wrap:wrap;gap:4px;flex-basis:100%}
 .fchip{font-size:12px;background:#eef2f6;border-radius:999px;padding:2px 8px}
+.fchip:has(b){background:#fff1d6;border:1px solid #e8a33d}
 .pbody{padding:0 12px 12px}
 .pbody h3{font-size:13px;margin:10px 0 4px}
 .pgrid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px;align-items:start}
@@ -156,12 +157,13 @@ ul.issues li{margin:3px 0}
       <input type="search" id="search" placeholder="Find a quote or customer" aria-label="Find a quote or customer">
     </div>
     <ul id="list"></ul>
-    <div class="foot" style="display:flex;flex-direction:column;gap:8px"><button class="btn" type="button" id="brandbtn" style="width:100%">Company details &amp; logo</button>
-      <button class="btn" type="button" id="fxbtn" style="width:100%">Currencies</button></div>
   </aside>
   <main id="main" tabindex="-1"></main>
 </div>
 <div id="live" class="sr" aria-live="polite"></div>
+<script src="/static/nest_engine.js"></script>
+<script src="/static/nc_viewer.js"></script>
+<script src="/static/app2.js"></script>
 
 <script>
 "use strict";
@@ -195,19 +197,18 @@ function renderList() {
       <div class="row" style="justify-content:space-between"><span class="num">${esc(q.number)}</span>
       <span class="chip ${esc(q.status)}">${esc(STATUS[q.status]||q.status)}</span></div>
       <div>${esc(q.customer)}</div>
+      ${q.sales_status && q.sales_status !== "Open" ? `<div class="sub"><span>${esc(q.sales_status)}${q.so_number ? " · " + esc(q.so_number) : ""}</span></div>` : ""}
       <div class="sub"><span>${esc(day(q.date_quoted || q.created))}</span><span>${q.total != null ? esc(money(q.total, q.currency)) : ""}</span></div>
     </button></li>`).join("") : `<li class="muted" style="padding:10px">${quotes.length ? "No match." : "No quotes yet."}</li>`;
 }
 $("#list").addEventListener("click", e => { const b = e.target.closest("button[data-n]"); if (b) open(b.dataset.n); });
 $("#search").addEventListener("input", renderList);
 $("#new").addEventListener("click", showNew);
-$("#brandbtn").addEventListener("click", showBrand);
-$("#fxbtn").addEventListener("click", showFx);
 
 function showFx() {
-  current = null; stopPoll(); renderList();
+  SY2.nav("settings"); current = null; stopPoll(); renderList();
   const rows = Object.entries(fx.rates);
-  $("#main").innerHTML = `
+  $("#main").innerHTML = SY2.tabbar("currencies") + `
   <div class="card" style="max-width:720px">
     <h1>Currencies</h1>
     <p class="muted">Your rates are in <b>${esc(fx.base)}</b>. To quote in another currency, keep its conversion rate here.
@@ -236,9 +237,9 @@ function showFx() {
 }
 
 function showBrand() {
-  current = null; stopPoll(); renderList();
+  SY2.nav("settings"); current = null; stopPoll(); renderList();
   const b = brand, v = k => esc(b[k] || "");
-  $("#main").innerHTML = `
+  $("#main").innerHTML = SY2.tabbar("company") + `
   <div class="card" style="max-width:720px">
     <h1>Company details &amp; logo</h1>
     <p class="muted">These head every quote you send. Steel Yield appears only as a small mark in the footer.
@@ -288,9 +289,9 @@ function showBrand() {
 }
 
 function showNew() {
-  current = null; stopPoll(); renderList();
+  SY2.nav("quotes"); current = null; stopPoll(); renderList();
   $("#main").innerHTML = `
-  <div class="card" style="max-width:520px">
+  ${SY2.backToQuotes()}<div class="card" style="max-width:520px">
     <h1>New quote</h1>
     <p class="muted">The next quote number is given when you create it.</p>
     <form id="newform" novalidate>
@@ -318,6 +319,7 @@ function showNew() {
 }
 
 async function open(n) {
+  SY2.nav("quotes");
   stopPoll();
   try { current = await api("/api/quotes/" + encodeURIComponent(n)); }
   catch (err) { $("#main").innerHTML = `<div class="card note bad">${esc(err.message)}</div>`; return; }
@@ -351,7 +353,8 @@ function render() {
       <div><b>Reading ${q.files.length} file${q.files.length === 1 ? "" : "s"} and pricing…</b><div class="muted">Large models take up to a minute. You can open other quotes meanwhile.</div></div></div>`;
   else body = reviewPanel(q, r);
   $("#main").innerHTML = `
-    <div class="card"><div class="row" style="justify-content:space-between">
+    ${SY2.backToQuotes()}
+    <div class="card" style="max-width:none"><div class="row" style="justify-content:space-between">
       <div><h1>${esc(q.number)} · ${esc(q.customer)}</h1>
       <div class="muted">Created ${esc(day(q.created))} by ${esc(q.operator)}${q.date_quoted ? ` · Quoted ${esc(day(q.date_quoted))} by ${esc(q.approved_by)}` : ""}</div></div>
       <span class="chip ${esc(q.status)}">${esc(STATUS[q.status])}</span></div>
@@ -405,6 +408,7 @@ function reviewPanel(q, r) {
       <a class="btn link" href="/quotes/${esc(q.number)}/files/bill_of_work.csv">Bill of work</a>
       ${!fixed ? `<a class="btn link" href="/quotes/${esc(q.number)}/quote.html" target="_blank" rel="noopener">Preview quote</a>` : ""}</div>
   </div>
+  ${SY2.salesCard(q, r)}
   ${filesCard(q, r)}
   ${notesCard(q, r, fixed)}
   ${bomCard(q, r, fixed)}
@@ -542,6 +546,36 @@ async function loadFeatures(q, index) {
   el.classList.remove("muted");
   el.innerHTML = parts.length ? featureSummary(parts) + parts.map((p, i) => partBlock(p, parts.length <= 4)).join("")
                               : `<span class="muted">No parts.</span>`;
+  el.querySelectorAll("[data-nc]").forEach(b => b.addEventListener("click", () => showNc(q, index, b.dataset.nc, b)));
+}
+/* The NC viewer: the part's DSTV NC1, written from the drawing, drawn face by face as the bevel nest app draws it. */
+async function showNc(q, index, mark, opener) {
+  let dlg = $("#ncdlg");
+  if (!dlg) {
+    dlg = document.createElement("dialog"); dlg.id = "ncdlg"; dlg.setAttribute("aria-labelledby", "ncdlg-h");
+    dlg.style.cssText = "width:min(980px,96vw);max-height:92vh;border:1px solid var(--line);border-radius:12px;padding:0";
+    document.body.appendChild(dlg);
+    const st = document.createElement("style"); st.textContent = NCV_CSS + "#ncdlg::backdrop{background:rgba(20,30,45,.45)}#ncdlg pre{font-size:11.5px;background:#f5f7fa;padding:8px;border-radius:6px;max-height:320px;overflow:auto}";
+    document.head.appendChild(st);
+    dlg.addEventListener("close", () => { if (dlg._opener) dlg._opener.focus(); });
+  }
+  dlg._opener = opener;
+  dlg.innerHTML = `<div style="padding:14px 18px"><div class="row" style="justify-content:space-between"><h2 id="ncdlg-h" style="margin:0">NC part ${esc(mark)}</h2>
+    <button class="btn" type="button" id="ncx" aria-label="Close">Close</button></div><div id="ncb" class="row" style="margin-top:10px"><div class="spinner" aria-hidden="true"></div> Writing the NC file…</div></div>`;
+  $("#ncx").addEventListener("click", () => dlg.close());
+  dlg.showModal();
+  try {
+    const r = await api(`/api/quotes/${q.number}/nc/${index}?mark=${encodeURIComponent(mark)}`);
+    const name = `${mark.replace(/[^\w.-]+/g, "_")}.nc1`;
+    $("#ncb").className = ""; $("#ncb").innerHTML = (r.error
+      ? `<div class="note warn"><b>No NC file can be written for this part yet:</b> ${esc(r.error)}.</div>` + ncViewHTML(r.part)
+      : `<div class="note warn" style="margin-bottom:8px">A preview from the drawing: not released for NC until the part is approved.</div>` + ncViewHTML(r.part)
+        + `<details style="margin-top:8px"><summary>NC1 text</summary><pre>${esc(r.nc)}</pre></details>
+        <div class="row" style="margin-top:8px"><button class="btn" type="button" id="ncdl">Download ${esc(name)}</button></div>`);
+    if (!r.error) $("#ncdl").addEventListener("click", () => {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([r.nc.replace(/\n/g, "\r\n")], {type: "text/plain"}));
+      a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
+  } catch (err) { $("#ncb").innerHTML = `<div class="note warn">${esc(err.message)}</div>`; }
 }
 
 const n1 = v => v == null || v === "" ? "–" : esc(v);
@@ -551,9 +585,10 @@ function holeLabel(g) {
 function featureSummary(parts) {
   const t = k => parts.reduce((a, p) => a + (p[k] || []).length * (p.qty || 1), 0);
   const cuts = parts.reduce((a, p) => a + p.end_cuts.filter(e => e.kind !== "square").length * (p.qty || 1), 0);
+  const both = parts.reduce((a, p) => a + (p.ends && p.ends.both ? (p.qty || 1) : 0), 0);
   return `<div class="featsum">${parts.length} part mark${parts.length === 1 ? "" : "s"} ·
     holes ${t("holes")} · copes ${t("copes")} · notches ${t("notches")} · corner cuts ${t("corner_cuts")} ·
-    mitre/bevel ends ${cuts} · bends ${t("bends")} <span class="muted">(totals across all pieces)</span></div>`;
+    bevel cuts ${cuts}${both ? ` (${both} piece${both === 1 ? "" : "s"} bevelled both ends)` : ""} · bends ${t("bends")} <span class="muted">(totals across all pieces)</span></div>`;
 }
 function chips(p) {
   const c = [];
@@ -561,7 +596,7 @@ function chips(p) {
   const outer = p.contours.find(x => x.outer), inner = p.contours.filter(x => !x.outer);
   if (outer && outer.corners > 4) c.push(`shaped outline (${outer.corners} corners)`);
   if (inner.length) c.push(`${inner.length} cut-out${inner.length > 1 ? "s" : ""}`);
-  p.end_cuts.filter(e => e.kind !== "square").forEach(e => c.push(`${esc(e.end.toLowerCase())} end ${esc(e.angle)}°`));
+  if (p.ends) c.unshift(`<b>${p.ends.both ? "⧄ " : ""}${esc(p.ends.text)} · ${p.ends.cuts} cut${p.ends.cuts > 1 ? "s" : ""}</b>`);
   if (p.copes.length) c.push(`${p.copes.length} cope${p.copes.length > 1 ? "s" : ""}`);
   if (p.notches.length) c.push(`${p.notches.length} notch${p.notches.length > 1 ? "es" : ""}`);
   if (p.corner_cuts.length) c.push(`${p.corner_cuts.length} corner cut${p.corner_cuts.length > 1 ? "s" : ""}`);
@@ -596,7 +631,8 @@ function partBlock(p, open) {
   if (p.contours.length) sec.push(`<h3>Outline and cut-outs</h3>` + tbl(["ID","Kind","Size mm","Corners","Area mm²","Points (mm)"],
     p.contours.map(c => [c.id, c.outer ? "outline" : "cut-out", c.size ? c.size.join(" × ") : null, c.corners, c.area_mm2,
       c.points.slice(0, 12).map(q => `(${q[0]}, ${q[1]})`).join(" ") + (c.points.length > 12 ? " …" : "")])));
-  if (p.end_cuts.length) sec.push(`<h3>End cuts</h3>` + tbl(["End","Cut","Angle °","From"], p.end_cuts.map(e => [e.end, e.kind, e.angle, e.source])));
+  if (p.end_cuts.length) sec.push(`<h3>End cuts${p.ends ? ` · ${esc(p.ends.text)}` : ""}</h3>` + tbl(["End","Cut","Angle °","Leans in the","Offset mm","Over mm","Offset from","Read from"],
+    p.end_cuts.map(e => [e.end, e.kind, e.angle, e.plane, e.offset, e.over, e.offset == null ? null : e.printed ? "printed" : "angle × section", e.source])));
   if (p.copes.length) sec.push(`<h3>Copes</h3>` + tbl(["End","Flange","Length mm","Depth mm","Radius mm"], p.copes.map(c => [c.end, c.flange, c.length, c.depth, c.radius])));
   if (p.notches.length) sec.push(`<h3>Notches</h3>` + tbl(["Edge","Face","From mm","Length mm","Depth mm","Radius mm"], p.notches.map(n => [n.edge, n.face, n.start, n.length, n.depth, n.radius])));
   if (p.corner_cuts.length) sec.push(`<h3>Corner cuts</h3>` + tbl(["End","Corner","Kind","Along mm","Across mm","Radius mm"], p.corner_cuts.map(c => [c.end, c.corner, (c.kind||"").toLowerCase(), c.along, c.across, c.radius])));
@@ -613,6 +649,7 @@ function partBlock(p, open) {
     <div class="pbody">
       <div class="muted" style="font-size:12px;margin-bottom:6px">${esc((p.type||"").toLowerCase().replace(/_/g, " "))}${p.assembly && p.assembly !== p.mark ? " in assembly " + esc(p.assembly) : ""}${extra ? " · " + extra : ""}
         · geometry ${esc((p.geometry||"").toLowerCase().replace(/_/g, " "))} · ${esc(p.release)}</div>
+      <div class="row" style="margin-bottom:6px"><button class="btn" type="button" data-nc="${esc(p.mark)}">View NC part</button></div>
       <div class="pgrid"><div>${sec.join("") || `<div class="muted">Nothing is cut into this part beyond its length, as far as the drawing shows.</div>`}</div>
         <div>${plateSketch(p)}</div></div>
       ${p.blocks.length ? `<details style="margin-top:6px"><summary class="muted">Why it is not released for NC (${p.blocks.length})</summary><ul class="issues">${p.blocks.map(b => `<li>${esc(b)}</li>`).join("")}</ul></details>` : ""}
@@ -679,6 +716,7 @@ function sendPanel(q) {
 }
 
 function wire(q) {
+  SY2.wireSales(q);
   const drop = $("#drop");
   if (drop) {
     const picker = $("#picker");
@@ -742,6 +780,14 @@ function wire(q) {
 const BOMCOLS = [["drawing","Drawing"],["mark","Mark"],["line","Line"],["description","Description",1],["profile","Profile",1],
   ["grade","Grade",1],["qty_total","Qty",1],["length_mm","Length mm",1],["kg_each","kg each",1],["kg_total","kg total"],
   ["holes_by_diameter","Holes per piece (dia x no.)",1],["weld_size","Weld",1],["weld_mm","Weld mm",1],["note","Note (internal)",1]];
+const BOMEXTRA = [["assembly","Assembly"],["width_mm","Width mm"],["thickness_mm","Thickness mm"],["kg_per_m","kg/m"],
+  ["paint_m2_each","Paint m² each"],["slots_total","Slots"],["copes_notches_total","Copes"],["release","Release"]];
+/* The columns chosen under Settings, Bill of works; mark and line always show. */
+function bomCols() {
+  const want = new Set((SY2.S.bill_columns || []).concat(["mark", "line"]));
+  const all = BOMCOLS.concat(BOMEXTRA).filter(([k]) => want.has(k));
+  return all.length > 2 ? all : BOMCOLS;
+}
 let bomState = null;
 async function showBom(q) {
   stopPoll();
@@ -752,7 +798,7 @@ async function showBom(q) {
 function renderBom() {
   const q = current, b = bomState, fixed = q.status !== "READY";
   const f = b.filter.toLowerCase();
-  const rows = b.rows.filter(r => !f || BOMCOLS.some(([k]) => String(r[k]||"").toLowerCase().includes(f)));
+  const rows = b.rows.filter(r => !f || bomCols().some(([k]) => String(r[k]||"").toLowerCase().includes(f)));
   const shown = rows.slice(0, 300), np = Object.keys(b.pending).length;
   const cell = (r, k, edit) => {
     const v = b.pending[r._id]?.[k] ?? r[k] ?? "", chg = (r._changed||[]).includes(k) || b.pending[r._id]?.[k] !== undefined;
@@ -771,8 +817,8 @@ function renderBom() {
       ${!fixed ? `<span style="flex:1"></span><button class="btn primary" type="button" id="bomsave" ${np ? "" : "disabled"}>Save ${np ? np + " line change" + (np === 1 ? "" : "s") + " and re-price" : "changes"}</button>` : ""}
     </div>
     <div id="bomerr" class="err" role="alert"></div>
-    <div class="bomwrap"><table class="bom"><thead><tr>${BOMCOLS.map(([, h]) => `<th>${esc(h)}</th>`).join("")}<th></th></tr></thead><tbody>
-    ${shown.map(r => `<tr class="${r._removed ? "gone" : r._added ? "added" : ""}">${BOMCOLS.map(([k,, e]) => cell(r, k, e)).join("")}
+    <div class="bomwrap"><table class="bom"><thead><tr>${bomCols().map(([, h]) => `<th>${esc(h)}</th>`).join("")}<th></th></tr></thead><tbody>
+    ${shown.map(r => `<tr class="${r._removed ? "gone" : r._added ? "added" : ""}">${bomCols().map(([k,, e]) => cell(r, k, e)).join("")}
       <td>${fixed ? "" : r._removed ? `<button class="btn link" type="button" data-restore="${esc(r._id)}">Restore</button>`
         : `${(r._changed||[]).length && !r._added ? `<button class="btn link" type="button" data-undo="${esc(r._id)}">Undo</button>` : ""}<button class="btn link" type="button" data-del="${esc(r._id)}" aria-label="Remove ${esc(r.mark || r.description)}">Remove</button>`}</td></tr>`).join("")}
     </tbody></table></div>
@@ -847,11 +893,13 @@ async function upload(files) {
 }
 
 (async () => {
+  SY2.header();
+  await SY2.load().catch(() => null);
   config = await api("/api/config");
   brand = await api("/api/branding");
   fx = await api("/api/currencies");
   await loadList();
-  if (quotes.length) open(quotes[0].number); else showNew();
+  SY2.quotesPage();
 })();
 </script>
 </body>

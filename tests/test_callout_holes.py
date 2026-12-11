@@ -74,7 +74,12 @@ def test_the_drioun_sheets_as_drawn():
         [(1176, 20), (1176, 70), (1356, 20), (1356, 70)]
     assert rep["stated"] == 8
 
-    # M/179: both ends skewed 26 over 298, as printed.
+    # M/179: both ends skewed 26 over 298, as printed. Its three holes run
+    # down the skew; the middle one's station is not printed, and lies halfway
+    # along the line between the two that are.
     main, idx = read("p07")
+    holes, rep = holes_from_callouts(main, idx)
+    assert sorted((h.x_mm, h.y_mm) for h in holes) == [(430, 239), (438, 149), (446, 59)]
+    assert rep["unplaced"] == 0
     cuts, _ = skewed_ends(main, idx)
     assert [(c.end, c.angle_deg) for c in cuts] == [("START", 4.99), ("FINISH", 4.99)]

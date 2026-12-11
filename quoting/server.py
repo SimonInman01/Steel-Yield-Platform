@@ -22,7 +22,54 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from quoting.catalogue import CatalogueError  # noqa: E402
+from quoting.master import MasterError  # noqa: E402
 from quoting.register import QuoteError, Register, _disabled  # noqa: E402
+from quoting.sales import SalesError  # noqa: E402
+
+FIXED_SALES = ["Open", "Awaiting approval", "Won", "Closed"]
+DENOMINATORS = (2, 4, 8, 16, 32, 64)
+
+
+def check_setting(reg: Register, key: str, value):
+    """A setting as the page sends it, checked before it is kept."""
+    if key == "units":
+        if value.get("system") not in ("ISO", "imperial"):
+            raise QuoteError("Units are ISO (metric) or imperial.")
+        if int(value.get("denominator") or 16) not in DENOMINATORS:
+            raise QuoteError("Round inches to 1/2, 1/4, 1/8, 1/16, 1/32 or 1/64.")
+        return {"system": value["system"], "denominator": int(value.get("denominator") or 16)}
+    if key in ("sales_statuses", "order_statuses", "live_order_statuses"):
+        vals = [str(v).strip() for v in value if str(v).strip()]
+        if len(set(v.lower() for v in vals)) != len(vals):
+            raise QuoteError("Each status once only.")
+        if key == "sales_statuses" and not all(f in vals for f in FIXED_SALES):
+            raise QuoteError("Open, Awaiting approval, Won and Closed always stay; add your own beside them.")
+        if key == "live_order_statuses":
+            known = reg.db.settings()["order_statuses"]
+            if not vals or any(v not in known for v in vals):
+                raise QuoteError("Live statuses must be order statuses.")
+        return vals
+    if key == "nesting":
+        out = {}
+        for k in ("kerf_mm", "trim_mm", "min_offcut_mm"):
+            v = float(value.get(k))
+            if v < 0:
+                raise QuoteError("Nesting settings cannot be negative.")
+            out[k] = v
+        return out
+    if key == "nest_engine":
+        if not isinstance(value, dict):
+            raise QuoteError("Nesting settings are not understood.")
+        return value
+    if key in ("bill_columns", "material_items"):
+        return [str(v) for v in value]
+    if key == "region":
+        from .master import REGIONS
+        if value not in REGIONS:
+            raise QuoteError("Choose a region from the list.")
+        return value
+    raise QuoteError(f"Unknown setting {key}.")
 
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_UPLOAD = 500 * 1024 * 1024
@@ -66,8 +113,10 @@ def handler_for(reg: Register):
         def _guard(self, fn):
             try:
                 return fn()
-            except QuoteError as e:
+            except (QuoteError, CatalogueError, SalesError, MasterError) as e:
                 return self._json(400, {"error": str(e)})
+            except (ValueError, KeyError, TypeError) as e:
+                return self._json(400, {"error": f"Not understood: {e}"})
             except Exception as e:                          # noqa: BLE001
                 return self._json(500, {"error": f"Something went wrong: {type(e).__name__}: {e}"})
 
@@ -76,6 +125,41 @@ def handler_for(reg: Register):
             path = urllib.parse.unquote(u.path)
             if path in ("/", "/index.html"):
                 return self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
+            if path in ("/static/app2.js", "/static/nest_engine.js", "/static/nc_viewer.js"):
+                return self._send(200, (STATIC / path.rsplit("/", 1)[1]).read_bytes(), "text/javascript; charset=utf-8")
+            qs = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+            if path == "/api/settings":
+                return self._json(200, reg.db.settings())
+            if path == "/api/customers":
+                return self._guard(lambda: self._json(200, reg.sales.customers(qs.get("q", ""), qs.get("status", ""))))
+            m = re.fullmatch(r"/api/customers/(\d+)", path)
+            if m:
+                return self._guard(lambda: self._json(200, reg.sales.customer(int(m.group(1)))))
+            if path == "/api/search/quotes":
+                return self._guard(lambda: self._json(200, reg.sales.quotes(
+                    qs.get("customer", ""), qs.get("month", ""), qs.get("status", ""), qs.get("q", ""))))
+            if path == "/api/orders":
+                return self._guard(lambda: self._json(200, reg.sales.orders(
+                    qs.get("customer", ""), qs.get("month", ""), qs.get("son", ""), qs.get("status", ""),
+                    qs.get("batch", ""))))
+            if path == "/api/batches":
+                return self._guard(lambda: self._json(200, reg.sales.batches()))
+            if path == "/api/catalogue":
+                return self._guard(lambda: self._json(200, reg.catalogue.items(qs.get("q", ""))))
+            if path == "/api/master":
+                return self._guard(lambda: self._json(200, reg.master.status()))
+            if path == "/api/master/sections":
+                return self._guard(lambda: self._json(200, reg.master.search(qs.get("q", ""), qs.get("type", ""))))
+            if path == "/api/master/grades":
+                return self._guard(lambda: self._json(200, reg.master.grades()))
+            if path == "/catalogue.csv":
+                return self._guard(lambda: self._send(200, reg.catalogue.export_csv(), "text/csv",
+                                                      filename="Steel Yield catalogue.csv"))
+            if path == "/api/rates":
+                return self._guard(lambda: self._json(200, reg.rates()))
+            if path == "/api/rates/items":
+                return self._guard(lambda: self._json(200, list(__import__("src.pricing", fromlist=["load"])
+                                                               .load(reg.rates_path)["items"])))
             if path == "/api/config":
                 off = _disabled()
                 return self._json(200, {"accept": [e for e in (".pdf", ".dxf", ".dwg", ".nc1",
@@ -97,6 +181,10 @@ def handler_for(reg: Register):
             m = re.fullmatch(rf"/api/quotes/{NUM}/features/(\d+)", path)
             if m:
                 return self._guard(lambda: self._json(200, reg.features(m.group(1), int(m.group(2)))))
+            m = re.fullmatch(rf"/api/quotes/{NUM}/nc/(\d+)", path)
+            if m:
+                mark = qs.get("mark", "")
+                return self._guard(lambda: self._json(200, reg.nc_part(m.group(1), int(m.group(2)), mark)))
             m = re.fullmatch(rf"/quotes/{NUM}/features\.csv", path)
             if m:
                 return self._guard(lambda: self._send(200, reg.features_csv(m.group(1)), "text/csv",
@@ -149,6 +237,9 @@ def handler_for(reg: Register):
                     self._form().get("code"))))
             if path == "/api/branding/logo/remove":
                 return self._guard(lambda: self._json(200, _clean(reg.remove_logo())))
+            extra = self._extra_post(path, q)
+            if extra is not None:
+                return extra
             m = re.fullmatch(rf"/api/quotes/{NUM}/(files|remove|price|approve|send|bom|terms|notes)", path)
             if not m:
                 return self._json(404, {"error": "not found"})
@@ -173,6 +264,62 @@ def handler_for(reg: Register):
                                                        bool(f.get("accept_exclusions"))))
                 return self._json(200, reg.send(n, f.get("operator"), f.get("email")))
             return self._guard(act)
+
+        def _extra_post(self, path, q):
+            def run(fn):
+                return self._guard(lambda: self._json(200, fn(self._form())))
+            if path == "/api/settings":
+                def setting(f):
+                    key = f.get("key")
+                    reg.db.set_setting(key, check_setting(reg, key, f.get("value")))
+                    return reg.db.settings()
+                return run(setting)
+            if path == "/api/rates":
+                return run(lambda f: reg.set_rates(f.get("data"), f.get("operator")))
+            if path == "/api/customers":
+                return run(lambda f: reg.sales.save_customer(f))
+            if path == "/api/catalogue":
+                return run(lambda f: reg.catalogue.save(f))
+            if path == "/api/catalogue/remove":
+                return run(lambda f: {"removed": reg.catalogue.remove(f.get("ids") or [])})
+            if path == "/api/catalogue/bulk":
+                return run(lambda f: {"changed": reg.catalogue.bulk(
+                    f.get("ids") or [], f.get("action"), f.get("value"), f.get("premium"))})
+            if path == "/api/catalogue/seed":
+                return run(lambda f: {"added": reg.catalogue.seed_from_quotes()})
+            if path == "/api/catalogue/import/preview":
+                return run(lambda f: reg.catalogue.import_preview(f.get("csv") or ""))
+            if path == "/api/catalogue/import/apply":
+                return run(lambda f: reg.catalogue.import_apply(f.get("csv") or "", f.get("accept") or [],
+                                                               f.get("remove") or []))
+            if path in ("/api/master/sections", "/api/master/grades"):
+                def load():
+                    body = self._body()
+                    st = (reg.master.load_sections if path.endswith("sections") else reg.master.load_grades)(body)
+                    return self._json(200, {**reg.master.status(), "relinked": reg.catalogue.relink(), "loaded_now": st})
+                return self._guard(load)
+            if path == "/api/catalogue/import":
+                return self._guard(lambda: self._json(200, reg.catalogue.import_csv(self._body())))
+            m = re.fullmatch(rf"/api/quotes/{NUM}/status", path)
+            if m:
+                return run(lambda f: reg.set_sales_status(m.group(1), f.get("status"), f.get("operator")))
+            m = re.fullmatch(r"/api/orders/(SO\d+)", path)
+            if m:
+                return run(lambda f: reg.sales.set_order(m.group(1), f.get("status"), f.get("notes")))
+            if path == "/api/batches":
+                return run(lambda f: reg.sales.make_batch(f.get("name"), f.get("orders") or []))
+            if path == "/api/batches/release":
+                return run(lambda f: reg.sales.release_from_batch(f.get("son")) or {"ok": True})
+            if path == "/api/nest/parts":
+                def go(f):
+                    from quoting.nesting import nc_parts, stock_for
+                    lines, sons = reg.sales.live_lines(f.get("orders") or None,
+                                                       f.get("batch") if f.get("batch") not in ("", None) else None)
+                    parts, skipped = nc_parts(lines)
+                    return {"orders": sons, "parts": parts, "skipped": skipped,
+                            "stock": stock_for(parts, reg.catalogue)}
+                return run(go)
+            return None
 
     return Handler
 

@@ -19,6 +19,7 @@ it is left unplaced with the reason, never put somewhere it might be.
 
 from __future__ import annotations
 
+import math
 import re
 
 from .fabrication_schema import Hole, ReleaseState, SourceEvidence
@@ -279,6 +280,32 @@ def _face_of(chain, profile) -> tuple[str | None, float | None]:
     return None, None
 
 
+def _between(w: dict, placed: list[dict]) -> float | None:
+    """The station of hole ``w`` from two placed holes it lies between on one
+    straight line in the drawing, or None. It must sit on the segment joining
+    them (within ALIGN_PT of the line, strictly between its ends), and the two
+    must be at different stations, or there is nothing to read a lean from."""
+    h = w["h"]
+    best = None
+    for i, a in enumerate(placed):
+        for b in placed[i + 1:]:
+            if a["x"] == b["x"]:
+                continue
+            ax, ay, bx, by = a["h"]["x"], a["h"]["y"], b["h"]["x"], b["h"]["y"]
+            dx, dy = bx - ax, by - ay
+            seg = math.hypot(dx, dy)
+            if seg < 1e-6:
+                continue
+            t = ((h["x"] - ax) * dx + (h["y"] - ay) * dy) / seg ** 2
+            off = abs((h["x"] - ax) * dy - (h["y"] - ay) * dx) / seg
+            if not (0.05 < t < 0.95) or off > ALIGN_PT:
+                continue
+            x = a["x"] + t * (b["x"] - a["x"])
+            if best is None or seg < best[0]:
+                best = (seg, x)
+    return round(best[1], 1) if best else None
+
+
 def holes_from_callouts(main, idx) -> tuple[list[Hole], dict]:
     profile = main.profile
     length = main.manufacturing_length_mm
@@ -344,6 +371,16 @@ def holes_from_callouts(main, idx) -> tuple[list[Hole], dict]:
                          and abs(m["h"]["x"] - w["h"]["x"]) <= ALIGN_PT), None)
             if mate:
                 w["x"], w["along"] = mate["x"], mate["along"] + "_SAME_COLUMN"
+    # A hole with no station of its own, drawn on the straight line between two
+    # placed holes of its view, sits where that line puts it. Holes set out
+    # along a raked end are drawn so, and only the end holes' stations printed:
+    # M/179's middle hole, between 430 and 446, is at 438.
+    for w in work:
+        if w["x"] is not None or w["view"] is None:
+            continue
+        got = _between(w, [m for m in work if m["x"] is not None and m["view"] == w["view"]])
+        if got is not None:
+            w["x"], w["along"] = got, "BETWEEN_TWO_PRINTED_HOLES_ON_ONE_LINE"
 
     out: list[Hole] = []
     placed_by_dia: dict[float, int] = {}
@@ -368,11 +405,15 @@ def holes_from_callouts(main, idx) -> tuple[list[Hole], dict]:
                     y = round(v["span"] / 2.0 - off, 3)
                     across = "GAUGED_OFF_THE_FLANGE_CENTRELINE"
         ok = x is not None and y is not None
+        between = along == "BETWEEN_TWO_PRINTED_HOLES_ON_ONE_LINE"
+        whole = between and abs(x - round(x)) <= 0.25
         out.append(Hole(
             feature_id=f"H{len(out) + 1:03d}", kind="ROUND", diameter_mm=dia,
-            x_mm=x if ok else None, y_mm=y if ok else None, face=face,
-            coordinate_status="PRINTED_DIMENSIONS" if ok else "UNPLACED",
-            validation_status=ReleaseState.VALIDATED if ok else ReleaseState.REVIEW_REQUIRED,
+            x_mm=(round(x) if whole else x) if ok else None, y_mm=y if ok else None, face=face,
+            coordinate_status=("BETWEEN_PRINTED_HOLES" if between else "PRINTED_DIMENSIONS") if ok
+            else "UNPLACED",
+            validation_status=ReleaseState.VALIDATED if ok and (whole or not between)
+            else ReleaseState.REVIEW_REQUIRED,
             block_reason=None if ok else (along if x is None else across),
             evidence=SourceEvidence(
                 page=1, extraction_method="NATIVE_TEXT", confidence=1.0 if ok else 0.5,

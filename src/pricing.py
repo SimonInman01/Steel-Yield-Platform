@@ -17,6 +17,28 @@ here invents one. Each item in the table names the quantity it prices (its
 
 Any item may add ``min: 5`` (a minimum charge per line) and ``note``.
 
+How the unit cost is built - ``costing:`` - is one of five models, on a
+machine or by hand:
+
+machine ``flat``
+    The unit rate above, nothing more.
+machine ``rate_plus_labour``
+    The unit rate, plus the operator's time: ``minutes`` per unit at the
+    ``labour`` rate per hour, times ``operators``.
+machine ``machine_hour``
+    The machine's own hourly cost, worked out from its yearly overhead and
+    direct cost over the hours it is productive (``resources.machines``), for
+    ``minutes`` per unit, plus the operator(s) for the same time, plus the
+    unit rate if one is given (consumables: drill bits, blades, gas).
+manual ``flat``
+    The unit rate, nothing more.
+manual ``rate_plus_overhead``
+    The unit rate (the labour), plus a share of the shop's overhead and
+    direct cost for ``minutes`` per unit (``resources.overheads``).
+
+``minutes`` may be a number or a formula over the same parameters as a rate.
+With no ``costing`` an item is a flat unit rate, as before.
+
 Every priced line says which rule set its rate. A line whose rate cannot be
 found, or whose quantity is unknown (a part with no weight), is written as
 UNPRICED with the reason - never priced at zero, so a short quote shows.
@@ -70,14 +92,105 @@ def load(path: str | Path) -> dict:
             raise ValueError(f"rate {name!r}: unknown measure {m!r}; "
                              f"one of {', '.join(MEASURES)}")
         ways = [k for k in ("rate", "rates", "bands", "formula") if k in spec]
-        if len(ways) != 1:
+        cm = _costing(spec)
+        if len(ways) > 1 or (not ways and cm["model"] != "machine_hour"):
             raise ValueError(f"rate {name!r}: give exactly one of rate, rates, bands, formula")
+        _check_costing(name, cm, data.get("resources") or {})
         if ("rates" in spec or "bands" in spec) and "by" not in spec:
             raise ValueError(f"rate {name!r}: 'rates' and 'bands' need 'by'")
         if "formula" in spec:
             _check_formula(spec["formula"], name)
     data["items"] = items
     return data
+
+
+# -- cost models ----------------------------------------------------------------------
+
+MODELS = {"machine": ("flat", "rate_plus_labour", "machine_hour"),
+          "manual": ("flat", "rate_plus_overhead")}
+
+
+def _costing(spec: dict) -> dict:
+    c = dict(spec.get("costing") or {})
+    c.setdefault("kind", "machine")
+    c.setdefault("model", "flat")
+    return c
+
+
+def _check_costing(name: str, c: dict, res: dict) -> None:
+    kind, model = c["kind"], c["model"]
+    if kind not in MODELS or model not in MODELS[kind]:
+        raise ValueError(f"rate {name!r}: costing {kind}/{model} is not one of "
+                         + ", ".join(f"{k}/{m}" for k, ms in MODELS.items() for m in ms))
+    if model == "flat":
+        return
+    if c.get("minutes") in (None, ""):
+        raise ValueError(f"rate {name!r}: {model} needs minutes per unit")
+    if isinstance(c["minutes"], str):
+        _check_formula(c["minutes"], name)
+    need = {"rate_plus_labour": [("labour", "labour")],
+            "machine_hour": [("machine", "machines"), ("labour", "labour")],
+            "rate_plus_overhead": [("overhead", "overheads")]}[model]
+    for key, table in need:
+        if key == "labour" and model == "machine_hour" and not c.get("labour"):
+            continue                                   # an unmanned machine
+        if not c.get(key) or c[key] not in (res.get(table) or {}):
+            raise ValueError(f"rate {name!r}: {model} needs {key} from resources.{table}")
+        hourly(res, table, c[key])
+
+
+def hourly(res: dict, table: str, key: str) -> float:
+    """Cost per hour of a labour rate, a machine or a shop overhead."""
+    r = (res.get(table) or {}).get(key)
+    if r is None:
+        raise ValueError(f"no {table} {key!r}")
+    if table == "labour":
+        v = _f(r.get("rate_per_hour") if isinstance(r, dict) else r)
+        if v is None or v < 0:
+            raise ValueError(f"labour {key!r}: give rate_per_hour")
+        return v
+    year = (_f(r.get("overhead_per_year")) or 0) + (_f(r.get("direct_cost_per_year")) or 0)
+    hours = _f(r.get("hours_per_year"))
+    use = _f(r.get("utilisation_percent")) or 100.0
+    if not hours or hours <= 0 or use <= 0:
+        raise ValueError(f"{table} {key!r}: give hours_per_year (and utilisation_percent)")
+    return year / (hours * use / 100.0)
+
+
+def unit_cost(spec: dict, params: dict, rates: dict) -> tuple[float | None, str]:
+    """The cost of one unit under the item's cost model, and how it was made."""
+    c = _costing(spec)
+    has_rule = any(k in spec for k in ("rate", "rates", "bands", "formula"))
+    base, rule = find_rate(spec, params) if has_rule else (0.0, "")
+    if base is None:
+        return None, rule
+    if c["model"] == "flat":
+        return base, rule
+    res = rates.get("resources") or {}
+    mins = c["minutes"]
+    if isinstance(mins, str):
+        try:
+            mins = _eval(mins, params)
+        except KeyError as k:
+            return None, f"minutes formula needs {k.args[0]}, which this line does not have"
+    mins = float(mins)
+    h = mins / 60.0
+    parts = [f"{rule} {base:g}"] if has_rule and rule else []
+    total = base
+    if c["model"] in ("rate_plus_labour", "machine_hour") and c.get("labour"):
+        ops = float(c.get("operators") or 1)
+        lab = hourly(res, "labour", c["labour"])
+        total += h * lab * ops
+        parts.append(f"{c['labour']} {lab:.2f}/h x {ops:g}")
+    if c["model"] == "machine_hour":
+        mh = hourly(res, "machines", c["machine"])
+        total += h * mh
+        parts.append(f"{c['machine']} {mh:.2f}/h")
+    if c["model"] == "rate_plus_overhead":
+        oh = hourly(res, "overheads", c["overhead"])
+        total += h * oh
+        parts.append(f"{c['overhead']} overhead {oh:.2f}/h")
+    return total, f"{c['kind']} {c['model'].replace('_', ' ')}: {mins:g} min; " + " + ".join(parts)
 
 
 # -- formulas ---------------------------------------------------------------------
@@ -256,7 +369,10 @@ def price(rows: list[dict], rates: dict) -> list[dict]:
                                 note="the bill of work has no figure for this")
                     out.append(line)
                     continue
-                rate, rule = find_rate(spec, params)
+                try:
+                    rate, rule = unit_cost(spec, params, rates)
+                except ValueError as exc:
+                    rate, rule = None, str(exc)
                 if rate is None:
                     line.update(status="UNPRICED", rule=rule)
                     out.append(line)
