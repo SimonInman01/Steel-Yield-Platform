@@ -1,0 +1,36 @@
+{
+  "_source": "Australian hot-rolled sections (AS/NZS 3679.1, 300PLUS), the sizes used on the Eltham Steel DROUIN set. d, bf, tf, tw from published section tables: universal beams from the mage-engineering AU table and InfraBuild 'structural steel in housing' (180UB18.1); 200UB18.2 from the 198x99 table row (18.2 kg/m); PFCs from the Edcon Steel PFC chart. Root radii are the usual nominal values and only shape the IFC fillet; no position is read from them. Each sheet also checks the drawn depth, width and flange thickness against these.",
+  "aliases": {
+    "UB150*18": "150UB18.0", "UB180*18": "180UB18.1", "UB200*18": "200UB18.2",
+    "UB200*22": "200UB22.3", "UB200*25": "200UB25.4", "UB250*26": "250UB25.7",
+    "UB250*31": "250UB31.4", "UB310*32": "310UB32.0", "UB310*40": "310UB40.4",
+    "UB310*46": "310UB46.2", "UB360*45": "360UB44.7", "UB360*51": "360UB50.7",
+    "UB410*54": "410UB53.7", "UB460*67": "460UB67.1",
+    "PFC150*75": "150PFC", "PFC180*75": "180PFC", "PFC200*75": "200PFC",
+    "PFC230*75": "230PFC", "PFC250*90": "250PFC", "PFC300*90": "300PFC",
+    "PFC380*100": "380PFC"
+  },
+  "profiles": {
+    "150UB18.0": {"family": "UB", "d": 155, "bf": 75, "tf": 9.5, "tw": 6.0, "r": 8.0, "mass_per_m": 18.0},
+    "180UB18.1": {"family": "UB", "d": 175, "bf": 90, "tf": 8.0, "tw": 5.0, "r": 8.9, "mass_per_m": 18.1},
+    "200UB18.2": {"family": "UB", "d": 198, "bf": 99, "tf": 7.0, "tw": 4.5, "r": 11.0, "mass_per_m": 18.2},
+    "200UB22.3": {"family": "UB", "d": 202, "bf": 133, "tf": 7.0, "tw": 5.0, "r": 8.9, "mass_per_m": 22.3},
+    "200UB25.4": {"family": "UB", "d": 203, "bf": 133, "tf": 7.8, "tw": 5.8, "r": 8.9, "mass_per_m": 25.4},
+    "250UB25.7": {"family": "UB", "d": 248, "bf": 124, "tf": 8.0, "tw": 5.0, "r": 12.0, "mass_per_m": 25.7},
+    "250UB31.4": {"family": "UB", "d": 252, "bf": 146, "tf": 8.6, "tw": 6.1, "r": 8.9, "mass_per_m": 31.4},
+    "310UB32.0": {"family": "UB", "d": 298, "bf": 149, "tf": 8.0, "tw": 5.5, "r": 13.0, "mass_per_m": 32.0},
+    "310UB40.4": {"family": "UB", "d": 304, "bf": 165, "tf": 10.2, "tw": 6.1, "r": 11.4, "mass_per_m": 40.4},
+    "310UB46.2": {"family": "UB", "d": 307, "bf": 166, "tf": 11.8, "tw": 6.7, "r": 11.4, "mass_per_m": 46.2},
+    "360UB44.7": {"family": "UB", "d": 352, "bf": 171, "tf": 9.7, "tw": 6.9, "r": 11.4, "mass_per_m": 44.7},
+    "360UB50.7": {"family": "UB", "d": 356, "bf": 171, "tf": 11.5, "tw": 7.3, "r": 11.4, "mass_per_m": 50.7},
+    "410UB53.7": {"family": "UB", "d": 403, "bf": 178, "tf": 10.9, "tw": 7.6, "r": 11.4, "mass_per_m": 53.7},
+    "460UB67.1": {"family": "UB", "d": 454, "bf": 190, "tf": 12.7, "tw": 8.5, "r": 11.4, "mass_per_m": 67.1},
+    "150PFC": {"family": "PFC", "d": 150, "bf": 75, "tf": 9.5, "tw": 6.0, "r": 10.0, "mass_per_m": 17.7},
+    "180PFC": {"family": "PFC", "d": 180, "bf": 75, "tf": 11.0, "tw": 6.0, "r": 12.0, "mass_per_m": 20.9},
+    "200PFC": {"family": "PFC", "d": 200, "bf": 75, "tf": 12.0, "tw": 6.0, "r": 12.0, "mass_per_m": 22.9},
+    "230PFC": {"family": "PFC", "d": 230, "bf": 75, "tf": 12.0, "tw": 6.5, "r": 12.0, "mass_per_m": 25.1},
+    "250PFC": {"family": "PFC", "d": 250, "bf": 90, "tf": 15.0, "tw": 8.0, "r": 12.0, "mass_per_m": 35.5},
+    "300PFC": {"family": "PFC", "d": 300, "bf": 90, "tf": 16.0, "tw": 8.0, "r": 14.0, "mass_per_m": 40.1},
+    "380PFC": {"family": "PFC", "d": 380, "bf": 100, "tf": 17.5, "tw": 10.0, "r": 14.0, "mass_per_m": 55.2}
+  }
+}

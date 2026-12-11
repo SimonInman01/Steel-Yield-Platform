@@ -461,8 +461,9 @@ class FmvWriter:
         """
         cuts = getattr(part.features, "end_cuts", None) or []
         for cut in cuts:
-            nx, _ny, nz = cut.normal
-            local_normal = (0.0, float(nz), float(nx))
+            nx, ny, nz = cut.normal
+            # Profile X is member Y: a cut skewed in plan tilts the plane that way.
+            local_normal = (float(ny), float(nz), float(nx))
             # The blank was run long by "shift" at each end, so the plane sits
             # that much further along than the member coordinate it belongs to.
             local_point = (0.0, 0.0, float(cut.x_at_centre) + shift)
@@ -1072,14 +1073,23 @@ class FmvWriter:
         """
         cuts = getattr(part.features, "end_cuts", None) or []
         depth = float(part.profile.depth_mm or 0.0) if part.profile else 0.0
+        width = float(part.profile.width_mm or 0.0) if part.profile else 0.0
         if not cuts or depth <= 0:
             return (0.0, 0.0)
 
         def reach(end: str) -> float:
-            angles = [abs(c.angle_deg or 0.0) for c in cuts if c.end == end]
-            if not angles:
-                return 0.0
-            return (depth / 2.0) * math.tan(math.radians(max(angles)))
+            # How far the plane runs past where it crosses the axis, at the
+            # section's corners: a rake reaches half the depth over, a plan
+            # skew half the width.
+            out = 0.0
+            for c in cuts:
+                if c.end != end:
+                    continue
+                nx, ny, nz = c.normal
+                if abs(nx) < 1e-9:
+                    continue
+                out = max(out, (abs(nz) * depth / 2.0 + abs(ny) * width / 2.0) / abs(nx))
+            return out
 
         return (reach("START"), reach("FINISH"))
 

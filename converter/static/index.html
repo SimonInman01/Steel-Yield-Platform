@@ -29,6 +29,10 @@ button{font:inherit;color:inherit;background:none;border:1.5px solid var(--rule)
 details{border-top:1px solid var(--hair);padding:10px 0}summary{cursor:pointer;font-weight:600;min-height:32px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+.pick{display:inline-flex;align-items:stretch;gap:0}
+.pick .x,#failed .x{border:1px solid var(--rule,#ccc);background:none;color:inherit;font:inherit;font-size:12px;padding:0 7px;cursor:pointer;margin-left:-1px}
+.pick .x[data-armed]{background:#e4002b;color:#fff;border-color:#e4002b}
+.pick .x:hover,#failed .x:hover{border-color:currentColor}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -147,8 +151,13 @@ const sev=()=>S[cur].ev;
 function renderSheets(){
   const by={};S.forEach((s,i)=>(by[s.ev.drawing]??=[]).push(i));
   $('#sheets').innerHTML=Object.entries(by).map(([dw,ix])=>{
-    const e0=S[ix[0]].ev;const kind=e0.kind==='MEMBER'?'beam':'column';
-    return `<div><b>${esc(dw)} <span class="mute" style="font-weight:400">${kind}</span></b><div class="ctl">${ix.map(i=>{const e=S[i].ev;return `<button data-i="${i}" aria-pressed="${i==cur}">${esc(e.revision?'Rev '+e.revision:'unrevised')}<small>${esc(e.status.toLowerCase())}${e.current?'':' · superseded'}</small></button>`}).join('')}</div></div>`}).join('');
+    const e0=S[ix[0]].ev;const kind=e0.kind==='ASSEMBLY'?'column':'beam';
+    return `<div><b>${esc(dw)} <span class="mute" style="font-weight:400">${kind}</span></b><div class="ctl">${ix.map(i=>{const e=S[i].ev;return `<span class="pick"><button data-i="${i}" aria-pressed="${i==cur}">${esc(e.revision?'Rev '+e.revision:'unrevised')}<small>${esc(e.status.toLowerCase())}${e.current?'':' · superseded'}</small></button><button class="x" data-rm="${esc(e.source)}" title="Remove ${esc(e.source)}" aria-label="Remove ${esc(e.source)}">✕</button></span>`}).join('')}</div></div>`}).join('');
+}
+async function removeFiles(names,what){
+  status('Removing '+what+' and re-reading the rest…');
+  const q=names.map(n=>'name='+encodeURIComponent(n)).join('&');
+  const r=await fetch('/remove?'+q,{method:'POST'});await reload(null,await r.json());
 }
 function renderHead(){
   const e=sev(),st=new Set(e.parts.map(p=>p.release_state));
@@ -159,12 +168,13 @@ function renderHead(){
   else msg=`<b>Blocked: ${esc(e.status.toLowerCase())}.</b> ${e.conflicts.length?`${e.conflicts.length} open conflict${e.conflicts.length>1?'s':''} as well. `:''}The NC files are drafts, marked not to cut from.`;
   $('#state').className='state'+(e.current&&[...st].every(s=>s==='VALIDATED')?' go':'');
   $('#state').innerHTML=msg+`<div class="mute" style="font-size:13px;margin-top:4px">${esc(other.join(' · '))}</div>`;
-  const asmRow=e.bom.find(r=>r.mark&&/^(BEAM|COLUMN)S?$/.test(r.description||''));
+  const au=e.kind==='AU_MEMBER';
+  const asmRow=au?{qty_total:(e.bom[0]||{}).Qty}:e.bom.find(r=>r.mark&&/^(BEAM|COLUMN)S?$/.test(r.description||''));
   const nh=e.parts.reduce((a,p)=>a+p.holes,0);
   const pieces=e.parts.reduce((a,p)=>a+(p.per_assembly||1),0);
   const mem=e.parts[0];
   const ws=e.weld_summary;
-  const f=[[`${asmRow?.qty_total||1} off`,`${e.drawing}, ${mem.section}`],[`${pieces}`,`pieces per ${e.kind==='MEMBER'?'beam':'column'}, ${e.parts.length} marks`],[`${nh}`,'holes and slots, each tied to its printed figure'],...(ws?[[`${ws.welds}`,`weld runs, ${ws.sized_by_symbol} sized by their symbol`]]:[]),[e.kind==='MEMBER'?e.scale.ratio:[...new Set(e.views.map(v=>v.scale))].join(', '),'scale, from three kinds of evidence'],[`${e.conflicts.length}`,'open conflicts']];
+  const f=[[`${asmRow?.qty_total||1} off`,`${e.drawing}, ${mem.section}`],[`${pieces}`,`pieces per ${e.kind==='ASSEMBLY'?'column':'beam'}, ${e.parts.length} marks`],[au?`${e.holes.filter(h=>h.validated).length}/${nh}`:`${nh}`,au?'holes tied to their printed figure':'holes and slots, each tied to its printed figure'],...(au?[[`${(e.end_cuts||[]).length}`,'cut ends (rake, skew or V)']]:[]),...(ws?[[`${ws.welds}`,`weld runs, ${ws.sized_by_symbol} sized by their symbol`]]:[]),[e.kind!=='ASSEMBLY'?e.scale.ratio:[...new Set(e.views.map(v=>v.scale))].join(', '),au?`scale, from ${e.scale.evidence.join(', ').toLowerCase()}`:'scale, from three kinds of evidence'],[`${e.conflicts.length}`,'open conflicts']];
   $('#facts').innerHTML=f.map(([a,b])=>`<div><span class="fig-n">${esc(a)}</span><span>${esc(b)}</span></div>`).join('');
 }
 
@@ -216,7 +226,7 @@ function baseColour(u){return u.opening?(dark()?0x101214:0x23272c):u.weld?(dark(
 function paint(){meshes.forEach(m=>{const u=m.userData;const sel=part&&(u.weld?(u.tag||'').replace(/-\d+-W\d+$|-W\d+$/,'')===part:u.tag===part);m.material.color.set(sel&&!u.opening?0xe4002b:baseColour(u))})}
 function cam(kind){
   if(!cam3||!bbox)return;const L=bbox.mx[0]-bbox.mn[0];const far=Math.max(L*1.15,1800);
-  const endX=S[cur].ev.kind==='MEMBER'?-L/2:L/2;
+  const endX=S[cur].ev.kind!=='ASSEMBLY'?-L/2:L/2;
   const t={iso:[[far*.55,far*.32,far*.62],[0,0,0]],front:[[0,0,far*1.55],[0,0,0]],top:[[0,far*1.55,1],[0,0,0]],end:[[endX+(endX>0?-1:1)*(-900),300,700],[endX+(endX>0?-350:350),0,0]]}[kind];
   cam3.position.set(...t[0]);ctl.target.set(...t[1]);ctl.update();
   document.querySelectorAll('[data-cam]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cam===kind));
@@ -280,7 +290,7 @@ function renderNC(){
       const lo=Math.max(0,(Math.min(...holesX,nc.L)||0)-120),hi=Math.min(nc.L,(Math.max(...holesX,0)||nc.L)+120);
       const zf=nc.holes.some(q=>q.face!=='v')?nc.holes.find(q=>q.face!=='v').face:'v';
       ends=`<div class="face"><h3>Detail, ${lo.toFixed(0)}–${hi.toFixed(0)} mm, face ${zf}</h3>${faceSVG(nc,zf,lo,hi,{labels:1})}</div>`;
-      if(nc.contours.length&&s.ev.kind==='MEMBER')ends=`<div class="ends"><div class="face"><h3>Start end, first 400 mm</h3>${faceSVG(nc,'v',-20,380,{labels:1})}</div><div class="face"><h3>Finish end, last 400 mm</h3>${faceSVG(nc,'v',nc.L-380,nc.L+20,{labels:1})}</div></div>`;
+      if(nc.contours.length&&s.ev.kind!=='ASSEMBLY')ends=`<div class="ends"><div class="face"><h3>Start end, first 400 mm</h3>${faceSVG(nc,'v',-20,380,{labels:1})}</div><div class="face"><h3>Finish end, last 400 mm</h3>${faceSVG(nc,'v',nc.L-380,nc.L+20,{labels:1})}</div></div>`;
     }
     $('#ncbody').innerHTML=faces+ends;
   }
@@ -302,7 +312,14 @@ function flags(){
 }
 function renderEv(){
   const e=sev();let h=flags();
-  if(e.kind==='MEMBER'){
+  if(e.kind==='AU_MEMBER'){
+    const mm=x=>x==null?'—':(Math.abs(x-Math.round(x))<0.05?Math.round(x):(+x).toFixed(1))+' mm';
+    const faces={v:'web',o:'top flange',u:'bottom flange'};
+    h+=`<div><h3>Holes: printed station and gauge, and what the drawing measures</h3><div class="scroll"><table class="stack"><thead><tr><th>Hole</th><th>Face</th><th class="n">Station</th><th>Printed as</th><th class="n">From edge</th><th>Chain</th><th class="n">Ø</th><th>Agrees</th></tr></thead><tbody>${e.holes.map(q=>`<tr><td>${esc(q.id)}</td><td>${esc(faces[q.face]||q.face)}${q.hidden?' (behind)':''}</td><td class="n">${esc(mm(q.x??q.drawn_x))}${q.x==null?' <span class="red">drawn</span>':''}</td><td>${esc(q.x_by||'not printed')}</td><td class="n">${esc(mm(q.from_edge??q.drawn_from_edge))}${q.from_edge==null?' <span class="red">drawn</span>':''}</td><td>${esc(q.from_edge_by||'not printed')}</td><td class="n">${esc(q.diameter??'—')}</td><td>${q.validated?tick(true):'<span class="red">'+esc(q.problems.join('; '))+'</span>'}</td></tr>`).join('')}</tbody></table></div></div>`;
+    const deg=t=>(Math.atan(Math.abs(t))*180/Math.PI).toFixed(2)+'°';
+    h+=`<div><h3>Ends: cut planes read from the two views</h3><table class="stack"><thead><tr><th>End</th><th>Rake (front view)</th><th>Plan (flange view)</th><th>Half</th><th>Read from</th></tr></thead><tbody>${(e.end_cuts||[]).flatMap(c=>c.planes.map(p=>`<tr><td>${esc(c.end.toLowerCase())}</td><td>${p.a?deg(p.a):'square'}</td><td>${p.b?deg(p.b):'square'}</td><td>${esc(p.half||'whole end')}</td><td>${esc(p.a_by)}; ${esc(p.b_by)}</td></tr>`)).join('')||'<tr><td colspan="5">both ends square</td></tr>'}</tbody></table>
+    <table style="margin-top:10px"><thead><tr><th>Check</th><th class="n">Printed</th><th class="n">Found</th><th>Agrees</th></tr></thead><tbody>${e.checks.map(c=>`<tr><td>${esc(c.what)}</td><td class="n">${esc(c.printed)}</td><td class="n">${esc(c.found)}</td><td>${tick(c.ok)}</td></tr>`).join('')}</tbody></table></div>`;
+  }else if(e.kind==='MEMBER'){
     h+=`<div><h3>Holes: printed station and gauge, and what the drawing measures</h3><table class="stack"><thead><tr><th>Hole</th><th class="n">Station</th><th>Printed as</th><th class="n">Down from top</th><th>Chain</th><th class="n">Ø</th><th>Agrees</th></tr></thead><tbody>${e.holes.map(q=>`<tr><td>${esc(q.id)}</td><td class="n">${esc(val(q.x_in))}</td><td>${esc(q.x_by)}</td><td class="n">${esc(val(q.from_top_in))}</td><td>${esc(q.from_top_by)}</td><td class="n">${esc(val(q.diameter_in))}</td><td>${tick(q.validated)}</td></tr>`).join('')}</tbody></table></div>`;
     h+=`<div><h3>Copes and the view break</h3><table class="stack"><thead><tr><th>Cope end</th><th class="n">Length</th><th class="n">Depth</th><th class="n">Radius</th><th>Agrees</th></tr></thead><tbody>${e.copes.map(c=>`<tr><td>${esc(c.end.toLowerCase())}</td><td class="n">${esc(val(c.length_in))}</td><td class="n">${esc(val(c.depth_in))}</td><td class="n">${esc(val(c.drawn_radius_in))}</td><td>${tick(c.validated)}</td></tr>`).join('')}</tbody></table>
     <table style="margin-top:10px"><thead><tr><th>Check</th><th class="n">Printed</th><th class="n">Drawn</th><th>Agrees</th></tr></thead><tbody>${e.checks.map(c=>`<tr><td>${esc(c.what)}</td><td class="n">${esc(val(c.printed_in))}</td><td class="n">${esc(val(c.drawn_in))}</td><td>${tick(c.ok)}</td></tr>`).join('')}</tbody></table></div>`;
@@ -329,7 +346,13 @@ function renderEv(){
 
 function show(i,keepPart){cur=i;const e=sev();if(!keepPart||!e.parts.some(p=>p.mark===part))part=e.parts.find(p=>(p.holes||0)>0&&p.type==='PLATE')?.mark||e.parts[0].mark;
   try{location.hash='s'+i}catch(x){}renderSheets();renderHead();renderParts();build3D();renderDownloads();renderNC();renderEv();cam('iso')}
-$('#sheets').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b)show(+b.dataset.i,true)});
+$('#sheets').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.rm!=null){
+    // two clicks: the first arms it, the second removes the drawing
+    if(b.dataset.armed){removeFiles([b.dataset.rm],b.dataset.rm);return}
+    document.querySelectorAll('#sheets .x[data-armed]').forEach(x=>{delete x.dataset.armed;x.textContent='✕'});
+    b.dataset.armed='1';b.textContent='Remove?';return}
+  show(+b.dataset.i,true)});
 $('#parts').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;part=b.dataset.p;renderParts();paint();renderNC()});
 document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>cam(b.dataset.cam));
 document.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{unit=b.dataset.u;document.querySelectorAll('[data-u]').forEach(x=>x.setAttribute('aria-pressed',x===b));renderEv()});
@@ -338,8 +361,13 @@ initGL();
 function status(t){$('#upstat').textContent=t}
 function renderFailed(){
   const f=D.failed||[];
-  $('#failed').innerHTML=f.map(x=>`<p class="flag"><b>${esc(x.source)} could not be read.</b> ${esc(x.error)}</p>`).join('');
+  $('#failed').innerHTML=f.map(x=>`<p class="flag"><b>${esc(x.source)} could not be read.</b> ${esc(x.error)} <button class="x" data-rmf="${esc(x.source)}">Remove</button></p>`).join('')
+    +(f.length>1?`<p><button class="x" data-rmall="1">Remove all ${f.length} unreadable files</button></p>`:'');
 }
+$('#failed').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
+  const f=D.failed||[];
+  if(b.dataset.rmall)removeFiles(f.map(x=>x.source),f.length+' unreadable files');
+  else if(b.dataset.rmf)removeFiles([b.dataset.rmf],b.dataset.rmf)});
 async function reload(select,info){
   const r=await fetch('/data.json',{cache:'no-store'});D=await r.json();S=D.sheets;
   renderFailed();

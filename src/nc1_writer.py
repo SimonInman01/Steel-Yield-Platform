@@ -44,12 +44,77 @@ def _corner(cx: float, cy: float, r: float, a0: float, a1: float) -> list[tuple[
     return pts
 
 
+def _cut_x(part: Part, end: str, y: float, z: float) -> float:
+    """Where the steel starts (or stops) at member (y, z), with every cut
+    plane at that end applied - a V end is two planes, and the steel left is
+    on the inner side of both."""
+    L = float(part.manufacturing_length_mm)
+    xs = []
+    for c in part.features.end_cuts:
+        if c.end != end:
+            continue
+        nx, ny, nz = c.normal
+        xs.append(c.x_at_centre - (ny * y + nz * z) / nx)
+    if not xs:
+        return 0.0 if end == "START" else L
+    return max(xs) if end == "START" else min(xs)
+
+
+def _cut_web(part: Part) -> list[tuple[float, float]]:
+    d = float(part.profile.depth_mm)
+    ys = [0.0, d]
+    s0, s1 = (_cut_x(part, "START", 0.0, y - d / 2) for y in ys)
+    f0, f1 = (_cut_x(part, "FINISH", 0.0, y - d / 2) for y in ys)
+    return [(s0, 0.0), (f0, 0.0), (f1, d), (s1, d), (s0, 0.0)]
+
+
+def _cut_flange(part: Part, flange: str) -> list[tuple[float, float]]:
+    """A flange's outline with the ends cut: y across from its -Y edge."""
+    d = float(part.profile.depth_mm)
+    b = float(part.profile.width_mm)
+    z = d / 2 if flange == "TOP" else -d / 2
+    # Corners of the outline: the flange edges, the web (where a V turns) and
+    # wherever two cut planes at one end meet (a clipped corner).
+    ys = {0.0, b / 2, b}
+    for end in ("START", "FINISH"):
+        cs = [c for c in part.features.end_cuts if c.end == end]
+        for i, c1 in enumerate(cs):
+            for c2 in cs[i + 1:]:
+                # x = x0 - (ny*Y + nz*z)/nx for each; equal where Y = ...
+                a1, b1 = c1.x_at_centre - c1.normal[2] * z / c1.normal[0], -c1.normal[1] / c1.normal[0]
+                a2, b2 = c2.x_at_centre - c2.normal[2] * z / c2.normal[0], -c2.normal[1] / c2.normal[0]
+                if abs(b1 - b2) > 1e-9:
+                    Y = (a2 - a1) / (b1 - b2)
+                    if -b / 2 < Y < b / 2:
+                        ys.add(round(Y + b / 2, 4))
+    ys = sorted(ys)
+    start = [(_cut_x(part, "START", y - b / 2, z), y) for y in ys]
+    finish = [(_cut_x(part, "FINISH", y - b / 2, z), y) for y in ys]
+    pts = [start[0]] + finish + start[::-1]
+    out = []
+    for p in pts:
+        if not out or (abs(p[0] - out[-1][0]) > 1e-6 or abs(p[1] - out[-1][1]) > 1e-6):
+            out.append((round(p[0], 3), round(p[1], 3)))
+    # drop points in the middle of a straight edge
+    keep = [out[0]]
+    for i in range(1, len(out) - 1):
+        (x0, y0), (x1, y1), (x2, y2) = keep[-1], out[i], out[i + 1]
+        if abs((x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0)) > 1e-3:
+            keep.append(out[i])
+    keep.append(out[-1])
+    return keep
+
+
 def web_outline(part: Part) -> list[tuple[float, float]] | None:
     """Face v, x along the member, y up from the underside. None if uncut."""
     pr = part.profile
     L = float(part.manufacturing_length_mm)
     d = float(pr.depth_mm)
     copes = {(c.end, c.flange): c for c in part.features.cope_features}
+    if part.features.end_cuts:
+        if copes:
+            raise NotImplementedError("a cope on a member with a cut end is not written yet")
+        return _cut_web(part)
     if not copes:
         return None
     if any(f == "BOTTOM" for _, f in copes):
@@ -87,6 +152,8 @@ def flange_outline(part: Part, flange: str) -> list[tuple[float, float]] | None:
     L = float(part.manufacturing_length_mm)
     b = float(part.profile.width_mm)
     tf = float(part.profile.flange_thickness_mm or 0.0)
+    if part.features.end_cuts:
+        return _cut_flange(part, flange)
     x0, x1 = 0.0, L
     cut = False
     for c in part.features.cope_features:
@@ -100,6 +167,23 @@ def flange_outline(part: Part, flange: str) -> list[tuple[float, float]] | None:
     if not cut:
         return None
     return [(x0, 0.0), (x1, 0.0), (x1, b), (x0, b), (x0, 0.0)]
+
+
+def _header_cuts(part: Part) -> tuple[float, float, float, float]:
+    """ST's web start, web end, flange start, flange end cut angles: degrees off
+    square. A V end has no single flange angle; it is 0 here and the outer
+    contours carry the shape."""
+    out = []
+    for which in ("web", "flange"):
+        for end in ("START", "FINISH"):
+            cs = [c for c in part.features.end_cuts if c.end == end]
+            if not cs or (which == "flange" and len(cs) > 1):
+                out.append(0.0)
+                continue
+            nx, ny, nz = cs[0].normal
+            comp = nz if which == "web" else ny
+            out.append(round(math.degrees(math.atan2(abs(comp), abs(nx))), 3))
+    return out[0], out[1], out[2], out[3]
 
 
 def _paint_area_m2_per_m(part: Part) -> float:
@@ -153,8 +237,7 @@ def write_nc1(part: Part, path: str | Path, *, order: str, drawing: str, phase: 
             f"  {part.quantity_in_project or 1}", f"  {pr.designation}", f"  {pr.dstv_code}"]
     for v in (part.manufacturing_length_mm, pr.depth_mm, pr.width_mm,
               pr.flange_thickness_mm, pr.web_thickness_mm, pr.fillet_radius_mm or 0.0,
-              pr.mass_per_m or 0.0, _paint_area_m2_per_m(part),
-              0.0, 0.0, 0.0, 0.0):          # web/flange start and end cuts: square
+              pr.mass_per_m or 0.0, _paint_area_m2_per_m(part), *_header_cuts(part)):
         out.append(f"  {v:.3f}")
     out += ["  -", "  -", "  -", "  -"]       # text info lines
 

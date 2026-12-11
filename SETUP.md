@@ -182,10 +182,11 @@ The fabricator's, and not negotiable:
 
 ---
 
-## The converter app (US shop sheets)
+## The converter app (US and Australian shop sheets)
 
 For the ACY9 / KERR2 US Tekla sheets - single beams and column assemblies -
-there is a local app: drop PDFs in, get IFC and DSTV NC1 out, see each sheet in
+and the Eltham Steel Australian beam sheets (UB / PFC, metric) there is a
+local app: drop PDFs in, get IFC and DSTV NC1 out, see each sheet in
 3D with its NC programs and the evidence for every hole, slot, plate and weld.
 
 ```bash
@@ -199,6 +200,15 @@ Every drawing added is converted together, about a quarter of a second each,
 because revisions and part marks are only checked across the whole set.
 Downloads: per sheet IFC, evidence and NC register; per drawing an NC1 zip of
 its current revision; everything as one zip.
+
+A multi-page PDF - a whole drawing set issued as one file - is split into one
+drawing per page as it is added, named by page and drawing number. Each drawing
+in the list has a ✕ to remove it (click twice), and each file that could not be
+read has a Remove button. `--schema IFC4` writes IFC4 instead of IFC2X3.
+
+Beside each sheet's IFC there is `<sheet>_Unified_Intermediate.json`, the
+zonal-interpreter spec's schema. `docs/SPEC_COVERAGE.md` maps that spec,
+section by section, to what the readers do.
 
 Same conversion from the command line, without the app:
 

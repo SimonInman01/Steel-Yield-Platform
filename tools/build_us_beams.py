@@ -41,15 +41,70 @@ from src.feature_evidence import write as write_features      # noqa: E402
 from src.ifc_fmv_writer import FmvWriter                      # noqa: E402
 from src.nc1_writer import status_lines, write_nc1            # noqa: E402
 from src.nc_release import approve_for_nc, write_nc_register  # noqa: E402
-from src import us_beam_sheet, us_column_sheet               # noqa: E402
+from src import au_beam_sheet, us_beam_sheet, us_column_sheet   # noqa: E402
+
+try:
+    from tools import unified_json                          # noqa: E402
+except ImportError:                                         # packaged build
+    import unified_json                                     # noqa: E402
 
 
 class NotThisKindOfSheet(ValueError):
     pass
 
 
+def split_pages(pdf: Path, dest: Path) -> list[Path]:
+    """One drawing per page. A set issued as one PDF is many drawings, each
+    with its own number and revision, and each is read, kept or removed on
+    its own. A single-page file is returned as it is."""
+    doc = pymupdf.open(pdf)
+    if doc.page_count <= 1:
+        return [pdf]
+    dest.mkdir(parents=True, exist_ok=True)
+    out = []
+    for i, page in enumerate(doc):
+        number = _page_drawing_number(page)
+        name = f"{pdf.stem} - p{i + 1:02d}" + (f" {number}" if number else "")
+        name = re.sub(r"[^\w .\-]", "-", name)
+        one = pymupdf.open()
+        one.insert_pdf(doc, from_page=i, to_page=i)
+        one.set_metadata({**(doc.metadata or {}), "subject": f"page {i + 1} of {pdf.name}"})
+        path = dest / f"{name}.pdf"
+        one.save(path)
+        out.append(path)
+    return out
+
+
+def _page_drawing_number(page) -> str | None:
+    words = page.get_text("words")
+    for w in words:
+        if w[4] == "No." and w[1] > page.rect.height * 0.8:
+            cy = (w[1] + w[3]) / 2
+            right = sorted((x for x in words if abs((x[1] + x[3]) / 2 - cy) < 4 and w[2] < x[0] < w[2] + 90
+                            and not x[4].endswith(":")), key=lambda x: x[0])
+            if right and right[0][0] - w[2] < 15:
+                return right[0][4].replace("/", "-")
+    m = re.search(r"DRAWING\s*(?:NO\.?|NUMBER)\s*[:#]?\s*([A-Z0-9][\w/\-]*)", page.get_text(), re.I)
+    return m.group(1).replace("/", "-") if m else None
+
+
+def _safe(name: str) -> str:
+    """A drawing or part mark as a file name: 1B1/1 is a mark, not a folder."""
+    return re.sub(r"[^\w.\-]+", "-", name).strip("-") or "drawing"
+
+
 def kind_of(pdf: Path) -> str:
     page = pymupdf.open(pdf)[0]
+    if "MATERIAL LIST FOR WORKSHOP" in page.get_text():
+        rows = au_beam_sheet.material_list(page)
+        if not rows:
+            raise NotThisKindOfSheet("the material list has no row to read")
+        name, prof = au_beam_sheet.catalogue(rows[0]["SECTION"])
+        if prof is None:
+            raise NotThisKindOfSheet(f"{rows[0]['SECTION']} is not in the Australian section catalogue")
+        if len(rows) > 1:
+            raise NotThisKindOfSheet("an assembly of several parts on an Eltham sheet is not read yet")
+        return "AU_MEMBER"
     bom = us_beam_sheet.bill_of_material(page)
     rows = bom.get("rows") or []
     if not bom.get("found") or not rows:
@@ -201,7 +256,13 @@ def _evidence(d: dict) -> dict:
         "assembly_notes": asm.validation_messages,
         "nc1": d.get("nc1", []),
     }
-    if d["kind"] == "MEMBER":
+    if d["kind"] == "AU_MEMBER":
+        common.update({
+            "scale": report["scale"], "views": report["views"], "checks": report["checks"],
+            "holes": report["holes"], "end_cuts": report["end_cuts"],
+            "notes": report["notes"], "refused": report["refused"],
+            "source_page": d["pdf"].stem.rsplit(" - p", 1)[-1] if " - p" in d["pdf"].stem else None})
+    elif d["kind"] == "MEMBER":
         common.update({
             "scale": {"pt_per_in": report["scale_pt_per_in"], "ratio": report.get("scale_ratio"),
                       "anchors": report["anchors"], "kinds_agreeing": report["scale_kinds_agreeing"]},
@@ -236,13 +297,19 @@ def _evidence(d: dict) -> dict:
 def convert(pdfs: list[Path], out: Path, reviewer: str | None = None,
             schema: str = "IFC2X3") -> list[dict]:
     done, failed = [], []
+    expanded = []
     for pdf in pdfs:
+        try:
+            expanded += split_pages(pdf, out / "_pages")
+        except Exception as e:                                # noqa: BLE001
+            failed.append({"source": pdf.name, "error": f"could not open: {e}"})
+    for pdf in expanded:
         # One sheet that cannot be read is reported and the rest go on: a
         # batch that dies on its third drawing has converted nothing anyone
         # can use.
         try:
             kind = kind_of(pdf)
-            mod = us_column_sheet if kind == "ASSEMBLY" else us_beam_sheet
+            mod = {"ASSEMBLY": us_column_sheet, "AU_MEMBER": au_beam_sheet}.get(kind, us_beam_sheet)
             project, report, sheet = mod.bundle(pdf)
         except Exception as e:                                # noqa: BLE001
             msg = str(e) if isinstance(e, NotThisKindOfSheet) else f"the reader stopped: {type(e).__name__}: {e}"
@@ -311,13 +378,14 @@ def convert(pdfs: list[Path], out: Path, reviewer: str | None = None,
             for part in asm.parts:
                 try:
                     path = write_nc1(
-                        part, out / "nc1" / prov.drawing_number / f"{part.part_mark}.nc1",
+                        part, out / "nc1" / _safe(prov.drawing_number or pdf.stem) / f"{_safe(part.part_mark)}.nc1",
                         order=prov.project_number or "", drawing=prov.drawing_number or "",
                         status_lines=status_lines(part, pdf.name, prov.drawing_revision,
                                                   prov.drawing_status))
                     d["nc1"].append(str(path))
                 except ValueError as e:
                     print(f"  no NC1 for {part.part_mark}: {e}")
+        unified_json.write(project, d["report"], folder / f"{pdf.stem}_Unified_Intermediate.json", d["kind"])
         (folder / f"{pdf.stem}_Evidence_and_Validation.json").write_text(
             json.dumps(_evidence(d), indent=1, default=str), encoding="utf-8")
 

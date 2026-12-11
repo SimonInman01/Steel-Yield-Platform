@@ -56,7 +56,8 @@ def static_bytes(name: str) -> bytes | None:
 
 
 class Workspace:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, schema: str = "IFC2X3"):
+        self.schema = schema
         self.root = root.expanduser().resolve()
         self.inbox = self.root / "in"
         self.out = self.root / "out"
@@ -90,6 +91,18 @@ class Workspace:
         target.write_bytes(data)
         return name
 
+    def add_drawings(self, name: str, data: bytes) -> list[str]:
+        """Add a file; a multi-page PDF becomes one drawing per page, each
+        listed - and removable - on its own."""
+        import build_us_beams
+        first = self.add(name, data)
+        path = self.inbox / first
+        pages = build_us_beams.split_pages(path, self.inbox)
+        if pages == [path]:
+            return [first]
+        path.unlink()
+        return [p.name for p in pages]
+
     def remove(self, name: str) -> None:
         target = self.inbox / Path(name).name
         if self.inside(target) and target.is_file():
@@ -109,7 +122,7 @@ class Workspace:
             self.out.mkdir(parents=True)
             pdfs = sorted(self.inbox.glob("*.pdf"))
             if pdfs:
-                build_us_beams.convert(pdfs, self.out)
+                build_us_beams.convert(pdfs, self.out, schema=self.schema)
             export_viewer.export(self.out, self.view)
             return {"sheets": len(pdfs), "seconds": round(time.perf_counter() - t, 2)}
 
@@ -190,12 +203,14 @@ def handler_for(ws: Workspace):
                     n = int(self.headers.get("Content-Length") or 0)
                     if n <= 0 or n > MAX_UPLOAD:
                         return self._json(413, {"error": "file empty or too large"})
-                    name = ws.add((q.get("name") or ["drawing.pdf"])[0], self.rfile.read(n))
-                    return self._json(200, {"added": name})
+                    names = ws.add_drawings((q.get("name") or ["drawing.pdf"])[0], self.rfile.read(n))
+                    return self._json(200, {"added": names[0], "drawings": names})
                 if u.path == "/convert":
                     return self._json(200, ws.convert())
                 if u.path == "/remove":
-                    ws.remove((q.get("name") or [""])[0])
+                    # several at once: one re-read for the lot
+                    for nm in q.get("name") or []:
+                        ws.remove(nm)
                     return self._json(200, ws.convert())
                 if u.path == "/clear":
                     ws.clear()
@@ -295,6 +310,8 @@ def main(argv=None) -> int:
     ap.add_argument("--workspace", type=Path, default=Path.home() / "ACY9_converter")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--schema", choices=("IFC2X3", "IFC4"), default="IFC2X3",
+                    help="IFC schema written (default IFC2X3; IFC4 as the zonal-interpreter spec asks)")
     a = ap.parse_args(argv)
     mine = BUILD or _build()
     if _already_running(a.port):
@@ -312,7 +329,7 @@ def main(argv=None) -> int:
                   "then start this one again.", flush=True)
             return 1
         print("The older copy has stopped.", flush=True)
-    ws = Workspace(a.workspace)
+    ws = Workspace(a.workspace, a.schema)
     if not (ws.view / "data.json").exists():
         ws.convert()
     srv, port = _bind(handler_for(ws), a.port)
