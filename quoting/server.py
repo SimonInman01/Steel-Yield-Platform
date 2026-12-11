@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT))
 from quoting.catalogue import CatalogueError  # noqa: E402
 from quoting.master import MasterError  # noqa: E402
 from quoting.stock import StockError  # noqa: E402
+from quoting.auth import COOKIE, AuthError  # noqa: E402
 from quoting.register import QuoteError, Register, _disabled  # noqa: E402
 from quoting.sales import SalesError  # noqa: E402
 
@@ -63,6 +64,8 @@ def check_setting(reg: Register, key: str, value):
         if not isinstance(value, dict):
             raise QuoteError("Nesting settings are not understood.")
         return value
+    if key == "require_2fa":
+        return bool(value)
     if key == "material_pricing":
         mode = value.get("mode")
         if mode not in ("flat", "nested"):
@@ -104,6 +107,11 @@ def handler_for(reg: Register):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
+            for c in getattr(self, "_cookies", []):
+                self.send_header("Set-Cookie", c)
             if filename:
                 self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
             self.end_headers()
@@ -120,24 +128,169 @@ def handler_for(reg: Register):
 
         def _form(self) -> dict:
             raw = self._body()
-            return json.loads(raw) if raw else {}
+            f = json.loads(raw) if raw else {}
+            if isinstance(f, dict) and getattr(self, "user", None):
+                f["operator"] = self.user["name"]       # changes are recorded against who is signed in
+            return f
+
+        # -- signing in -------------------------------------------------------------------
+        def _token(self) -> str | None:
+            from http.cookies import SimpleCookie
+            try:
+                c = SimpleCookie(self.headers.get("Cookie") or "")
+            except Exception:                                 # noqa: BLE001
+                return None
+            return c[COOKIE].value if COOKIE in c else None
+
+        def _set_cookie(self, token: str | None, minutes: int | None = None):
+            secure = "; Secure" if getattr(self.server, "https", False) else ""
+            if token is None:
+                v = f"{COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0{secure}"
+            else:
+                v = f"{COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict{secure}" + (
+                    f"; Max-Age={minutes * 60}" if minutes else "")
+            self._cookies = [*getattr(self, "_cookies", []), v]
+
+        def _ip(self):
+            return self.client_address[0] if self.client_address else None
+
+        def _auth_state(self, u):
+            s = reg.db.settings()
+            return {"has_users": reg.auth.has_users(), "user": reg.auth.public(u) if u else None,
+                    "require_2fa": bool(s.get("require_2fa")), "https": bool(getattr(self.server, "https", False)),
+                    "company": (reg.branding() or {}).get("company") or ""}
+
+        def _same_origin(self) -> bool:
+            """Writes must come from the app's own page: its header, and its own origin."""
+            if self.headers.get("X-SY") != "1":
+                return False
+            origin = self.headers.get("Origin")
+            if origin and urllib.parse.urlparse(origin).netloc != (self.headers.get("Host") or ""):
+                return False
+            return True
+
+        def _auth_routes(self, method: str, path: str):
+            """Sign-in and account routes. None when the path is not one of them."""
+            u = getattr(self, "user", None)
+            if method == "GET" and path == "/api/auth/state":
+                return self._json(200, self._auth_state(u))
+            if method != "POST" or not path.startswith("/api/auth/"):
+                if method == "GET" and path == "/api/auth/log":
+                    if not u or u["role"] != "admin":
+                        return self._json(403, {"error": "Admins only."})
+                    return self._json(200, reg.auth.log())
+                if path == "/api/users" or path.startswith("/api/users/"):
+                    if not u or u["role"] != "admin":
+                        return self._json(403, {"error": "Admins only."})
+                    if method == "GET":
+                        return self._json(200, reg.auth.users())
+                    m = re.fullmatch(r"/api/users/(\d+)", path)
+                    if m:
+                        return self._guard(lambda: self._json(200, reg.auth.update(int(m.group(1)), self._form(), u)))
+                    def mk():
+                        f = self._form()
+                        return self._json(200, reg.auth.create(f.get("username"), f.get("name"), f.get("password"),
+                                                               f.get("role") or "user"))
+                    return self._guard(mk)
+                return None
+            act = path[len("/api/auth/"):]
+            req2 = bool(reg.db.settings().get("require_2fa"))
+
+            def go():
+                f = json.loads(self._body() or b"{}")
+                if act == "setup":
+                    reg.auth.first_admin(f.get("username"), f.get("name"), f.get("password"))
+                    r = reg.auth.sign_in(f.get("username"), f.get("password"), self._ip(), req2)
+                    self._set_cookie(r["token"])
+                    return self._json(200, self._auth_state(reg.auth.session(r["token"])))
+                if act == "login":
+                    r = reg.auth.sign_in(f.get("username"), f.get("password"), self._ip(), req2)
+                    self._set_cookie(r["token"], 5 if r["stage"] == "2fa" else None)
+                    st = self._auth_state(reg.auth.session(r["token"]) if r["stage"] == "full" else None)
+                    return self._json(200, {**st, "stage": r["stage"]})
+                if act == "2fa":
+                    r = reg.auth.second_factor(self._token(), f.get("code"), self._ip())
+                    self._set_cookie(r["token"])
+                    return self._json(200, {**self._auth_state(reg.auth.session(r["token"])),
+                                            "stage": "full", "recovery_left": r["recovery_left"]})
+                if act == "logout":
+                    reg.auth.sign_out(self._token())
+                    self._set_cookie(None)
+                    return self._json(200, {"ok": True})
+                if not u:
+                    return self._json(401, {"error": "Sign in first.", "signin": True})
+                if act == "password":
+                    reg.auth.change_password(u, f.get("old"), f.get("new"))
+                    return self._json(200, self._auth_state(reg.auth.user(u["id"])))
+                if act == "2fa/begin":
+                    return self._json(200, reg.auth.begin_2fa(u, (reg.branding() or {}).get("company") or ""))
+                if act == "2fa/confirm":
+                    r = reg.auth.confirm_2fa(u, f.get("code"))
+                    return self._json(200, {**r, **self._auth_state(reg.auth.user(u["id"]))})
+                if act == "2fa/off":
+                    reg.auth.disable_2fa(u, f.get("password"), req2)
+                    return self._json(200, self._auth_state(reg.auth.user(u["id"])))
+                return self._json(404, {"error": "not found"})
+            return self._guard(go)
+
+        def _gate(self, method: str):
+            """Who is asking, and whether they may. Returns True when the request was answered here."""
+            u = urllib.parse.urlparse(self.path)
+            path = urllib.parse.unquote(u.path)
+            self._cookies = []
+            self.user = reg.auth.session(self._token())
+            if method == "POST" and not self._same_origin():
+                self._json(403, {"error": "Refused: not from the Steel Yield page."})
+                return True
+            if method == "GET" and (path in ("/", "/index.html") or path.startswith("/static/")):
+                return False
+            got = self._auth_routes(method, path)
+            if got is not None or path.startswith("/api/auth/"):
+                return True
+            if not self.user:
+                if path.startswith("/api/"):
+                    self._json(401, {"error": "Sign in first.", "signin": True})
+                else:
+                    self._send(401, b'<!doctype html><meta charset="utf-8"><p style="font:16px system-ui;margin:40px">'
+                               b'Sign in first: <a href="/">open Steel Yield</a>.</p>', "text/html; charset=utf-8")
+                return True
+            if self.user["must_change"]:
+                self._json(403, {"error": "Choose a new password first.", "must_change": True})
+                return True
+            if reg.db.settings().get("require_2fa") and not self.user["totp_on"]:
+                self._json(403, {"error": "Set up two-factor sign-in first.", "setup_2fa": True})
+                return True
+            if method == "POST" and path == "/api/settings" and self.user["role"] != "admin":
+                self._json(403, {"error": "Only an admin changes settings."})
+                return True
+            return False
+
+        def do_GET(self):
+            if self._gate("GET"):
+                return
+            return self._do_GET()
+
+        def do_POST(self):
+            if self._gate("POST"):
+                return
+            return self._do_POST()
 
         def _guard(self, fn):
             try:
                 return fn()
-            except (QuoteError, CatalogueError, SalesError, MasterError, StockError) as e:
+            except (QuoteError, CatalogueError, SalesError, MasterError, StockError, AuthError) as e:
                 return self._json(400, {"error": str(e)})
             except (ValueError, KeyError, TypeError) as e:
                 return self._json(400, {"error": f"Not understood: {e}"})
             except Exception as e:                          # noqa: BLE001
                 return self._json(500, {"error": f"Something went wrong: {type(e).__name__}: {e}"})
 
-        def do_GET(self):
+        def _do_GET(self):
             u = urllib.parse.urlparse(self.path)
             path = urllib.parse.unquote(u.path)
             if path in ("/", "/index.html"):
                 return self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
-            if path in ("/static/app2.js", "/static/nest_engine.js", "/static/nc_viewer.js"):
+            if path in ("/static/app2.js", "/static/nest_engine.js", "/static/nc_viewer.js", "/static/auth.js"):
                 return self._send(200, (STATIC / path.rsplit("/", 1)[1]).read_bytes(), "text/javascript; charset=utf-8")
             qs = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
             if path == "/api/settings":
@@ -249,7 +402,7 @@ def handler_for(reg: Register):
                 return self._guard(dl)
             return self._json(404, {"error": "not found"})
 
-        def do_POST(self):
+        def _do_POST(self):
             u = urllib.parse.urlparse(self.path)
             path = urllib.parse.unquote(u.path)
             q = urllib.parse.parse_qs(u.query)
@@ -393,15 +546,38 @@ def handler_for(reg: Register):
     return Handler
 
 
-def serve(home: Path, port: int):
+class _Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, client_address):
+        import ssl
+        import sys
+        exc = sys.exc_info()[1]
+        if isinstance(exc, (ssl.SSLError, ConnectionError, TimeoutError)):
+            return                       # a plain-HTTP probe or a dropped connection: nothing to report
+        super().handle_error(request, client_address)
+
+
+def serve(home: Path, port: int, https: bool = True):
     reg = Register(home)
     last = None
     for p in range(port, port + 20):
         try:
-            return ThreadingHTTPServer(("127.0.0.1", p), handler_for(reg)), p, reg
+            srv = _Server(("127.0.0.1", p), handler_for(reg))
+            break
         except OSError as e:
             last = e
-    raise OSError(f"no free port from {port}: {last}")
+    else:
+        raise OSError(f"no free port from {port}: {last}")
+    srv.https = False
+    if https:
+        from quoting import tls
+        cert, key = tls.ensure(reg.home)
+        # The handshake happens in the request thread, so a stalled client holds up no one else.
+        srv.socket = tls.context(cert, key).wrap_socket(srv.socket, server_side=True, do_handshake_on_connect=False)
+        srv.https = True
+        srv.cert = cert
+    return srv, p, reg
 
 
 def main(argv=None) -> int:
@@ -409,9 +585,20 @@ def main(argv=None) -> int:
     ap.add_argument("--home", type=Path, default=Path.home() / "Documents" / "Steel Yield Quotes")
     ap.add_argument("--port", type=int, default=8780)
     ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--no-cert-trust", action="store_true",
+                    help="do not offer the certificate to the Windows trusted store")
+    ap.add_argument("--http", action="store_true",
+                    help="plain HTTP instead of HTTPS (for development on this machine only)")
     a = ap.parse_args(argv)
-    srv, port, reg = serve(a.home, a.port)
-    url = f"http://127.0.0.1:{port}/"
+    srv, port, reg = serve(a.home, a.port, https=not a.http)
+    url = f"{'https' if srv.https else 'http'}://localhost:{port}/"
+    if srv.https:
+        from quoting import tls
+        said = None if a.no_cert_trust else tls.trust_on_windows(srv.cert)
+        if said:
+            print(said.capitalize() + ".")
+    if not reg.auth.has_users():
+        print("First start: open the app to create the admin account.")
     print(f"Steel Yield Quotes running at {url}")
     print(f"Quotes are kept in {reg.home}; rates in {reg.rates_path}")
     print("Close this window, or press Ctrl+C, to stop it.", flush=True)

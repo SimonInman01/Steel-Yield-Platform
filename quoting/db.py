@@ -89,6 +89,8 @@ DEFAULT_SETTINGS = {
     # "nested" (the bars the quote's own nest buys); new quotes start on this.
     # Remnant off-cuts a nest leaves are charged at this share of their value.
     "material_pricing": {"mode": "flat", "remnant_charge_percent": 100.0},
+    # Everyone must sign in with an authenticator code as well as a password.
+    "require_2fa": False,
     # The user's region: whose section and grade names the catalogue shows. "" until chosen.
     "region": "",
     # What master catalogue and grade files were loaded, and when.

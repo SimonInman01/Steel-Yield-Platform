@@ -133,19 +133,28 @@ def test_a_failed_job_says_why_and_can_be_run_again(reg):
 @pytest.fixture
 def app(tmp_path):
     from quoting.server import serve
-    srv, port, _reg = serve(tmp_path / "quotes", 18780)
+    import http.cookiejar
+    global _OPENER
+    srv, port, _reg = serve(tmp_path / "quotes", 18780, https=False)
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
-    yield f"http://127.0.0.1:{port}"
+    _OPENER = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    url = f"http://127.0.0.1:{port}"
+    code, _ = _call(url + "/api/auth/setup", {"username": "sam", "name": "Sam", "password": "a long test password"})
+    assert code == 200
+    yield url
     srv.shutdown()
+
+
+_OPENER = urllib.request.build_opener()
 
 
 def _call(url, data=None, raw=False, ctype="application/json"):
     body = data if raw else (json.dumps(data).encode() if data is not None else None)
     req = urllib.request.Request(url, data=body, method="POST" if body is not None else "GET",
-                                 headers={"Content-Type": ctype})
+                                 headers={"Content-Type": ctype, "X-SY": "1"})
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with _OPENER.open(req, timeout=60) as r:
             return r.status, r.read()
     except urllib.error.HTTPError as e:
         return e.code, e.read()

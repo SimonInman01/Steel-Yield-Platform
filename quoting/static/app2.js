@@ -84,14 +84,15 @@ const SY2 = (() => {
     const top = document.querySelector("header.top");
     top.insertAdjacentHTML("beforeend", `<nav class="topnav" aria-label="Sections">
       ${[["quotes", "Quotes"], ["orders", "Sales orders"], ["nesting", "Nesting"], ["stock", "Stock"], ["settings", "Settings"], ["help", "Help"]]
-        .map(([k, v]) => `<button type="button" data-view="${k}" aria-current="${k === "quotes" ? "page" : "false"}">${v}</button>`).join("")}</nav>`);
+        .map(([k, v]) => `<button type="button" data-view="${k}" aria-current="${k === "quotes" ? "page" : "false"}">${v}</button>`).join("")}
+      ${AUTH.user() ? `<button type="button" data-view="account" aria-current="false" title="Your account: password, two-factor, sign out">${esc(AUTH.user().name)}</button>` : ""}</nav>`);
     document.addEventListener("click", e => {
       const t = e.target.closest("[data-tab]"); if (t && t.closest("#main")) settings(t.dataset.tab); });
     top.querySelector(".topnav").addEventListener("click", e => {
       const b = e.target.closest("button[data-view]"); if (!b) return;
       ({quotes: () => quotesPage(),
         orders: () => orders(), nesting: () => nesting(), stock: () => stockPage(), settings: () => settings("customers"),
-        help: () => help()})[b.dataset.view]();
+        help: () => help(), account: () => AUTH.account()})[b.dataset.view]();
     });
   }
   async function load() { S = await api("/api/settings"); return S; }
@@ -657,7 +658,7 @@ const SY2 = (() => {
 
   /* -- settings ------------------------------------------------------------------------- */
   const TABS = [["company", "Company & logo"], ["customers", "Customers"], ["catalogue", "Catalogue"], ["rates", "Rates"], ["bill", "Bill of works"], ["statuses", "Statuses"],
-                ["nesting", "Nesting"], ["units", "Units"], ["currencies", "Currencies"]];
+                ["nesting", "Nesting"], ["units", "Units"], ["currencies", "Currencies"], ["users", "Users"]];
   function tabbar(at) {
     return `<div class="card noprint" style="max-width:none;padding-bottom:0"><h1>Settings</h1><div class="tabs" role="tablist">
       ${TABS.map(([k, v]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === at}">${v}</button>`).join("")}</div></div>`;
@@ -668,6 +669,7 @@ const SY2 = (() => {
     if (tab === "company") return showBrand();
     if (tab === "currencies") return showFx();
     $("#main").innerHTML = tabbar(tab) + `<div id="setbody"></div>`;
+    if (tab === "users") return (AUTH.user() || {}).role === "admin" ? AUTH.usersTab($("#setbody")) : ($("#setbody").innerHTML = `<div class="card"><p class="muted">Only an admin manages users.</p></div>`);
     await ({customers, catalogue, rates: ratesTab, bill: billTab, statuses, nesting: nestTab, units: unitsTab})[tab]();
   }
   const saveSetting = (key, value) => post("/api/settings", {key, value}).then(s => { S = s; return s; });

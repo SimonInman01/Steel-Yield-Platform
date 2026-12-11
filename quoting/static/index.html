@@ -161,6 +161,7 @@ ul.issues li{margin:3px 0}
   <main id="main" tabindex="-1"></main>
 </div>
 <div id="live" class="sr" aria-live="polite"></div>
+<script src="/static/auth.js"></script>
 <script src="/static/nest_engine.js"></script>
 <script src="/static/nc_viewer.js"></script>
 <script src="/static/app2.js"></script>
@@ -895,6 +896,7 @@ async function upload(files) {
 }
 
 (async () => {
+  if (!(await AUTH.start())) return;
   SY2.header();
   await SY2.load().catch(() => null);
   config = await api("/api/config");

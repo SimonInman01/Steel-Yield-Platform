@@ -73,6 +73,8 @@ class Register:
         self.sales = Sales(self.db)
         from .stock import Stock
         self.stock = Stock(self.db, self.catalogue)
+        from .auth import Auth
+        self.auth = Auth(self.db)
         if fresh or self.db.migrated:
             self.import_all()
 
