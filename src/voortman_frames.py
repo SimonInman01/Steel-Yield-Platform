@@ -426,7 +426,7 @@ def solve(sheet: dict, pen: float, s: float, views: dict) -> dict | None:
     def choose(boxes, fixed=None):
         # Nothing lies outside the frame the views draw.
         extent = {}
-        for vw in view_axes if False else views:
+        for vw in views:
             if vw in ("plan", "under") and vw not in offs:
                 continue
             b = views[vw]
