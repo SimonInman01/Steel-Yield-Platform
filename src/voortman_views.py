@@ -23,13 +23,14 @@ import math
 from collections import defaultdict
 
 from .voortman_plates import _merge, _solid, axis_lines, components, rectangles
+from .voortman_plates import drawings as _drawings
 
 HIDDEN_PEN = 0.48
 
 
 def _hidden_lines(page, clip):
     H, V = defaultdict(list), defaultdict(list)
-    for d in page.get_drawings():
+    for d in _drawings(page):
         if round(d.get("width") or 0, 2) != HIDDEN_PEN or not _solid(d):
             continue
         for it in d["items"]:
@@ -50,7 +51,7 @@ def _ringed(page, bbox) -> bool:
     """Is this figure drawn inside a balloon's ring?"""
     c = ((bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2)
     n = 0
-    for d in page.get_drawings():
+    for d in _drawings(page):
         r = d["rect"]
         if r.x1 < c[0] - 10 or r.x0 > c[0] + 10 or r.y1 < c[1] - 10 or r.y0 > c[1] + 10:
             continue
@@ -63,7 +64,7 @@ def _ringed(page, bbox) -> bool:
 
 def _diagonal_share(page, pen, box) -> float:
     tot = diag = 0.0
-    for d in page.get_drawings():
+    for d in _drawings(page):
         if round(d.get("width") or 0, 2) != pen or not _solid(d):
             continue
         for it in d["items"]:
@@ -93,27 +94,70 @@ def find_views(page, pen, bill_box):
                 min(c[2], f[2]) - max(c[0], f[0]) > 0.9 * max(fw, c[2] - c[0])]
         side = [c for c in comps if c != f and (c[0] > f[2] or c[2] < f[0]) and
                 min(c[3], f[3]) - max(c[1], f[1]) > 0.9 * max(f[3] - f[1], c[3] - c[1])]
+        under = [c for c in comps if c != f and c[1] > f[3] and
+                 min(c[2], f[2]) - max(c[0], f[0]) > 0.9 * max(fw, c[2] - c[0])]
         v = {"front": f}
+        if under:
+            v["under"] = min(under, key=lambda c: c[1] - f[3])
         if plan:
             v["plan"] = min(plan, key=lambda c: f[1] - c[3])
         if side:
             v["side"] = min(side, key=lambda c: min(abs(c[0] - f[2]), abs(f[0] - c[2])))
+        if "under" in v and "plan" not in v:
+            pass
         if len(v) >= 2 and (best is None or len(v) > len(best)
                             or (len(v) == len(best) and fw > best["front"][2] - best["front"][0])):
             best = v
     return best
 
 
+SCALE_FACTORS = (1.0, 0.5, 2.0, 0.25, 4.0, 0.4, 2.5, 0.2, 5.0)
+
+
 def solve(sheet: dict, pen: float) -> dict | None:
-    page, s, parts = sheet["page"], sheet["scale"], sheet["parts"]
-    if not s:
+    """Try the title block's scale first, then the scales views are commonly
+    drawn at instead (6873's title block says 2:1, its views are 1:2): the
+    scale is the one at which the front view is a bill part's own size."""
+    title = sheet.get("scale")
+    if not title:
         return None
-    views = find_views(page, pen, sheet["box"])
-    if not views:
-        return None
+    from .voortman_sheet import outline_segments
+    first = None
+    for k in SCALE_FACTORS:
+        s = title * k
+        heavy, _ = outline_segments(sheet["page"], sheet["box"], sheet["parts"], s)
+        pen_k = heavy[0][0] if heavy else pen
+        views = find_views(sheet["page"], pen_k, sheet["box"])
+        if not views:
+            continue
+        f = views["front"]
+        # the front view spans the longest part in the bill, at the right scale
+        longest = max(x for p in sheet["parts"] for x in (p.get("dims") or [p.get("L") or 0]))
+        if not (abs((f[2] - f[0]) / s - longest) < 1.5 or abs((f[3] - f[1]) / s - longest) < 1.5):
+            continue
+        r = _solve(sheet, pen_k, s, views)
+        if r is None:
+            continue
+        if k != 1.0:
+            r["scale"]["ratio"] = f"1:{round(1 / (s / 72 * 25.4)):g}" if s / 72 * 25.4 < 1 else f"{s / 72 * 25.4:g}:1"
+            r["scale"]["from"] = "the views' drawn sizes (the title block's differs)"
+            r["notes"].insert(0, f"views drawn at {r['scale']['ratio']}, not the title block's "
+                                 f"{sheet['title']['fields'].get('scale')}")
+        if r["placed"]:
+            return r
+        score = len(r.get("partial") or [])
+        if first is None or score > first[0]:
+            first = (score, r)
+    return first[1] if first else None
+
+
+def _solve(sheet: dict, pen: float, s: float, views: dict) -> dict | None:
+    page, parts = sheet["page"], sheet["parts"]
     report = {"notes": [], "refused": [], "placed": [], "unplaced": [], "checks": [],
               "scale": {"pt_per_mm": s, "ratio": sheet["title"]["fields"].get("scale"),
                         "from": "the title block"}}
+    nuts = [p for p in parts if p["kind"] == "NUT"]
+    parts = [p for p in parts if p["kind"] != "NUT"]
     f = views["front"]
     X0 = f[0]
 
@@ -124,6 +168,9 @@ def solve(sheet: dict, pen: float) -> dict | None:
         if view == "plan":
             p = views["plan"]
             return {"X": (x - X0) / s, "Y": (p[3] - y) / s}
+        if view == "under":                 # seen from below: the near side at its top
+            u = views["under"]
+            return {"X": (x - X0) / s, "Y": (y - u[1]) / s}
         sd = views["side"]
         right = sd[0] > f[2]
         return {"Y": ((x - sd[0]) if right else (sd[2] - x)) / s, "Z": (sd[3] - y) / s}
@@ -135,6 +182,11 @@ def solve(sheet: dict, pen: float) -> dict | None:
             report["notes"].append(f"the end view is {depth_side:.1f} deep against the plan's {depth_plan:.1f}; "
                                    "it is not used")
             del views["side"]
+    if "under" in views:
+        ref = views.get("plan")
+        du = (views["under"][3] - views["under"][1]) / s
+        if ref and abs(du - (ref[3] - ref[1]) / s) > 2.0:
+            del views["under"]
     report["notes"].append("views: " + ", ".join(sorted(views)))
 
     lines = {}
@@ -425,6 +477,9 @@ def solve(sheet: dict, pen: float) -> dict | None:
                                      "found": f"between placed {along} edges" if ok else
                                      "no two part edges this far apart: it measures something not placed "
                                      "(holes, slots)", "ok": True if ok else None})
+    if nuts:
+        report["notes"].append("not placed: " + ", ".join(p["description"] for p in nuts)
+                               + " (a fastener spot-welded in place; listed with the parts)")
     good = sum(1 for c in report["checks"] if c["ok"])
     report["notes"].append(f"placed from the {', '.join(sorted(views))} views; {good} of "
                            f"{len(report['checks'])} printed dimensions land between placed edges; "

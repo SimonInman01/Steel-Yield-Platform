@@ -34,6 +34,18 @@ SCALE_FACTORS = (1.0, 2.0, 0.5, 2.5, 0.4, 4.0, 0.25, 5.0, 0.2)
 # Lines
 # --------------------------------------------------------------------------
 
+def drawings(page):
+    """A page's drawing, read once: a sheet is searched many times over."""
+    got = getattr(page, "_vt_drawings", None)
+    if got is None:
+        got = page.get_drawings()
+        try:
+            page._vt_drawings = got
+        except AttributeError:
+            pass
+    return got
+
+
 def _solid(d) -> bool:
     return not (d.get("dashes") or "").strip("[] 0").strip()
 
@@ -54,7 +66,7 @@ def _merge(d: dict, gap: float = 0.3) -> dict:
 def axis_lines(page, pen: float, clip=None):
     """Horizontal and vertical lines of one pen, merged: {y: [(x0, x1)]}, {x: [(y0, y1)]}."""
     H, V = defaultdict(list), defaultdict(list)
-    for d in page.get_drawings():
+    for d in drawings(page):
         if round(d.get("width") or 0, 2) != pen or not _solid(d):
             continue
         for it in d["items"]:
@@ -132,7 +144,7 @@ def _bezier(p0, p1, p2, p3, n=8):
 def segments(page, pen: float, clip=None):
     """Every solid stroke of one pen as polylines (curves sampled)."""
     out = []
-    for d in page.get_drawings():
+    for d in drawings(page):
         if round(d.get("width") or 0, 2) != pen or not _solid(d):
             continue
         for it in d["items"]:
@@ -152,6 +164,19 @@ def segments(page, pen: float, clip=None):
 
 def components(page, pen: float):
     """Bounding boxes of the pen's drawn shapes, joined where they touch."""
+    cache = getattr(page, "_vt_components", None)
+    if cache is None:
+        cache = {}
+        try:
+            page._vt_components = cache
+        except AttributeError:
+            pass
+    if pen not in cache:
+        cache[pen] = _components(page, pen)
+    return list(cache[pen])
+
+
+def _components(page, pen: float):
     from shapely.geometry import LineString
     from shapely.ops import unary_union
     geoms = [LineString(p).buffer(0.8) for p in segments(page, pen) if len(p) >= 2]
@@ -169,7 +194,7 @@ def components(page, pen: float):
 def balloons(page, numbers: set[int]) -> dict[int, list[tuple[float, float]]]:
     """Where each ballooned item number's leader ends."""
     thin = []
-    for d in page.get_drawings():
+    for d in drawings(page):
         if not _solid(d):
             continue
         for it in d["items"]:
@@ -213,7 +238,7 @@ def ordinates(page, view, s) -> list[dict]:
     """
     from .voortman_sheet import figures
     thin = []
-    for d in page.get_drawings():
+    for d in drawings(page):
         if not _solid(d) or round(d.get("width") or 0, 2) >= 0.7:
             continue
         for it in d["items"]:
@@ -303,7 +328,7 @@ def solve(pdf, parts: list[dict], title_scale: float, bill_box) -> dict | None:
         s = title_scale * k
         found = {}
         for i, page in enumerate(doc):
-            pens = Counter(round(d.get("width") or 0, 2) for d in page.get_drawings() if _solid(d))
+            pens = Counter(round(d.get("width") or 0, 2) for d in drawings(page) if _solid(d))
             for pen, n in pens.most_common():
                 if n < 20:
                     continue

@@ -39,6 +39,11 @@ from .fabrication_schema import (
 
 PT_PER_MM = 72 / 25.4
 
+
+def _drawings(page):
+    from .voortman_plates import drawings
+    return drawings(page)
+
 #: Wide-flange sections not in the EN catalogue file. HEM 160 is confirmed by
 #: 012-6345 itself, which prints its section 180 x 166.
 EXTRA_I = {
@@ -300,7 +305,7 @@ def outline_segments(page, box, parts=None, scale=None):
     and title block (``box``: their top-left corner)."""
     pens = Counter()
     segs = []
-    for d in page.get_drawings():
+    for d in _drawings(page):
         if d["rect"].x0 > box[0] and d["rect"].y0 > box[1]:
             continue
         w = round(d.get("width") or 0, 2)
@@ -455,7 +460,7 @@ def figures(page, box) -> list[Figure]:
     brackets drawn as two small arcs, not set as text."""
     # the brackets: chains of tiny strokes (or curves) just beyond each end
     bits = []
-    for d in page.get_drawings():
+    for d in _drawings(page):
         r = d["rect"]
         if (r.x0 > box[0] and r.y0 > box[1]) or max(r.width, r.height) > 4:
             continue
