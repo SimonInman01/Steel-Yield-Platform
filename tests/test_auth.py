@@ -157,3 +157,17 @@ def test_https_with_a_certificate_made_for_this_install(tmp_path):
             urllib.request.urlopen(f"http://localhost:{port}/api/auth/state", timeout=5)
     finally:
         srv.shutdown()
+
+
+def test_a_key_that_spells_out_its_curve_is_made_again(tmp_path):
+    """Chrome and Edge refuse an EC key with explicit curve parameters (LibreSSL's old default)."""
+    from quoting import tls
+    if not _can_make_certs():
+        pytest.skip("needs the cryptography package or the openssl command")
+    cert, key = tls.ensure(tmp_path)
+    assert tls._named_curve(key)
+    first = cert.read_bytes()
+    assert tls.ensure(tmp_path)[0].read_bytes() == first            # kept while it is good
+    key.write_text("-----BEGIN EC PRIVATE KEY-----\nMAA=\n-----END EC PRIVATE KEY-----\n")
+    tls.ensure(tmp_path)
+    assert tls._named_curve(key) and cert.read_bytes() != first

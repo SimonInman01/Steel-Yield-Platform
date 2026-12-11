@@ -37,7 +37,7 @@ def paths(home: Path) -> tuple[Path, Path]:
 def ensure(home: Path) -> tuple[Path, Path]:
     """The install's certificate and key, made if missing or about to expire."""
     cert, key = paths(home)
-    if cert.is_file() and key.is_file() and not _expiring(cert):
+    if cert.is_file() and key.is_file() and not _expiring(cert) and _named_curve(key):
         return cert, key
     cert.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -50,6 +50,20 @@ def ensure(home: Path) -> tuple[Path, Path]:
         pass
     (cert.parent / "trusted").unlink(missing_ok=True)
     return cert, key
+
+
+P256_OID = bytes.fromhex("06082a8648ce3d030107")                  # prime256v1, as DER
+
+
+def _named_curve(key: Path) -> bool:
+    """Whether the key names its curve. Browsers refuse a key that spells the curve out
+    (as LibreSSL's openssl did for the first certificates made on a Mac)."""
+    import base64
+    try:
+        body = "".join(ln for ln in key.read_text().splitlines() if ln and not ln.startswith("-----"))
+        return P256_OID in base64.b64decode(body)
+    except Exception:                                              # noqa: BLE001
+        return False
 
 
 def _expiring(cert: Path) -> bool:
@@ -95,6 +109,7 @@ def _make_with_openssl(cert: Path, key: Path) -> None:
                    "extendedKeyUsage=serverAuth\n", encoding="utf-8")
     try:
         subprocess.run([exe, "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1",
+                        "-pkeyopt", "ec_param_enc:named_curve",
                         "-nodes", "-keyout", str(key), "-out", str(cert), "-days", str(DAYS),
                         "-config", str(cfg)], check=True, capture_output=True)
     finally:
