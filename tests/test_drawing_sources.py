@@ -75,17 +75,15 @@ def test_a_declining_reader_passes_the_sheet_on(tmp_path, monkeypatch):
 VT = Path(os.environ.get("VOORTMAN_DIR", "/nonexistent"))
 
 
-@pytest.mark.skipif(not (VT / "012-6730.pdf").exists(), reason="set VOORTMAN_DIR")
+@pytest.mark.skipif(not (VT / "012-6741.pdf").exists(), reason="set VOORTMAN_DIR")
 def test_an_unplaced_weldment_still_imports_every_piece_at_its_size(tmp_path):
     import ifcopenshell
     import build_us_beams as b
-    b.convert([VT / "012-6730.pdf"], tmp_path)
-    m = ifcopenshell.open(next((tmp_path / "012-6730").glob("*.ifc")))
+    b.convert([VT / "012-6741.pdf"], tmp_path)
+    m = ifcopenshell.open(next((tmp_path / "012-6741").glob("*.ifc")))
     solids = [e for e in m.by_type("IfcProduct") if e.Representation and e.Tag]
-    assert len(solids) == 10                                  # every piece in the bill
+    assert len(solids) == 13                                  # every piece in the bill, the nut too
     assert all("LAID OUT" in e.Description for e in solids)   # and none claims a place
-    angles = [e for e in solids if e.Tag in ("001-4340", "001-4341")]
-    assert len(angles) == 2 and all(e.is_a("IfcMember") for e in angles)
     assert not list((tmp_path / "nc1").rglob("*.nc1"))        # nothing released
 
 

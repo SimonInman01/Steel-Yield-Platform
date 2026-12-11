@@ -122,3 +122,17 @@ dropped: each piece is drawn at its bill size, laid out side by side and marked
 `PART_PLACEMENT_LAID_OUT` blocking NC. Angles get an L section; folded plates
 are drawn with one assumed 90° bend and blocked `FOLD_SHAPE_NOT_READ`;
 connection nuts are drawn at their ISO 4032 size.
+
+## Voortman weldments: how each layout is placed
+
+| Layout | Example | Reader |
+|---|---|---|
+| Plan view with parts square to the page | 012-6345, 012-6355 | `voortman_sheet._solve_plan` |
+| An angle drawn at 45° in its end section | 012-5965 | `voortman_sheet.angle_section` |
+| Plan, front and end view | 012-6730 | `voortman_views.solve`: boxes where two views agree, completed from hidden (dashed) or single drawn edges; angles from the plan's long edges |
+| A base plate built up over Step 1..n sheets | 012-6325, 012-6316 | `voortman_plates.solve`: view scale from the base plate's drawn size, outline traced, cut-outs seen from both faces, parts on the face their step is drawn from, balloons for same-sized parts, step ordinates checked |
+
+Positions from these readers are measured off the drawing and checked against
+the printed figures; anything traced (base-plate outlines, holes) is held from
+NC as drawn, not dimensioned. Still laid out, not placed: 5871, 6638 (a plate
+the plan view does not show), 6315, 6566 (folded plates), 6741, 6873.

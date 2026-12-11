@@ -525,6 +525,13 @@ def solve(sheet: dict) -> dict:
     report = _solve_plan(sheet)
     if report["placed"] or not sheet.get("scale"):
         return report
+    from . import voortman_views
+    heavy, _ = outline_segments(sheet["page"], sheet["box"], sheet["parts"], sheet["scale"])
+    if heavy:
+        three = voortman_views.solve(sheet, heavy[0][0])
+        if three and three["placed"]:
+            three["notes"] = report["notes"][:1] + three["notes"]
+            return three
     from . import voortman_plates
     steps = voortman_plates.solve(sheet["pdf"], sheet["parts"], sheet["scale"], sheet["box"])
     if steps is None:

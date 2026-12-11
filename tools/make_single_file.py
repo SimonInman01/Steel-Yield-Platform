@@ -31,6 +31,8 @@ MODULES = {
     "src.us_beam_sheet": ("src/us_beam_sheet.py", False),
     "src.au_beam_sheet": ("src/au_beam_sheet.py", False),
     "src.voortman_sheet": ("src/voortman_sheet.py", False),
+    "src.voortman_plates": ("src/voortman_plates.py", False),
+    "src.voortman_views": ("src/voortman_views.py", False),
     "src.us_column_sheet": ("src/us_column_sheet.py", False),
     "src.drawing_types": ("src/drawing_types.py", False),
     "src.us_welds": ("src/us_welds.py", False),
@@ -80,7 +82,8 @@ _BLOB = (
 _PACK = json.loads(zlib.decompress(base64.b64decode("".join(_BLOB))))
 _SRC, _DATA = _PACK["modules"], _PACK["data"]
 REQUIRES = {"pymupdf": "pymupdf", "ifcopenshell": "ifcopenshell",
-            "pydantic": "pydantic", "numpy": "numpy", "yaml": "pyyaml"}
+            "pydantic": "pydantic", "numpy": "numpy", "yaml": "pyyaml",
+            "shapely": "shapely"}
 
 
 def _missing():

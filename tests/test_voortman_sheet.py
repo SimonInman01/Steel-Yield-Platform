@@ -94,3 +94,35 @@ def test_x_rail_ifc(tmp_path):
     ys = [y for e in ext for y in e[1]]
     assert max(xs) - min(xs) == pytest.approx(3010, abs=1)
     assert max(ys) - min(ys) == pytest.approx(1086, abs=1)
+
+
+def test_three_view_weldment_placed_from_plan_front_and_end_view():
+    """012-6730: two angles and eight small parts, each a box two or three
+    views agree on; the angles' upright legs from the plan's inner bands."""
+    sh, r = run("012-6730.pdf")
+    assert not r["refused"]
+    assert len(r["placed"]) == sum(p["qty"] for p in sh["parts"]) == 10
+    by = {}
+    for pl in r["placed"]:
+        by.setdefault(pl["no"], []).append(pl)
+    assert sorted(tuple(round(v) for v in pl["y"]) for no in (1, 2) for pl in by[no]) == [(0, 65), (149, 214)]
+    assert [tuple(round(v) for v in pl["y"]) for pl in by[8]] == [(18, 48)]          # hidden under the angle
+    assert [tuple(round(v) for v in pl["x"]) for pl in by[7]] == [(1060, 1160)]      # half behind part 6
+    assert sum(1 for c in r["checks"] if c["ok"]) >= 25
+    assert not any(c["ok"] is False for c in r["checks"])
+
+
+def test_mirrored_angle_is_swept_the_other_way(tmp_path):
+    import ifcopenshell
+    import ifcopenshell.geom
+    import build_us_beams
+    build_us_beams.convert([D / "012-6730.pdf"], tmp_path)
+    m = ifcopenshell.open(str(next(tmp_path.glob("*/*.ifc"))))
+    st = ifcopenshell.geom.settings()
+    st.set("use-world-coords", True)
+    for e in m.by_type("IfcMember"):
+        import numpy as np
+        v = np.array(ifcopenshell.geom.create_shape(st, e).geometry.verts).reshape(-1, 3) * 1000
+        top = v[v[:, 2] > v[:, 2].max() - 1]
+        # the upright leg stands on the inner side of each angle
+        assert round(top[:, 1].min()) in (58, 149) and round(top[:, 1].max()) in (65, 156)
