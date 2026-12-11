@@ -85,6 +85,10 @@ DEFAULT_SETTINGS = {
                      "length_mm", "kg_each", "kg_total", "holes_by_diameter",
                      "copes_notches_total", "weld_size", "weld_mm", "release", "note"],
     "material_items": ["steel", "bought_in"],
+    # Material at quote stage: "flat" (net weight at the catalogue rate) or
+    # "nested" (the bars the quote's own nest buys); new quotes start on this.
+    # Remnant off-cuts a nest leaves are charged at this share of their value.
+    "material_pricing": {"mode": "flat", "remnant_charge_percent": 100.0},
     # The user's region: whose section and grade names the catalogue shows. "" until chosen.
     "region": "",
     # What master catalogue and grade files were loaded, and when.

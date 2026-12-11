@@ -71,6 +71,8 @@ class Register:
         self.master = Master(self.db)
         self.catalogue = Catalogue(self.db, self.master)
         self.sales = Sales(self.db)
+        from .stock import Stock
+        self.stock = Stock(self.db, self.catalogue)
         if fresh or self.db.migrated:
             self.import_all()
 
@@ -451,7 +453,15 @@ class Register:
         return price_job(folder / "out", self.rates_path, self._adj(folder), q.get("terms"),
                          runs if runs is not None else (q.get("result") or {}).get("runs", []),
                          self.currencies()["rates"], self.catalogue,
-                         self.db.settings()["material_items"])
+                         self.db.settings()["material_items"], self._material(folder, q))
+
+    def _material(self, folder: Path, q: dict) -> dict:
+        """How this quote prices its material, and its nest if it has one."""
+        cfg = self.db.settings()["material_pricing"]
+        p = folder / "nest.json"
+        return {"mode": q.get("material_mode") or cfg["mode"],
+                "remnant_percent": cfg["remnant_charge_percent"],
+                "nest": json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None}
 
     def _adjustable(self, folder: Path, operator: str) -> dict:
         q = self._load(folder)
@@ -801,6 +811,96 @@ class Register:
                             + (f" ({d['reason']})" if d["reason"] else ""))
             for line in said or ["terms saved, unchanged"]:
                 self._log(q, line, operator.strip())
+            self._save(folder, q)
+            return self._public(folder, q)
+
+    # -- material: flat rate or the quote's nest -------------------------------
+
+    def nest_parts(self, number: str) -> dict:
+        """The quote's parts in the nesting engine's form, with their features
+        and the catalogue's stock, and the nest held for the quote."""
+        import sys
+        sys.path.insert(0, str(ROOT))
+        from src import bill_of_work
+        from . import quote_nest
+        from .db import _end_cuts
+        from .nesting import stock_for
+        folder = self._folder(number)
+        q = self._load(folder)
+        bill = folder / "out" / "bill_of_work.csv"
+        if not bill.is_file():
+            raise QuoteError("Price the quote first.")
+        rows = bill_of_work.read(bill)
+        parts, skipped = quote_nest.parts_for(rows, _end_cuts(folder / "out"), number, self._feats(number))
+        p = folder / "nest.json"
+        nest = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
+        fp = quote_nest.fingerprint(rows)
+        mat = self._material(folder, q)
+        return {"orders": [number], "parts": parts, "skipped": skipped,
+                "stock": stock_for(parts, self.catalogue), "fingerprint": fp,
+                "mode": mat["mode"], "remnant_percent": mat["remnant_percent"],
+                "nest": nest, "stale": bool(nest) and nest.get("fingerprint") != fp}
+
+    def _feats(self, number: str) -> dict:
+        """Every part's features in a quote, by (assembly, mark) and by mark alone."""
+        feats: dict = {}
+        try:
+            q = self._load(self._folder(number))
+        except QuoteError:
+            return feats
+        for i, run in enumerate((q.get("result") or {}).get("runs") or []):
+            if run.get("ok"):
+                for pf in self.features(number, i):
+                    feats.setdefault((pf.get("assembly"), pf.get("mark")), pf)
+                    feats.setdefault((None, pf.get("mark")), pf)
+        return feats
+
+    def order_parts(self, sons: list[str] | None = None, batch: int | None = None,
+                    any_status: bool = False) -> dict:
+        """Live orders' parts in the engine's form, with features, and the stock
+        they may be nested on: free pieces and those already reserved to them."""
+        from .nesting import nc_parts
+        from .quote_nest import brief
+        lines, got = self.sales.live_lines(sons, batch, any_status)
+        for ln in lines:
+            ln["key"] = f"{ln['order']}|{ln.get('drawing') or ''}|{ln.get('assembly') or ''}|{ln.get('mark') or ''}"
+        parts, skipped = nc_parts(lines)
+        feats = {qn: self._feats(qn) for qn in {ln["quote"] for ln in lines}}
+        by_key = {ln["key"]: ln for ln in lines}
+        for p in parts:
+            ln = by_key.get(p["key"]) or {}
+            f = feats.get(ln.get("quote")) or {}
+            pf = f.get((ln.get("assembly"), p["mark"])) or f.get((None, p["mark"]))
+            p["features"] = brief(pf) if pf else []
+            p["drawing"] = ln.get("drawing")
+        return {"orders": got, "parts": parts, "skipped": skipped,
+                "stock": self.stock.stock_for(parts, got)}
+
+    def set_material(self, number: str, operator: str, mode: str, nest: dict | None) -> dict:
+        """Price this quote's material flat or from its nest; a nest sent with
+        it is checked against the quote's parts and kept."""
+        from . import quote_nest
+        if mode not in quote_nest.MODES:
+            raise QuoteError("Material is priced at a flat rate or from the nest.")
+        with self._lock:
+            folder = self._folder(number)
+            q = self._adjustable(folder, operator)
+            if nest is not None:
+                got = self.nest_parts(number)
+                try:
+                    kept = quote_nest.check(nest, got["parts"], got["fingerprint"])
+                except ValueError as e:
+                    raise QuoteError(str(e)) from None
+                kept["made_at"] = now()
+                (folder / "nest.json").write_text(json.dumps(kept, indent=1), encoding="utf-8")
+                self._log(q, f"nested: {sum(len(g['bars']) for g in kept['groups'])} bar(s)",
+                          operator.strip())
+            was = q.get("material_mode") or self.db.settings()["material_pricing"]["mode"]
+            q["material_mode"] = mode
+            q["result"] = self._reprice(folder, q)
+            if was != mode:
+                self._log(q, f"material {'from the nest' if mode == 'nested' else 'at a flat rate'}",
+                          operator.strip())
             self._save(folder, q)
             return self._public(folder, q)
 
@@ -1175,7 +1275,7 @@ def read_job(src: Path, out: Path) -> list[dict]:
 
 def price_job(out: Path, rates_path: Path, adj: dict, terms: dict | None,
               runs: list[dict], fx: dict | None = None, catalogue=None,
-              material_items=("steel", "bought_in")) -> dict:
+              material_items=("steel", "bought_in"), material: dict | None = None) -> dict:
     """Lay the operator's adjustments over the bill as read, price it, apply
     markup and discount. Writes the adjusted bill and the priced lines."""
     import sys
@@ -1192,8 +1292,26 @@ def price_job(out: Path, rates_path: Path, adj: dict, terms: dict | None,
     priced = pricing.price(rows, rates)
     from_cat, too_long = (_catalogue_steel(priced, rows, catalogue) if catalogue is not None
                           else (0, []))
+    # Material: a flat rate (above), or the bars the quote's nest buys.
+    from . import quote_nest
+    material = material or {}
+    fp = quote_nest.fingerprint(rows)
+    mode = material.get("mode") or "flat"
+    nest, rem_lines, mat_notes = material.get("nest"), [], []
+    nested = mode == "nested" and catalogue is not None and bool(nest) and nest.get("fingerprint") == fp
+    if nested:
+        rem_lines, mat_notes = quote_nest.price_nest(priced, rows, catalogue, nest,
+                                                     float(material.get("remnant_percent", 100)))
+    elif mode == "nested":
+        mat_notes.append("Material is set to be priced from the nest, but the quote "
+                         + ("has changed since it was nested" if nest else "is not nested yet")
+                         + "; steel is at the flat rate until it is nested")
     summ = pricing.summary(priced, rates)
-    _write_priced(priced, summ, out, pricing)
+    if rem_lines:
+        rl = quote_nest.summary_line(rem_lines)
+        summ.insert(len(summ) - 1, rl)
+        summ[-1]["cost"] = round(summ[-1]["cost"] + rl["cost"], 2)
+    _write_priced(priced + rem_lines, summ, out, pricing)
     terms = terms or commercial.defaults(rates)
     base = rates.get("currency", "")
     want = (terms.get("currency") or base) if terms else base
@@ -1236,11 +1354,12 @@ def price_job(out: Path, rates_path: Path, adj: dict, terms: dict | None,
     if stats["no_longer_found"]:
         attention.append(f"{stats['no_longer_found']} earlier adjustment(s) refer to lines no "
                          "longer in the files and were not applied")
-    if too_long:
+    attention.extend(mat_notes)
+    if too_long and not nested:
         attention.append(f"{len(too_long)} part line(s) are longer than any stock length held "
                          f"(e.g. {', '.join(too_long[:3])}); priced without a length premium")
     example = rates_path.read_bytes() == EXAMPLE_RATES.read_bytes() if EXAMPLE_RATES.exists() else False
-    mat = set(material_items)
+    mat = set(material_items) | ({"remnant"} if "steel" in material_items else set())
     m_cost = sum(float(i.get("cost") or 0) for i in build["lines"] if i["item"] in mat)
     m_sell = sum(float(i.get("sell") or 0) for i in build["lines"] if i["item"] in mat)
     all_cost = sum(float(i.get("cost") or 0) for i in build["lines"])
@@ -1269,5 +1388,10 @@ def price_job(out: Path, rates_path: Path, adj: dict, terms: dict | None,
         "rates_file": str(rates_path),
         "rates_are_example": example,
         "split": split,
+        "material": {"mode": mode, "nested": nested, "fingerprint": fp,
+                     "stale": mode == "nested" and not nested,
+                     "remnant_percent": float(material.get("remnant_percent", 100)),
+                     "remnant_t": round(sum(float(r["quantity"]) for r in rem_lines), 3),
+                     "remnant_cost": round(sum(float(r["cost"]) for r in rem_lines), 2)},
         "priced_at": now(),
     }

@@ -24,6 +24,7 @@ sys.path.insert(0, str(ROOT))
 
 from quoting.catalogue import CatalogueError  # noqa: E402
 from quoting.master import MasterError  # noqa: E402
+from quoting.stock import StockError  # noqa: E402
 from quoting.register import QuoteError, Register, _disabled  # noqa: E402
 from quoting.sales import SalesError  # noqa: E402
 
@@ -62,6 +63,17 @@ def check_setting(reg: Register, key: str, value):
         if not isinstance(value, dict):
             raise QuoteError("Nesting settings are not understood.")
         return value
+    if key == "material_pricing":
+        mode = value.get("mode")
+        if mode not in ("flat", "nested"):
+            raise QuoteError("Material is priced at a flat rate or from the nest.")
+        try:
+            pct = float(value.get("remnant_charge_percent"))
+        except (TypeError, ValueError):
+            raise QuoteError("Enter the share of remnant value to charge, 0 to 100.") from None
+        if not 0 <= pct <= 100:
+            raise QuoteError("Enter the share of remnant value to charge, 0 to 100.")
+        return {"mode": mode, "remnant_charge_percent": pct}
     if key in ("bill_columns", "material_items"):
         return [str(v) for v in value]
     if key == "region":
@@ -113,7 +125,7 @@ def handler_for(reg: Register):
         def _guard(self, fn):
             try:
                 return fn()
-            except (QuoteError, CatalogueError, SalesError, MasterError) as e:
+            except (QuoteError, CatalogueError, SalesError, MasterError, StockError) as e:
                 return self._json(400, {"error": str(e)})
             except (ValueError, KeyError, TypeError) as e:
                 return self._json(400, {"error": f"Not understood: {e}"})
@@ -144,6 +156,23 @@ def handler_for(reg: Register):
                     qs.get("batch", ""))))
             if path == "/api/batches":
                 return self._guard(lambda: self._json(200, reg.sales.batches()))
+            if path == "/api/stock":
+                return self._guard(lambda: self._json(200, reg.stock.items(
+                    qs.get("q", ""), qs.get("kind", ""), qs.get("status", ""), qs.get("son", ""))))
+            if path == "/api/stock/buy":
+                return self._guard(lambda: self._json(200, reg.stock.buy(qs.get("status", ""))))
+            if path == "/api/stock/summary":
+                return self._guard(lambda: self._json(200, reg.stock.summary()))
+            m = re.fullmatch(r"/api/orders/(SO\d+)/material", path)
+            if m:
+                return self._guard(lambda: self._json(200, {**reg.order_parts([m.group(1)]),
+                                                            "material": reg.stock.material(m.group(1))}))
+            m = re.fullmatch(r"/api/batches/(\d+)/material", path)
+            if m:
+                def bmat(bid=int(m.group(1))):
+                    mat = reg.stock.batch_material(bid)
+                    return self._json(200, {**reg.order_parts(None, bid, bool(mat["cut_at"])), "material": mat})
+                return self._guard(bmat)
             if path == "/api/catalogue":
                 return self._guard(lambda: self._json(200, reg.catalogue.items(qs.get("q", ""))))
             if path == "/api/master":
@@ -181,6 +210,9 @@ def handler_for(reg: Register):
             m = re.fullmatch(rf"/api/quotes/{NUM}/features/(\d+)", path)
             if m:
                 return self._guard(lambda: self._json(200, reg.features(m.group(1), int(m.group(2)))))
+            m = re.fullmatch(rf"/api/quotes/{NUM}/nest", path)
+            if m:
+                return self._guard(lambda: self._json(200, reg.nest_parts(m.group(1))))
             m = re.fullmatch(rf"/api/quotes/{NUM}/nc/(\d+)", path)
             if m:
                 mark = qs.get("mark", "")
@@ -240,7 +272,7 @@ def handler_for(reg: Register):
             extra = self._extra_post(path, q)
             if extra is not None:
                 return extra
-            m = re.fullmatch(rf"/api/quotes/{NUM}/(files|remove|price|approve|send|bom|terms|notes)", path)
+            m = re.fullmatch(rf"/api/quotes/{NUM}/(files|remove|price|approve|send|bom|terms|notes|material)", path)
             if not m:
                 return self._json(404, {"error": "not found"})
             n, action = m.group(1), m.group(2)
@@ -257,6 +289,9 @@ def handler_for(reg: Register):
                     return self._json(200, reg.adjust_bom(n, f.pop("operator", ""), f))
                 if action == "notes":
                     return self._json(200, reg.set_notes(n, f.get("operator", ""), f.get("notes") or {}))
+                if action == "material":
+                    return self._json(200, reg.set_material(n, f.get("operator", ""), f.get("mode"),
+                                                            f.get("nest")))
                 if action == "terms":
                     return self._json(200, reg.set_terms(n, f.get("operator", ""), f.get("terms") or {}))
                 if action == "approve":
@@ -305,7 +340,41 @@ def handler_for(reg: Register):
                 return run(lambda f: reg.set_sales_status(m.group(1), f.get("status"), f.get("operator")))
             m = re.fullmatch(r"/api/orders/(SO\d+)", path)
             if m:
-                return run(lambda f: reg.sales.set_order(m.group(1), f.get("status"), f.get("notes")))
+                def setord(f):
+                    o = reg.sales.set_order(m.group(1), f.get("status"), f.get("notes"))
+                    if o["status"] not in reg.db.settings()["live_order_statuses"]:
+                        reg.stock.release(o["son"])          # a closed order holds no material
+                    return o
+                return run(setord)
+            m = re.fullmatch(r"/api/orders/(SO\d+)/(reserve|release)", path)
+            if m:
+                son = m.group(1)
+                if m.group(2) == "release":
+                    return run(lambda f: reg.stock.release(son))
+                return run(lambda f: reg.stock.reserve(son, f.get("nest") or {},
+                                                       reg.order_parts([son])["parts"]))
+            m = re.fullmatch(r"/api/batches/(\d+)/(nest|cut)", path)
+            if m:
+                bid = int(m.group(1))
+
+                def bnest(f):
+                    got = reg.order_parts(None, bid)
+                    if m.group(2) == "nest":
+                        return reg.stock.save_batch_nest(bid, f.get("nest") or {}, got["parts"], got["orders"])
+                    return reg.stock.cut(bid, got["orders"])
+                return run(bnest)
+            if path == "/api/stock":
+                return run(lambda f: reg.stock.book_in(f))
+            m = re.fullmatch(r"/api/stock/(\d+)(/remove)?", path)
+            if m:
+                sid = int(m.group(1))
+                if m.group(2):
+                    return run(lambda f: reg.stock.remove(sid) or {"ok": True})
+                return run(lambda f: reg.stock.update(sid, f))
+            m = re.fullmatch(r"/api/stock/buy/(\d+)", path)
+            if m:
+                return run(lambda f: reg.stock.set_buy(int(m.group(1)), f.get("status"), f.get("ref", ""),
+                                                       f.get("location", "")))
             if path == "/api/batches":
                 return run(lambda f: reg.sales.make_batch(f.get("name"), f.get("orders") or []))
             if path == "/api/batches/release":

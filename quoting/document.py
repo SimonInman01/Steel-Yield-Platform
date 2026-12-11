@@ -30,6 +30,7 @@ LABELS = {
     "skew_and_mitre_cuts": "Skew and mitre cuts", "sawing": "Sawing",
     "painting": "Painting", "welding": "Welding", "full_length_welds": "Full-length welds",
     "bought_in": "Fixings and bought-in items",
+    "remnant": "Remnant off-cuts",
 }
 UNITS = {"t": "t", "kg": "kg", "m": "m", "m2": "m²", "each": "no."}
 VALID_DAYS = 30

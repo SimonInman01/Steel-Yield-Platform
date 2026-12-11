@@ -201,10 +201,13 @@ class Sales:
 
     # -- what nesting reads ---------------------------------------------------------
 
-    def live_lines(self, sons: list[str] | None = None, batch: int | None = None) -> tuple[list[dict], list[str]]:
+    def live_lines(self, sons: list[str] | None = None, batch: int | None = None,
+                   any_status: bool = False) -> tuple[list[dict], list[str]]:
         live = self.db.settings()["live_order_statuses"]
         sql = f"SELECT son, quote FROM sales_orders WHERE status IN ({','.join('?' * len(live))})"
         args: list = list(live)
+        if any_status:                  # a cut batch, shown as it was cut
+            sql, args = "SELECT son, quote FROM sales_orders WHERE 1=1", []
         if batch is not None:
             sql += " AND batch_id = ?"
             args.append(int(batch))

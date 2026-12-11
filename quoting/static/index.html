@@ -408,6 +408,7 @@ function reviewPanel(q, r) {
       <a class="btn link" href="/quotes/${esc(q.number)}/files/bill_of_work.csv">Bill of work</a>
       ${!fixed ? `<a class="btn link" href="/quotes/${esc(q.number)}/quote.html" target="_blank" rel="noopener">Preview quote</a>` : ""}</div>
   </div>
+  ${SY2.materialCard(q, r)}
   ${SY2.salesCard(q, r)}
   ${filesCard(q, r)}
   ${notesCard(q, r, fixed)}
@@ -717,6 +718,7 @@ function sendPanel(q) {
 
 function wire(q) {
   SY2.wireSales(q);
+  SY2.wireMaterial(q);
   const drop = $("#drop");
   if (drop) {
     const picker = $("#picker");

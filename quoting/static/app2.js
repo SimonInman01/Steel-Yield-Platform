@@ -83,14 +83,14 @@ const SY2 = (() => {
   function header() {
     const top = document.querySelector("header.top");
     top.insertAdjacentHTML("beforeend", `<nav class="topnav" aria-label="Sections">
-      ${[["quotes", "Quotes"], ["orders", "Sales orders"], ["nesting", "Nesting"], ["settings", "Settings"], ["help", "Help"]]
+      ${[["quotes", "Quotes"], ["orders", "Sales orders"], ["nesting", "Nesting"], ["stock", "Stock"], ["settings", "Settings"], ["help", "Help"]]
         .map(([k, v]) => `<button type="button" data-view="${k}" aria-current="${k === "quotes" ? "page" : "false"}">${v}</button>`).join("")}</nav>`);
     document.addEventListener("click", e => {
       const t = e.target.closest("[data-tab]"); if (t && t.closest("#main")) settings(t.dataset.tab); });
     top.querySelector(".topnav").addEventListener("click", e => {
       const b = e.target.closest("button[data-view]"); if (!b) return;
       ({quotes: () => quotesPage(),
-        orders: () => orders(), nesting: () => nesting(), settings: () => settings("customers"),
+        orders: () => orders(), nesting: () => nesting(), stock: () => stockPage(), settings: () => settings("customers"),
         help: () => help()})[b.dataset.view]();
     });
   }
@@ -154,6 +154,7 @@ const SY2 = (() => {
             <select id="s-status" style="padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit">
               ${S.sales_statuses.map(s => `<option ${s === st ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
             <button class="btn" type="button" id="s-save">Set status</button></div>
+          ${q.so_number ? "" : `<label style="display:block;margin-top:6px;font-size:13px"><input type="checkbox" id="s-res" checked> Reserve material from stock when the order is raised</label>`}
           <div class="muted" style="font-size:13px;margin-top:6px">${q.so_number ? `Sales order <b>${esc(q.so_number)}</b> · <button class="btn link" type="button" id="s-so">open in Sales orders</button>` : "Marking it Won raises a sales order."}</div>
           <div class="err" id="s-err" role="alert"></div>
         </div>
@@ -174,8 +175,14 @@ const SY2 = (() => {
       $("#s-err").textContent = "";
       const status = $("#s-status").value;
       if (!operator()) { $("#s-err").textContent = "Enter your name on a quote first, so the change is recorded against it."; return; }
+      const had = q.so_number, res = $("#s-res") && $("#s-res").checked;
       try { current = await post(`/api/quotes/${q.number}/status`, {status, operator: operator()});
-        say(`Status: ${status}${current.so_number ? `, sales order ${current.so_number}` : ""}.`); render(); loadList(); }
+        let note = "";
+        if (!had && current.so_number && res) {
+          try { const m = await reserveOrder(current.so_number); const n = (m.pieces || []).length, b = (m.buy || []).reduce((a, x) => a + (x.status === "To order" ? x.qty : 0), 0);
+            note = `; material reserved: ${n} piece${n === 1 ? "" : "s"} from stock, ${b} bar${b === 1 ? "" : "s"} to buy`; }
+          catch (err) { note = `; material not reserved (${err.message}) - reserve it under Sales orders`; } }
+        say(`Status: ${status}${current.so_number ? `, sales order ${current.so_number}` : ""}${note}.`); render(); loadList(); }
       catch (err) { $("#s-err").textContent = err.message; }
     });
     const so = $("#s-so"); if (so) so.addEventListener("click", () => orders({son: q.so_number}));
@@ -187,7 +194,7 @@ const SY2 = (() => {
   async function orders(pre) {
     nav("orders"); stopPoll(); current = null; renderList();
     if (pre) oFilter = {...oFilter, ...pre};
-    const [custs, batches] = await Promise.all([api("/api/customers"), api("/api/batches")]);
+    const [custs, batches, msum] = await Promise.all([api("/api/customers"), api("/api/batches"), api("/api/stock/summary")]);
     const qs = new URLSearchParams(Object.entries(oFilter).filter(([, v]) => v)).toString();
     const list = await api("/api/orders" + (qs ? "?" + qs : ""));
     $("#main").innerHTML = `<div class="card" style="max-width:none">
@@ -203,17 +210,21 @@ const SY2 = (() => {
           <input type="text" id="bname" placeholder="Batch name" aria-label="Batch name" style="width:180px">
           <button class="btn" type="button" id="omake">Make production batch</button>
           <button class="btn primary" type="button" id="onest">Nest selected</button></div>
-      <div style="overflow:auto"><table class="grid" style="min-width:760px"><thead><tr><th><input type="checkbox" id="oall" aria-label="Select all"></th><th>SO</th><th>Quote</th><th>Customer</th><th>Raised</th><th>Status</th><th>Batch</th><th class="n">Steel</th><th class="n">Pieces</th><th class="n">Value</th></tr></thead><tbody>
+      <div style="overflow:auto"><table class="grid" style="min-width:760px"><thead><tr><th><input type="checkbox" id="oall" aria-label="Select all"></th><th>SO</th><th>Quote</th><th>Customer</th><th>Raised</th><th>Status</th><th>Batch</th><th class="n">Steel</th><th class="n">Pieces</th><th class="n">Value</th><th>Material</th></tr></thead><tbody>
       ${list.map(o => `<tr><td><input type="checkbox" class="osel" value="${esc(o.son)}" aria-label="Select ${esc(o.son)}" ${S.live_order_statuses.includes(o.status) ? "" : "disabled"}></td>
         <td><b>${esc(o.son)}</b></td><td><button class="btn link" type="button" data-q="${esc(o.quote)}">${esc(o.quote)}</button></td><td>${esc(o.customer)}</td><td>${esc(day(o.created))}</td>
         <td><select data-st="${esc(o.son)}" aria-label="Status of ${esc(o.son)}">${S.order_statuses.map(s => `<option ${s === o.status ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></td>
         <td>${o.batch ? `${esc(o.batch)} <button class="btn link" type="button" data-rel="${esc(o.son)}" aria-label="Take ${esc(o.son)} out of its batch">×</button>` : ""}</td>
-        <td class="n">${o.steel_t != null ? esc(imperial() ? (o.steel_t * 1.10231).toFixed(3) + " sh tn" : o.steel_t + " t") : ""}</td><td class="n">${esc(o.pieces ?? "")}</td><td class="n">${o.total != null ? esc(money(o.total, o.currency)) : ""}</td></tr>`).join("")}
+        <td class="n">${o.steel_t != null ? esc(imperial() ? (o.steel_t * 1.10231).toFixed(3) + " sh tn" : o.steel_t + " t") : ""}</td><td class="n">${esc(o.pieces ?? "")}</td><td class="n">${o.total != null ? esc(money(o.total, o.currency)) : ""}</td>
+        <td style="white-space:nowrap">${(() => { const ms = msum[o.son]; const live = S.live_order_statuses.includes(o.status);
+          const txt = ms && ms.reserved_at ? `${ms.reserved} reserved${ms.to_buy ? `, ${ms.to_buy} to buy` : ""}${ms.ordered ? `, ${ms.ordered} on order` : ""}` : ms && ms.reserved ? `${ms.reserved} reserved` : `<span class="muted">not reserved</span>`;
+          return `${txt} ${live || (ms && ms.reserved_at) ? `<button class="btn link" type="button" data-om="${esc(o.son)}">${ms && ms.reserved_at ? "View" : "Reserve"}</button>` : ""}`; })()}</td></tr>`).join("")}
       </tbody></table></div>` : `<div class="muted">No sales orders${qs ? " match" : " yet. A quote marked Won becomes one"}.</div>`}
       <div class="err" id="oerr" role="alert"></div></div>
+      <div id="omat"></div>
       <div class="card" style="max-width:none"><h2>Production batches</h2>
-      ${batches.length ? `<table class="grid"><thead><tr><th>Batch</th><th>Made</th><th>Orders</th><th></th></tr></thead><tbody>
-        ${batches.map(b => `<tr><td><b>${esc(b.name)}</b></td><td>${esc(day(b.created))}</td><td>${esc(b.orders.join(", ") || "–")}</td>
+      ${batches.length ? `<table class="grid"><thead><tr><th>Batch</th><th>Made</th><th>Orders</th><th>Status</th><th></th></tr></thead><tbody>
+        ${batches.map(b => `<tr><td><b>${esc(b.name)}</b></td><td>${esc(day(b.created))}</td><td>${esc(b.orders.join(", ") || "–")}</td><td>${b.cut_at ? `Cut ${esc(day(b.cut_at))}` : esc(b.status)}</td>
         <td>${b.orders.length ? `<button class="btn" type="button" data-nb="${b.id}">Nest batch</button>` : ""}</td></tr>`).join("")}</tbody></table>`
       : `<div class="muted">Select live orders above and make a batch to nest them together.</div>`}</div>`;
     const f = $("#ofilter");
@@ -235,6 +246,11 @@ const SY2 = (() => {
       catch (err) { $("#oerr").textContent = err.message; } });
     const ns = $("#onest"); if (ns) ns.addEventListener("click", () => nesting({orders: sel()}));
     document.querySelectorAll("[data-nb]").forEach(b => b.addEventListener("click", () => nesting({batch: Number(b.dataset.nb)})));
+    document.querySelectorAll("[data-om]").forEach(b => b.addEventListener("click", async () => {
+      if (b.textContent === "Reserve") { b.disabled = true; b.textContent = "Reserving…";
+        try { await reserveOrder(b.dataset.om); say(`${b.dataset.om}: material reserved.`); await orders(); }
+        catch (err) { $("#oerr").textContent = err.message; return; } }
+      showOrderMaterial(b.dataset.om); }));
   }
 
   /* -- nesting: the bevel nest engine (nest_engine.js) on live jobs ----------------------- */
@@ -293,7 +309,8 @@ const SY2 = (() => {
       if (!byBatch && !body.orders.length) { $("#nerr").textContent = "Tick the orders to nest."; return; }
       if (byBatch && !body.batch) { $("#nerr").textContent = "Make a batch under Sales orders first."; return; }
       $("#nres").innerHTML = `<div class="card row"><div class="spinner" aria-hidden="true"></div> Nesting…</div>`;
-      try { const got = await post("/api/nest/parts", body); await new Promise(r => setTimeout(r, 30)); lastNest = runNest(got, nestCfg()); showNest(lastNest); say("Nested."); }
+      try { if (byBatch) { await nestBatch(Number(body.batch)); say("Batch nested."); return; }
+        const got = await post("/api/nest/parts", body); await new Promise(r => setTimeout(r, 30)); lastNest = runNest(got, nestCfg()); showNest(lastNest); say("Nested."); }
       catch (err) { $("#nres").innerHTML = ""; $("#nerr").textContent = err.message; }
     });
     if (pick.orders && pick.orders.length || pick.batch != null) $("#nform").requestSubmit();
@@ -365,6 +382,277 @@ const SY2 = (() => {
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `Cut list ${res.orders.join(" ")}.csv`; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     });
+  }
+
+  /* -- material at quote stage: flat rate, or the quote's own nest ------------------------ */
+  const autoNested = new Set();
+  function materialCard(q, r) {
+    const m = r.material || {mode: (S.material_pricing || {}).mode || "flat"};
+    const fixed = q.status === "APPROVED" || q.status === "SENT";
+    const pct = (S.material_pricing || {}).remnant_charge_percent ?? 100;
+    const dis = fixed ? "disabled" : "";
+    return `<div class="card" style="max-width:none" id="matcard">
+      <div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2 style="margin:0">Material</h2>
+        ${m.mode === "nested" && !fixed ? `<button class="btn" type="button" id="matrenest">Nest again</button>` : ""}</div>
+      <fieldset style="border:0;padding:0;margin:8px 0 0"><legend class="sr">Price the material</legend>
+        <label style="display:block;margin:4px 0"><input type="radio" name="matmode" value="flat" ${m.mode !== "nested" ? "checked" : ""} ${dis}> <b>Flat rate</b>
+          <span class="muted" style="font-size:13px">· each part's own weight at the catalogue rate for the shortest stock length it fits</span></label>
+        <label style="display:block;margin:4px 0"><input type="radio" name="matmode" value="nested" ${m.mode === "nested" ? "checked" : ""} ${dis}> <b>Nested</b>
+          <span class="muted" style="font-size:13px">· the bars the nest buys: parts with their cut loss and scrap, and the remnant off-cuts at ${esc(pct)}% of their value</span></label>
+      </fieldset>
+      ${fixed ? `<p class="muted" style="font-size:13px">The quote is ${esc(q.status.toLowerCase())}; its material is fixed.</p>` : ""}
+      <div class="err" id="materr" role="alert"></div>
+      ${m.mode === "nested" ? `<div id="matnest" style="margin-top:8px"><div class="row"><div class="spinner" aria-hidden="true"></div> Loading the nest…</div></div>` : ""}
+    </div>`;
+  }
+  async function setMaterial(q, mode, withNest) {
+    $("#materr").textContent = "";
+    const box = $("#matnest"); if (box) box.innerHTML = `<div class="row"><div class="spinner" aria-hidden="true"></div> Nesting…</div>`;
+    try {
+      let nest = null;
+      if (withNest) { const got = await api(`/api/quotes/${q.number}/nest`); await new Promise(r => setTimeout(r, 30)); nest = await makeQuoteNest(q, got); }
+      current = await post(`/api/quotes/${q.number}/material`, {operator: operator() || q.operator, mode, nest});
+      render(); loadList();
+      say(`Material ${mode === "nested" ? "from the nest" : "at a flat rate"}: quote now ${money(current.result.total, current.result.currency)}.`);
+    } catch (err) { const e = $("#materr"); if (e) e.textContent = err.message; if (box) box.innerHTML = ""; }
+  }
+  function wireMaterial(q) {
+    const card = $("#matcard"); if (!card) return;
+    const r = q.result || {}, m = r.material || {}, fixed = q.status === "APPROVED" || q.status === "SENT";
+    card.querySelectorAll("[name=matmode]").forEach(x => x.addEventListener("change", () => setMaterial(q, x.value, x.value === "nested")));
+    const again = $("#matrenest"); if (again) again.addEventListener("click", () => setMaterial(q, "nested", true));
+    if (m.mode !== "nested") return;
+    api(`/api/quotes/${q.number}/nest`).then(got => {
+      const tag = `${q.number}|${got.fingerprint}`;
+      if (!fixed && (!got.nest || got.stale) && !autoNested.has(tag)) { autoNested.add(tag); return setMaterial(q, "nested", true); }
+      showQuoteNest(q, r, got);
+    }).catch(err => { $("#materr").textContent = err.message; const b = $("#matnest"); if (b) b.innerHTML = ""; });
+  }
+  // One bar of the engine's result, in the form a nest is kept in.
+  function viewOf(b) {
+    return b.items.map(it => ({t: it.type, s: it.s, e: it.e, k: it.type === "part" ? it.ent.p.key : null, flip: it.type === "part" && !!it.ent.flip,
+      lead: it.type === "part" ? (it.ent.flip ? it.ent.p.tiltE : it.ent.p.tiltS) : 0, trail: it.type === "part" ? (it.ent.flip ? it.ent.p.tiltS : it.ent.p.tiltE) : 0,
+      shared: !!it.shared, why: it.reason || ""}));
+  }
+  const barOut = (b, h) => ({L: b.L, stock_id: h ? h.id : null, kind: h ? h.kind : "buy", remnant_mm: b.rep.remnant_mm, pieces: b.seq.map(e => e.p.key), view: viewOf(b)});
+  async function makeQuoteNest(q, got) {
+    const res = runNest(got, nestCfg());
+    const groups = res.groups.filter(x => x.scen && x.scen.std).map(x => ({
+      profile: x.g.profile, grade: x.g.grade || (x.g.parts[0] || {}).grade || "", remnant_min: x.scen.std.sum.remnant_min,
+      bars: x.scen.std.res.bars.map(b => { const o = barOut(b, null); delete o.stock_id; delete o.kind; return o; })}));
+    const miss = res.missing.map(x => `${x.g.profile} ${x.g.grade || ""} (${x.why})`).concat(res.exceptions.map(x => `${x.p.mark}: ${x.why}`));
+    return {fingerprint: got.fingerprint, groups, notes: miss};
+  }
+  // Nest on what is held first - free remnants, then bars in stock, shortest first, each piece once -
+  // and then on the catalogue's stock lengths: those are the bars to buy.
+  function nestHeld(got, cfg) {
+    const prep = prepare(got.parts, NOCAT, cfg, {});
+    const groups = [], notes = prep.exceptions.map(x => `${x.p.mark}: ${x.why}`), used = new Set();
+    for (const g of prep.groups) {
+      const grade = g.grade || (g.parts[0] || {}).grade || "";
+      const st = (got.stock || {})[`${g.ncName || g.profile}|${(g.parts[0] || {}).grade}`] || (got.stock || {})[`${g.profile}|${grade}`];
+      const out = {profile: g.profile, grade, remnant_min: null, bars: []};
+      const one = (parts, lengths, mill) => { const c = JSON.parse(JSON.stringify(cfg)); if (!mill) c.supply.mode = "stock";
+        c.supply.stock = {[g.family]: lengths, open: lengths}; c.supply.premium = []; c.price.base_gbp_t = st && st.base_per_t != null ? st.base_per_t : 0;
+        return nestOne({...g, parts}, c); };
+      let left = g.parts.map(p => ({...p}));
+      for (const h of ((st && st.held) || []).filter(h => !used.has(h.id))) {
+        const now = left.filter(p => p.qty > 0); if (!now.length) break;
+        const r = one(now, [h.L], false), sc = r.scen && r.scen.std; if (!sc) continue;
+        const best = sc.res.bars.reduce((a, b) => !a || b.rep.parts_pct > a.rep.parts_pct ? b : a, null);
+        if (!best || !best.seq.length) continue;
+        used.add(h.id); out.remnant_min = sc.sum.remnant_min; out.bars.push(barOut(best, h));
+        for (const e of best.seq) { const p = left.find(x => x.key === e.p.key && x.qty > 0); if (p) p.qty--; }
+      }
+      left = left.filter(p => p.qty > 0);
+      if (left.length) {
+        const lens = st ? st.lengths.map(l => l.length_mm) : [], std = st ? st.lengths.filter(l => !l.premium_per_t).map(l => l.length_mm) : [];
+        if (cfg.supply.mode !== "mill" && !lens.length) notes.push(`${g.profile} ${grade}: ${left.reduce((a, p) => a + p.qty, 0)} piece(s) not nested, ${st ? "no stock lengths in the catalogue" : "not in the catalogue"}`);
+        else { const r = one(left, std.length ? std : lens.length ? lens : [cfg.supply.mill.max], cfg.supply.mode === "mill"), sc = r.scen && r.scen.std;
+          if (sc) { sc.res.bars.forEach(b => out.bars.push(barOut(b, null))); out.remnant_min = sc.sum.remnant_min; }
+          if (r.fail) notes.push(`${g.profile}: ${r.fail}`);
+          if (r.tooLong && r.tooLong.length) notes.push(`${g.profile}: longer than any bar - ${r.tooLong.map(p => p.mark).join(", ")}`); }
+      }
+      if (out.bars.length) groups.push(out);
+    }
+    return {groups, notes};
+  }
+  // A kept nest drawn: each section, its bars with the pieces on them, their end cuts and features, and the remnants.
+  function nestGroups(n, parts) {
+    const deg = t => Math.abs(t) > 0.01 ? `${(+t).toFixed(1)}°` : "square";
+    const T = {bars: 0, ord: 0, net: 0, rem: 0, remN: 0, held: 0, buy: 0};
+    const src = b => b.kind === "remnant" ? `<span class="fchip" style="background:#e6f0fa">stock remnant #${b.stock_id}</span>` : b.kind === "bar" ? `<span class="fchip" style="background:#e6f0fa">stock bar #${b.stock_id}</span>` : b.kind === "buy" ? `<span class="fchip" style="background:#fdf0dc">to buy</span>` : "";
+    const html = n.groups.map(g => {
+      const kgm = (parts[(g.bars[0].pieces || [])[0]] || {}).kgm || 0, lens = {}, fromStock = [];
+      let ord = 0, net = 0, rem = 0, remN = 0;
+      g.bars.forEach(b => { if (b.stock_id) fromStock.push(b); else lens[b.L] = (lens[b.L] || 0) + 1; ord += b.L; rem += b.remnant_mm; if (b.remnant_mm) remN++; b.pieces.forEach(k => net += (parts[k] || {}).length || 0); });
+      const k = mm => mm / 1000 * kgm;
+      T.bars += g.bars.length; T.ord += k(ord); T.net += k(net); T.rem += k(rem); T.remN += remN; T.held += fromStock.length; T.buy += g.bars.length - fromStock.length;
+      return `<div style="border-top:1px solid var(--line);margin-top:12px;padding-top:10px">
+        <div class="row" style="justify-content:space-between;flex-wrap:wrap"><h3 style="margin:0">${esc(g.profile)} <span class="muted" style="font-weight:400">${esc(g.grade || "any grade")}</span></h3>
+          <span class="muted">${g.bars.length} bar${g.bars.length === 1 ? "" : "s"} · yield ${ord ? (100 * net / ord).toFixed(1) : "–"}% · ${remN ? `${remN} remnant${remN === 1 ? "" : "s"} left, ${esc(kg(k(rem)))}` : "no remnants left"}</span></div>
+        <div style="margin:6px 0">${fromStock.length ? `<b>From stock:</b> ${fromStock.map(b => `<span class="lchip">#${b.stock_id} ${esc(b.kind)} ${esc(len(b.L))}</span>`).join(" ")} ` : ""}
+          ${Object.keys(lens).length ? `<b>Buy:</b> ${Object.entries(lens).map(([L, c]) => `<span class="lchip">${c} × ${esc(len(+L))}</span>`).join(" ")}` : ""}
+          <span class="muted" style="font-size:12px"> · ${esc(kg(k(ord)))} of bar, parts ${esc(kg(k(net)))}${g.remnant_min ? ` · an off-cut from ${esc(len(g.remnant_min))} is kept as a remnant` : ""}</span></div>
+        ${g.bars.map((b, i) => `<div style="margin-top:10px">
+          <div class="row" style="justify-content:space-between;font-size:13px"><span><b>Bar ${i + 1}</b> · ${esc(len(b.L))} · ${b.pieces.length} piece${b.pieces.length === 1 ? "" : "s"} ${src(b)}</span>
+            <span>${b.remnant_mm ? `<span class="fchip" style="background:#dfeedd">remnant ${esc(len(b.remnant_mm))} · ${esc(kg(k(b.remnant_mm)))}</span>` : `<span class="muted">scrap ${esc(len(b.scrap_mm))}</span>`}</span></div>
+          <div class="barviz" role="img" aria-label="Bar ${i + 1}: ${esc(b.pieces.map(x => (parts[x] || {}).mark).join(", "))}${b.remnant_mm ? `, remnant ${esc(len(b.remnant_mm))}` : ""}" style="background:#fff">
+            ${b.view.map(it => `<div class="seg" style="width:${Math.max(0, 100 * (it.e - it.s) / b.L)}%;background:${it.t === "part" ? "#cfdbe8" : it.t === "gap" ? (it.shared ? "#f6c6c0" : "#e3e8ee") : "#9aa7b4"};border-right:1px solid #2b3a4d"
+              title="${esc(it.t === "part" ? `${(parts[it.k] || {}).mark} ${len((parts[it.k] || {}).length)}` : `${it.t}${it.why ? ": " + it.why : ""} ${len(it.e - it.s)}`)}">${it.t === "part" ? esc((parts[it.k] || {}).mark || "") : ""}</div>`).join("")}
+            ${b.scrap_mm ? `<div class="seg" style="width:${100 * b.scrap_mm / b.L}%;background:repeating-linear-gradient(45deg,#f4f6f8,#f4f6f8 4px,#e3e8ee 4px,#e3e8ee 8px)" title="scrap ${esc(len(b.scrap_mm))}"></div>` : ""}
+            ${b.remnant_mm ? `<div class="seg" style="flex:1;background:#b9dcb4;font-size:11px" title="remnant ${esc(len(b.remnant_mm))}">remnant</div>` : `<div class="seg" style="flex:1"></div>`}</div>
+          <div style="overflow:auto"><table class="grid" style="font-size:12px;min-width:680px"><thead><tr><th>#</th><th>Mark</th><th>Order / drawing</th><th class="n">Length</th><th class="n">From</th><th>Ends (lead / trail)</th><th>Features</th></tr></thead><tbody>
+            ${b.view.filter(it => it.t === "part").map((it, j) => { const p = parts[it.k] || {};
+              return `<tr><td>${j + 1}</td><td><b>${esc(p.mark || "")}</b></td><td>${esc([p.order !== p.quote ? p.order : "", p.drawing].filter(Boolean).join(" · "))}</td><td class="n">${esc(len(p.length))}</td><td class="n">${esc(len(it.s))}</td>
+                <td>${deg(it.lead)} / ${deg(it.trail)}${it.flip ? " <span class='muted'>(turned)</span>" : ""}</td>
+                <td>${(p.features || []).length ? p.features.map(f => `<span class="fchip">${esc(f)}</span>`).join(" ") : `<span class="muted">plain cut</span>`}</td></tr>`; }).join("")}
+          </tbody></table></div></div>`).join("")}
+      </div>`; }).join("");
+    return {html, T};
+  }
+  function showQuoteNest(q, r, got) {
+    const box = $("#matnest"); if (!box) return;
+    const n = got.nest;
+    if (!n) { box.innerHTML = `<div class="note warn">Not nested yet.</div>`; return; }
+    const parts = Object.fromEntries(got.parts.map(p => [p.key, p]));
+    const cur = r.currency, remItem = (r.items || []).find(i => i.item === "remnant");
+    const nested = new Set(n.groups.flatMap(g => g.bars.flatMap(b => b.pieces)));
+    const flat = got.parts.filter(p => !nested.has(p.key));
+    const {html, T} = nestGroups(n, parts);
+    box.innerHTML = `<div class="note ok" style="margin:0">Nested ${esc(new Date(n.made_at).toLocaleString(undefined, {dateStyle: "short", timeStyle: "short"}))}: ${T.bars} bar${T.bars === 1 ? "" : "s"} · ordered ${esc(kg(T.ord))} · parts ${esc(kg(T.net))} · yield ${T.ord ? (100 * T.net / T.ord).toFixed(1) : "–"}%
+        · <b>${T.remN} remnant off-cut${T.remN === 1 ? "" : "s"}, ${esc(kg(T.rem))}${remItem ? `, ${esc(money(remItem.cost, cur))} on the quote (${esc(r.material.remnant_percent)}% of value)` : ""}</b></div>
+      ${flat.length || (n.notes || []).length ? `<div class="note warn"><b>At the flat rate, not in the nest:</b> ${esc([...new Set(flat.map(p => `${p.mark} ${p.name}`))].slice(0, 20).join(", "))}${(n.notes || []).length ? `<br>${esc(n.notes.join("; "))}` : ""}</div>` : ""}
+      ${got.skipped.length ? `<p class="muted" style="font-size:13px">Plates and parts with no length stay at the flat rate: ${esc([...new Set(got.skipped.map(s => s.mark))].slice(0, 20).join(", "))}${got.skipped.length > 20 ? " …" : ""}.</p>` : ""}
+      ${html}`;
+  }
+
+  /* -- sales orders: material reserved from stock ---------------------------------------- */
+  async function reserveOrder(son) {
+    const got = await api(`/api/orders/${son}/material`);
+    await new Promise(r => setTimeout(r, 30));
+    const nest = nestHeld(got, nestCfg());
+    return post(`/api/orders/${son}/reserve`, {nest});
+  }
+  function materialHTML(m, parts, what) {
+    const n = m.nest;
+    if (!n) return `<div class="note warn" style="margin:0">No material reserved for ${esc(what)}.</div>`;
+    const {html, T} = nestGroups(n, parts);
+    const buy = (m.buy || []);
+    return `<div class="note ok" style="margin:0">Nested ${esc(new Date(n.made_at).toLocaleString(undefined, {dateStyle: "short", timeStyle: "short"}))}: ${T.bars} bar${T.bars === 1 ? "" : "s"} ·
+        <b>${T.held} from stock</b>, <b>${T.buy} to buy</b> · parts ${esc(kg(T.net))} of ${esc(kg(T.ord))} · ${T.remN} remnant${T.remN === 1 ? "" : "s"} will be left, ${esc(kg(T.rem))}</div>
+      ${(n.notes || []).length ? `<div class="note warn">${esc(n.notes.join("; "))}</div>` : ""}
+      ${buy.length ? `<h3 style="margin:12px 0 4px">To buy</h3><table class="grid" style="font-size:13px"><thead><tr><th>Section</th><th>Grade</th><th class="n">Length</th><th class="n">Qty</th><th>Status</th><th>Ref</th></tr></thead><tbody>
+        ${buy.map(b => `<tr><td>${esc(b.designation)}</td><td>${esc(b.grade)}</td><td class="n">${esc(len(b.length_mm))}</td><td class="n">${b.qty}</td><td>${esc(b.status)}</td><td>${esc(b.ref)}</td></tr>`).join("")}</tbody></table>` : ""}
+      ${html}`;
+  }
+  async function showOrderMaterial(son) {
+    const box = $("#omat"); if (!box) return;
+    box.innerHTML = `<div class="card row" style="max-width:none"><div class="spinner" aria-hidden="true"></div> Loading ${esc(son)}…</div>`;
+    try {
+      const got = await api(`/api/orders/${son}/material`);
+      const parts = Object.fromEntries(got.parts.map(p => [p.key, p]));
+      box.innerHTML = `<div class="card" style="max-width:none"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2 style="margin:0">Material for ${esc(son)}</h2>
+          <div class="row"><button class="btn primary" type="button" id="om-res">${got.material.nest ? "Reserve again" : "Reserve material"}</button>
+          ${got.material.nest ? `<button class="btn" type="button" id="om-rel">Release material</button>` : ""}</div></div>
+        <p class="muted" style="font-size:13px">Nested on free remnants first, then bars in stock, then the catalogue's lengths. Reserving again releases what ${esc(son)} holds and nests it afresh.</p>
+        <div class="err" id="om-err" role="alert"></div>
+        ${materialHTML(got.material, parts, son)}</div>`;
+      $("#om-res").addEventListener("click", async () => { try { $("#om-res").disabled = true; await reserveOrder(son); say(`${son}: material reserved.`); await orders(); showOrderMaterial(son); }
+        catch (err) { $("#om-err").textContent = err.message; $("#om-res").disabled = false; } });
+      const rel = $("#om-rel"); if (rel) rel.addEventListener("click", async () => { if (!confirm(`Release the material reserved for ${son}?`)) return;
+        await post(`/api/orders/${son}/release`); say(`${son}: material released.`); await orders(); showOrderMaterial(son); });
+      box.scrollIntoView({behavior: "smooth", block: "start"});
+    } catch (err) { box.innerHTML = `<div class="card"><div class="err">${esc(err.message)}</div></div>`; }
+  }
+
+  /* -- production batch: nested on its orders' reserved pieces, then cut ------------------- */
+  async function nestBatch(bid) {
+    const out = $("#nres");
+    out.innerHTML = `<div class="card row"><div class="spinner" aria-hidden="true"></div> Nesting the batch…</div>`;
+    let got = await api(`/api/batches/${bid}/material`);
+    if (!got.material.cut_at) {
+      await new Promise(r => setTimeout(r, 30));
+      const nest = nestHeld(got, nestCfg());
+      await post(`/api/batches/${bid}/nest`, {nest});
+      got = await api(`/api/batches/${bid}/material`);
+    }
+    showBatch(bid, got);
+  }
+  function showBatch(bid, got) {
+    const m = got.material, parts = Object.fromEntries(got.parts.map(p => [p.key, p]));
+    const {html, T} = nestGroups(m.nest || {groups: []}, parts);
+    $("#nres").innerHTML = `<div class="card" style="max-width:none">
+      <div class="row" style="justify-content:space-between;flex-wrap:wrap"><div><h2 style="margin:0">${esc(m.name)} · ${esc(got.orders.join(", "))}</h2>
+        <div class="muted">${T.bars} bar${T.bars === 1 ? "" : "s"} · ${T.held} from stock (reserved and free) · ${T.buy} to buy · parts ${esc(kg(T.net))} of ${esc(kg(T.ord))} · ${T.remN} remnant${T.remN === 1 ? "" : "s"}, ${esc(kg(T.rem))}</div></div>
+        <div class="row noprint">${m.cut_at ? `<span class="chip">Cut ${esc(day(m.cut_at))}</span>` : `<button class="btn primary" type="button" id="bcut">Mark batch cut</button>`}<button class="btn" type="button" onclick="window.print()">Print</button></div></div>
+      ${m.cut_at ? "" : `<p class="muted" style="font-size:13px">The batch's orders are nested together on the pieces reserved to them and on free stock. Marking it cut uses the stock pieces on these bars, puts every other piece reserved to these orders back as free, and books each remnant left into stock.</p>`}
+      <div class="err" id="berr" role="alert"></div>
+      ${(m.nest && m.nest.notes || []).length ? `<div class="note warn">${esc(m.nest.notes.join("; "))}</div>` : ""}
+      ${html}</div>`;
+    const c = $("#bcut"); if (c) c.addEventListener("click", async () => {
+      if (!confirm(`Mark ${m.name} cut? Stock moves: ${T.held} piece(s) used, ${T.remN} remnant(s) booked in.`)) return;
+      try { const r = await post(`/api/batches/${bid}/cut`); say(`${m.name} cut: ${r.used} stock piece(s) used, ${r.remnants_added} remnant(s) into stock.`);
+        showBatch(bid, {...got, material: r}); }
+      catch (err) { $("#berr").textContent = err.message; } });
+  }
+
+  /* -- stock: bars and remnants held, and what to buy ------------------------------------- */
+  let sf = {q: "", kind: "", status: "free"};
+  async function stockPage() {
+    nav("stock"); stopPoll(); current = null; renderList(); await load();
+    const qs = new URLSearchParams(Object.entries(sf).filter(([, v]) => v)).toString();
+    const [items, buy, cat] = await Promise.all([api("/api/stock" + (qs ? "?" + qs : "")), api("/api/stock/buy"), api("/api/catalogue")]);
+    const lines = cat.items || cat;
+    const tot = items.reduce((a, it) => { a.n++; a.kg += it.kg || 0; return a; }, {n: 0, kg: 0});
+    const sel = (id, label, v, opts) => `<div><label for="${id}">${label}</label><select id="${id}">${opts.map(([k, t]) => `<option value="${esc(k)}" ${k === v ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`;
+    $("#main").innerHTML = `<div class="card" style="max-width:none"><div class="row" style="justify-content:space-between"><h1>Stock</h1><span class="muted">${tot.n} piece${tot.n === 1 ? "" : "s"} shown · ${esc(kg(tot.kg))}</span></div>
+      <p class="muted" style="margin-top:-4px">Bars booked in from deliveries and remnants kept from cut batches. Sales orders reserve from what is free; a cut batch uses its pieces and books its remnants in.</p>
+      <details ${lines.length ? "" : "open"}><summary><b>Book in a delivery</b></summary>
+        ${lines.length ? `<form id="bkform" class="filters" style="margin-top:8px">
+          <div><label for="bk-item">Section and grade</label><select id="bk-item">${lines.map(it => `<option value="${it.id}">${esc(it.name || it.designation)} ${esc(it.grade || "any grade")}</option>`).join("")}</select></div>
+          <div><label for="bk-len">Length (${esc(lenUnit())})</label><input type="text" id="bk-len" style="width:110px"></div>
+          <div><label for="bk-qty">Quantity</label><input type="number" id="bk-qty" min="1" max="500" value="1" style="width:80px"></div>
+          ${sel("bk-kind", "Piece", "bar", [["bar", "Bar"], ["remnant", "Remnant"]])}
+          <div><label for="bk-loc">Rack</label><input type="text" id="bk-loc" style="width:110px"></div>
+          <div><label for="bk-src">Delivery ref</label><input type="text" id="bk-src" style="width:140px"></div>
+          <div><label for="bk-cost">Value per tonne</label><input type="number" id="bk-cost" step="any" placeholder="catalogue price" style="width:130px"></div>
+          <button class="btn primary" type="submit">Book in</button></form><div class="err" id="bkerr" role="alert"></div>`
+        : `<div class="note warn">Add sections to the catalogue first: stock is held by catalogue section and grade. <button class="btn link" type="button" data-tab="catalogue">Settings, Catalogue</button></div>`}
+      </details>
+      <form class="filters" id="sfilter" style="margin-top:12px">
+        <div><label for="sf-q">Find</label><input type="search" id="sf-q" value="${esc(sf.q)}" placeholder="Section, grade, rack or ref"></div>
+        ${sel("sf-k", "Piece", sf.kind, [["", "Bars and remnants"], ["bar", "Bars"], ["remnant", "Remnants"]])}
+        ${sel("sf-s", "Status", sf.status, [["", "Any"], ["free", "Free"], ["reserved", "Reserved"], ["used", "Used"], ["scrapped", "Scrapped"]])}
+        <button class="btn" type="submit">Filter</button></form>
+      ${items.length ? `<div style="overflow:auto"><table class="grid" style="min-width:820px;font-size:13px"><thead><tr><th>#</th><th>Section</th><th>Grade</th><th>Piece</th><th class="n">Length</th><th class="n">Weight</th><th>Status</th><th>Rack</th><th>From</th><th>Booked</th><th></th></tr></thead><tbody>
+        ${items.map(it => `<tr><td>${it.id}</td><td><b>${esc(it.designation)}</b></td><td>${esc(it.grade)}</td><td>${esc(it.kind)}</td><td class="n">${esc(len(it.length_mm))}</td><td class="n">${esc(kg(it.kg))}</td>
+          <td>${esc(it.status)}${it.son ? ` · <button class="btn link" type="button" data-som="${esc(it.son)}">${esc(it.son)}</button>` : ""}</td><td>${esc(it.location)}</td><td style="font-size:12px">${esc(it.source)}</td><td>${esc(day(it.received))}</td>
+          <td style="white-space:nowrap">${["free", "reserved"].includes(it.status) ? `<button class="btn link" type="button" data-mv="${it.id}">Move</button> <button class="btn link" type="button" data-scrap="${it.id}">Scrap</button>` : it.status === "scrapped" ? `<button class="btn link" type="button" data-free="${it.id}">Back to free</button>` : ""}
+            ${it.status === "free" ? `<button class="btn link" type="button" data-rm="${it.id}">Remove</button>` : ""}</td></tr>`).join("")}
+      </tbody></table></div>` : `<div class="muted">No pieces${qs ? " match" : " held yet"}.</div>`}
+      <div class="err" id="serr" role="alert"></div></div>
+      <div class="card" style="max-width:none"><h2>To buy</h2>
+      ${buy.length ? `<div style="overflow:auto"><table class="grid" style="min-width:720px;font-size:13px"><thead><tr><th>Order</th><th>Section</th><th>Grade</th><th class="n">Length</th><th class="n">Qty</th><th>Status</th><th>Ref</th><th></th></tr></thead><tbody>
+        ${buy.map(b => `<tr><td>${esc(b.son || "stock")}</td><td><b>${esc(b.designation)}</b></td><td>${esc(b.grade)}</td><td class="n">${esc(len(b.length_mm))}</td><td class="n">${b.qty}</td><td>${esc(b.status)}</td><td>${esc(b.ref)}</td>
+          <td style="white-space:nowrap">${b.status === "To order" ? `<button class="btn link" type="button" data-ord="${b.id}">Ordered</button> ` : ""}${b.status !== "Received" ? `<button class="btn link" type="button" data-rcv="${b.id}">Received</button>` : ""}</td></tr>`).join("")}
+      </tbody></table></div><p class="muted" style="font-size:13px">Bars received go into stock reserved to their order.</p>` : `<div class="muted">Nothing to buy. Reserving material on a sales order lists the bars stock cannot supply.</div>`}</div>`;
+    $("#sfilter").addEventListener("submit", e => { e.preventDefault(); sf = {q: $("#sf-q").value.trim(), kind: $("#sf-k").value, status: $("#sf-s").value}; stockPage(); });
+    const bk = $("#bkform"); if (bk) bk.addEventListener("submit", async e => { e.preventDefault(); $("#bkerr").textContent = "";
+      const it = lines.find(x => String(x.id) === $("#bk-item").value), L = parseLen($("#bk-len").value);
+      if (isNaN(L) || L <= 0) { $("#bkerr").textContent = "Enter the length."; return; }
+      try { const got = await post("/api/stock", {designation: it.designation, grade: it.grade, length_mm: L, qty: $("#bk-qty").value, kind: $("#bk-kind").value,
+          location: $("#bk-loc").value, source: $("#bk-src").value, cost_per_t: $("#bk-cost").value});
+        say(`${got.length} piece${got.length === 1 ? "" : "s"} booked in.`); sf.status = "free"; stockPage(); }
+      catch (err) { $("#bkerr").textContent = err.message; } });
+    const act = async (fn, msg) => { try { await fn(); if (msg) say(msg); stockPage(); } catch (err) { $("#serr").textContent = err.message; } };
+    document.querySelectorAll("[data-mv]").forEach(b => b.addEventListener("click", () => { const v = prompt("Move to which rack?"); if (v != null) act(() => post(`/api/stock/${b.dataset.mv}`, {location: v}), "Moved."); }));
+    document.querySelectorAll("[data-scrap]").forEach(b => b.addEventListener("click", () => { if (confirm(`Scrap piece #${b.dataset.scrap}? A reserved piece is taken from its order.`)) act(() => post(`/api/stock/${b.dataset.scrap}`, {status: "scrapped"}), "Scrapped."); }));
+    document.querySelectorAll("[data-free]").forEach(b => b.addEventListener("click", () => act(() => post(`/api/stock/${b.dataset.free}`, {status: "free"}), "Back in stock.")));
+    document.querySelectorAll("[data-rm]").forEach(b => b.addEventListener("click", () => { if (confirm(`Remove piece #${b.dataset.rm}? Use this for a piece booked in by mistake.`)) act(() => post(`/api/stock/${b.dataset.rm}/remove`), "Removed."); }));
+    document.querySelectorAll("[data-ord]").forEach(b => b.addEventListener("click", () => { const ref = prompt("Purchase order or supplier ref?"); if (ref != null) act(() => post(`/api/stock/buy/${b.dataset.ord}`, {status: "Ordered", ref}), "Marked ordered."); }));
+    document.querySelectorAll("[data-rcv]").forEach(b => b.addEventListener("click", () => { const loc = prompt("Received. Which rack are they in?", ""); if (loc != null) act(() => post(`/api/stock/buy/${b.dataset.rcv}`, {status: "Received", location: loc}), "Received into stock."); }));
+    document.querySelectorAll("[data-som]").forEach(b => b.addEventListener("click", () => orders({son: b.dataset.som}).then(() => showOrderMaterial(b.dataset.som))));
   }
 
   /* -- settings ------------------------------------------------------------------------- */
@@ -897,7 +1185,16 @@ const SY2 = (() => {
     const C = (id, label, v, help = "") => `<label style="display:block;margin:6px 0"><input type="checkbox" id="${id}" ${v ? "checked" : ""}> <b>${label}</b>${help ? ` <span class="muted" style="font-size:13px">· ${help}</span>` : ""}</label>`;
     const sel = (id, label, v, opts) => `<div><label for="${id}">${label}</label><select id="${id}" style="padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit;width:100%">${opts.map(([k, t]) => `<option value="${k}" ${String(k) === String(v) ? "selected" : ""}>${esc(t)}</option>`).join("")}</select></div>`;
     const ry = m.roller_y === "unknown" ? ["", ""] : (m.roller_y || ["", ""]);
-    $("#setbody").innerHTML = `<form id="nsform" novalidate>
+    const mpS = S.material_pricing || {mode: "flat", remnant_charge_percent: 100};
+    $("#setbody").innerHTML = `<form id="mpform" novalidate><div class="card" style="max-width:900px"><h2>Material at quote stage</h2>
+        <p class="muted" style="font-size:13px;margin-top:0">How a new quote prices its steel. Each quote can change it under Material.</p>
+        <label style="display:block;margin:4px 0"><input type="radio" name="mpmode" value="flat" ${mpS.mode !== "nested" ? "checked" : ""}> <b>Flat rate</b> <span class="muted" style="font-size:13px">· each part's own weight at the catalogue rate</span></label>
+        <label style="display:block;margin:4px 0"><input type="radio" name="mpmode" value="nested" ${mpS.mode === "nested" ? "checked" : ""}> <b>Nested</b> <span class="muted" style="font-size:13px">· the bars the quote's nest buys, on the settings below</span></label>
+        <div class="grid2" style="margin-top:8px"><div><label for="mp-pct">Charge remnant off-cuts at (% of their value)</label><input type="number" id="mp-pct" min="0" max="100" step="1" value="${esc(mpS.remnant_charge_percent)}"></div></div>
+        <p class="muted" style="font-size:13px">100%: the customer pays for whole bars and the remnants are yours to keep. 0%: remnants go back into stock at no charge to the customer.</p>
+        <div class="err" id="mperr" role="alert"></div>
+        <div class="row"><button class="btn primary" type="submit">Save</button><span class="why" id="mpok" role="status"></span></div></div></form>
+      <form id="nsform" novalidate>
       <div class="card" style="max-width:900px"><h2>Nesting · machine</h2>
         <p class="muted" style="font-size:13px;margin-top:0">The bevel nest engine's saw and clamp geometry. Every machine is different: a preset is only a starting point.</p>
         <div class="row" style="gap:8px;flex-wrap:wrap"><label for="ns-pre" class="sr">Machine preset</label><select id="ns-pre" style="padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit"><option value="">Machine preset…</option>${Object.keys(PRESETS).map(k => `<option>${esc(k)}</option>`).join("")}</select></div>
@@ -953,6 +1250,9 @@ const SY2 = (() => {
       for (const [k, v] of Object.entries(p)) { const el = $("#" + map[k]); if (el) el.value = typeof v === "number" && el.type === "text" ? lenInput(v) : v; } mp(); });
     $("#ns-mode").addEventListener("change", () => { $("#ns-mill").hidden = $("#ns-mode").value !== "mill"; });
     $("#ns-cat").addEventListener("click", () => settings("catalogue"));
+    $("#mpform").addEventListener("submit", async e => { e.preventDefault(); $("#mperr").textContent = ""; $("#mpok").textContent = "";
+      try { await saveSetting("material_pricing", {mode: document.querySelector("[name=mpmode]:checked").value, remnant_charge_percent: $("#mp-pct").value});
+        $("#mpok").textContent = "Saved. Reprice a quote, or change its Material, to use it."; } catch (err) { $("#mperr").textContent = err.message; } });
     $("#ns-reset").addEventListener("click", async () => { if (!confirm("Put every nesting setting back to the engine's defaults?")) return; await saveSetting("nest_engine", {}); settings("nesting"); });
     $("#nsform").addEventListener("submit", async e => {
       e.preventDefault(); $("#nserr").textContent = ""; $("#nsok").textContent = "";
@@ -1011,6 +1311,8 @@ const SY2 = (() => {
     ["Nesting", `<p>Only live jobs are nested: orders whose status is ticked as live under Settings, Statuses. Choose orders or a batch and <b>Nest</b>. Nesting runs on the bevel nest engine: parts are grouped by section and grade, bevelled ends are allowed for with the saw and clamp geometry, and the optimiser picks the cheapest mix of the catalogue's stock lengths. Lengths with a premium are tried too and offered where they save money. Plate parts are not nested in lengths; parts the saw cannot take are listed as exceptions with the reason.</p>
       <p>Settings, Nesting holds every setting of the engine: the machine (kerf, clear cut, clamp, saw angles and clamp rollers, with presets), mill supply, remnant lengths, and the rules (combine grades, turn parts, pair mitres, web and flange planes, orders kept apart, small-part runs, square front cut, effort). Stock lengths, premiums and prices come from the catalogue.</p>`],
     ["Rates", `<p>Settings, Rates holds what each activity costs. A <b>machine</b> activity is priced at a flat rate per unit, a rate per unit plus labour, or the machine's own hourly cost (its yearly overhead and direct cost over its productive hours) plus the operator, with an optional rate per unit for consumables. A <b>manual</b> activity is a flat rate per unit, or a rate per unit plus a share of the shop's overhead and direct cost. Time is minutes per unit, a number or a formula. Rates are cost; quotes add the markup. Price a quote again to use changed rates.</p>`],
+    ["Stock and reserving material", `<p>The <b>Stock</b> screen holds every bar booked in from a delivery and every remnant kept from a cut batch, one row a piece, by catalogue section and grade. A piece is free, reserved to a sales order, used, or scrapped. <b>Sales order:</b> when a quote is marked Won, its order reserves material straight away unless you untick <i>Reserve material from stock when the order is raised</i>; any live order can reserve, reserve again or release under Sales orders, Material. The order is nested on free remnants first, then bars held, then the catalogue's stock lengths; the pieces used are reserved to it and the rest go on the <b>To buy</b> list. Earlier orders keep what they reserved. Bars marked Received go into stock reserved to their order. Closing an order releases what it holds. <b>Production:</b> nesting a batch nests its orders together on the pieces reserved to them and on free stock. <b>Mark batch cut</b> uses the stock pieces on its bars, puts the orders' other reserved pieces back as free, and books each remnant left into stock with where it came from.</p>`],
+    ["Material: flat rate or nested", `<p>Each quote prices its steel one of two ways, under <b>Material</b> on the quote. <b>Flat rate</b>: each part's own weight at the catalogue rate for the shortest stock length it fits. <b>Nested</b>: the quote's parts are nested on the catalogue's stock lengths with your nesting settings, and the quote pays for the bars bought. The parts carry the bars' cost with their cut loss and scrap; the off-cuts long enough to keep are a <i>Remnant off-cuts</i> line of their own, charged at the share of their value set under Settings, Nesting (100%: the customer pays for whole bars). The nest shows each bar, the pieces on it with their end cuts and features, and the remnant it leaves. Plates, and sections the catalogue cannot supply, stay at the flat rate. If the bill changes, the quote is nested again when you next open it. New quotes start on the method chosen under Settings, Nesting.</p>`],
     ["Master catalogue and region", `<p>The catalogue follows the master catalogue. Under Settings, Catalogue, load the master catalogue workbook (.xlsx, sheets Definitions and Aliases) and the global grade catalogue (.csv), and choose <b>your region</b>. Sections and grades are then shown by your region's names: an Australian sees EA100*100*8 where the UK sees RSA100*100*8, both the same master section. A drawing that uses another region's name, or writes the size with X instead of *, still finds its catalogue line. Each line's mass per metre comes from the master section's sizes unless you enter your own. Lines whose section the master does not hold are marked <i>not in master</i> and still work by their own name.</p>`],
     ["Catalogue and prices", `<p>Settings, Catalogue holds what each section costs by grade: per tonne by default or per metre, with the stock lengths you hold and a premium on any length. <b>Add sections used in quotes</b> fills it from your bills, with no prices (nothing is priced from a guess). Select lines to change many at once: set or change prices by a percentage, switch basis, add or remove a length, or mark a length unavailable. Export and import CSV to edit in a spreadsheet.</p>
       <p>A quote prices each part's steel from the catalogue where it holds the section and grade; anything else falls back to the rates file. The quote shows how much of its cost is material and how much processing.</p>`],
@@ -1025,6 +1327,6 @@ const SY2 = (() => {
     if (topic) { const i = HELP.findIndex(([t]) => t === topic); if (i >= 0) document.getElementById("h" + i).scrollIntoView(); }
   }
 
-  return {header, load, tabbar, len, kg, parseLen, lenUnit, salesCard, wireSales, orders, nesting, settings, help, nav, quotesPage, backToQuotes,
+  return {header, load, tabbar, len, kg, parseLen, lenUnit, salesCard, wireSales, materialCard, wireMaterial, stockPage, orders, nesting, settings, help, nav, quotesPage, backToQuotes,
           get S() { return S; }};
 })();

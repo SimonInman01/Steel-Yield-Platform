@@ -60,7 +60,7 @@ def nc_parts(lines: list[dict]) -> tuple[list[dict], list[dict]]:
             "flS": _f(nest.get("flS")) or 0.0, "flE": _f(nest.get("flE")) or 0.0,
             "flangeAngle": _f(nest.get("flangeAngle")) or 0.0, "flSrc": "drawing",
             "holesU": 0, "order": r.get("order") or "", "lot": r.get("order") or "",
-            "quote": r.get("quote"), "drawing": r.get("drawing"),
+            "quote": r.get("quote"), "drawing": r.get("drawing"), "key": r.get("key"),
         })
     return parts, skipped
 
