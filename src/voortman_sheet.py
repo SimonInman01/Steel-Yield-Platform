@@ -1205,10 +1205,17 @@ def _lay_out(parts: list) -> None:
     every instance says it was laid out, not placed. Nothing about where it goes
     is claimed, so nothing is released: the assembly's own refusal stays.
     """
-    if any(p.placement_status not in ("NOT_PLACED",) for p in parts):
+    placed = [p for p in parts if p.placement_status not in ("NOT_PLACED",)]
+    todo = [p for p in parts if p.placement_status == "NOT_PLACED"]
+    if not todo:
         return
     y = 0.0
     gap = 100.0
+    if placed:
+        # the assembly is placed; what is not (a spot-welded nut) lies beside it
+        ys = [loc[1] for p in placed for loc in (p.instance_placements or [])]
+        y = (max(ys) if ys else 0.0) + 400.0
+    parts = todo
     for part in parts:
         n = max(1, int(part.quantity_per_assembly or 1))
         locs, frames = [], []

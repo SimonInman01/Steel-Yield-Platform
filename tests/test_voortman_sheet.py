@@ -126,3 +126,28 @@ def test_mirrored_angle_is_swept_the_other_way(tmp_path):
         top = v[v[:, 2] > v[:, 2].max() - 1]
         # the upright leg stands on the inner side of each angle
         assert round(top[:, 1].min()) in (58, 149) and round(top[:, 1].max()) in (65, 156)
+
+
+@pytest.mark.parametrize("name", ["012-6873.pdf", "012-6741.pdf"])
+def test_profiled_plate_frame_read_by_its_edge_on_plates(name):
+    """A frame of profiled 10 mm plates drawn at 1:2 under a 2:1 title block:
+    every plate placed from its edge-on bands (or a tab through the plate it
+    hangs from), and its profile traced from the view that sees it square on."""
+    sh, r = run(name)
+    assert not r["refused"]
+    assert r["scale"]["ratio"] == "1:2"
+    assert len(r["placed"]) == sum(p["qty"] for p in sh["parts"] if p["kind"] != "NUT") == 12
+    box = {pl["no"]: pl for pl in r["placed"]}
+    side_a, side_b = box[11], box[12]
+    assert [round(v) for v in side_a["y"]] == [130, 140] and [round(v) for v in side_b["y"]] == [220, 230]
+    assert len(r["contours"]) >= 8
+    # the T-shaped side plate is traced, not drawn as its bill rectangle
+    assert len(r["contours"][12]["outer"]) > 8
+
+
+def test_hidden_end_plates_hang_from_their_tabs():
+    _, r = run("012-6873.pdf")
+    box = {pl["no"]: pl for pl in r["placed"]}
+    assert [round(v) for v in box[5]["x"]] == [650, 660] and [round(v) for v in box[5]["z"]] == [216, 408]
+    assert [round(v) for v in box[6]["x"]] == [380, 390] and round(box[6]["z"][1]) == 408
+    assert [round(v, 1) for v in box[10]["z"]][0] == 295.5            # tab in plate 11's slot

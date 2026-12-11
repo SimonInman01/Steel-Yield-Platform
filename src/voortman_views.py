@@ -94,7 +94,7 @@ def find_views(page, pen, bill_box):
                 min(c[2], f[2]) - max(c[0], f[0]) > 0.9 * max(fw, c[2] - c[0])]
         side = [c for c in comps if c != f and (c[0] > f[2] or c[2] < f[0]) and
                 min(c[3], f[3]) - max(c[1], f[1]) > 0.9 * max(f[3] - f[1], c[3] - c[1])]
-        under = [c for c in comps if c != f and c[1] > f[3] and
+        under = [c for c in comps if c != f and c[1] > f[1] + 0.5 * (f[3] - f[1]) and c[3] > f[3] and
                  min(c[2], f[2]) - max(c[0], f[0]) > 0.9 * max(fw, c[2] - c[0])]
         v = {"front": f}
         if under:
@@ -136,6 +136,13 @@ def solve(sheet: dict, pen: float) -> dict | None:
         if not (abs((f[2] - f[0]) / s - longest) < 1.5 or abs((f[3] - f[1]) / s - longest) < 1.5):
             continue
         r = _solve(sheet, pen_k, s, views)
+        if r is not None and not r["placed"]:
+            # a frame of profiled plates: read by its edge-on plates instead
+            from . import voortman_frames
+            fr = voortman_frames.solve(sheet, pen_k, s, dict(views))
+            if fr and fr["placed"]:
+                fr["scale"] = dict(r["scale"])
+                r = fr
         if r is None:
             continue
         if k != 1.0:
