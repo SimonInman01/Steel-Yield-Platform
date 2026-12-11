@@ -1,0 +1,28 @@
+name: voortman_weldment
+title: Voortman weldment drawing (Autodesk Inventor, metric)
+description: >
+  A weldment drawn in Inventor on the Voortman template: a bill reading upward
+  from its header (No / Qty / Material / Material description / Raw material),
+  ISO 2768 tolerances and a revision table. Bracketed reference figures are
+  drawn as strokes, not text, and the visible outline pen differs from sheet to
+  sheet, so it is chosen per sheet by which pen draws the bill's sizes.
+reader: voortman
+identify:
+  text_must:
+    - [voortman]
+    - [Material description]
+  text_any:
+    - Document Id
+    - Weldment
+    - ISO 2768
+    - Raw material
+sheet:
+  units: mm
+reading:
+  note: >
+    src/voortman_sheet.py. Later "Step" pages of a weldment carry no bill and
+    are refused. When the parts cannot all be placed from the views they are
+    laid out beside one another, marked not placed, and nothing is released.
+learned:
+  sheets: []
+  parameters: {}

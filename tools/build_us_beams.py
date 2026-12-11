@@ -24,6 +24,7 @@ refused for any part that still has a blocker.
 from __future__ import annotations
 
 import argparse
+import importlib
 import csv
 import json
 import re
@@ -41,7 +42,7 @@ from src.feature_evidence import write as write_features      # noqa: E402
 from src.ifc_fmv_writer import FmvWriter                      # noqa: E402
 from src.nc1_writer import status_lines, write_nc1            # noqa: E402
 from src.nc_release import approve_for_nc, write_nc_register  # noqa: E402
-from src import au_beam_sheet, us_beam_sheet, us_column_sheet, voortman_sheet   # noqa: E402
+from src import au_beam_sheet, drawing_types, us_beam_sheet, us_column_sheet, voortman_sheet   # noqa: E402
 
 try:
     from tools import unified_json                          # noqa: E402
@@ -97,35 +98,97 @@ def _safe(name: str) -> str:
     return re.sub(r"[^\w.\-]+", "-", name).strip("-") or "drawing"
 
 
-def kind_of(pdf: Path) -> str:
-    page = pymupdf.open(pdf)[0]
-    if "voortman" in page.get_text().lower() and voortman_sheet.bom_by_words(page):
-        return "VOORTMAN"
-    if "voortman" in page.get_text().lower():
-        raise NotThisKindOfSheet("a Voortman sheet with no bill of material on this page "
-                                 "(a later 'Step' sheet of a weldment)")
-    if "MATERIAL LIST FOR WORKSHOP" in page.get_text():
-        rows = au_beam_sheet.material_list(page)
-        if not rows:
-            raise NotThisKindOfSheet("the material list has no row to read")
-        name, prof = au_beam_sheet.catalogue(rows[0]["SECTION"])
-        if prof is None:
-            raise NotThisKindOfSheet(f"{rows[0]['SECTION']} is not in the Australian section catalogue")
-        if len(rows) > 1:
-            raise NotThisKindOfSheet("an assembly of several parts on an Eltham sheet is not read yet")
-        return "AU_MEMBER"
+def _us_tekla(page) -> str:
     bom = us_beam_sheet.bill_of_material(page)
     rows = bom.get("rows") or []
     if not bom.get("found") or not rows:
-        raise NotThisKindOfSheet(
-            "no BILL OF MATERIAL table found - this reader knows US Tekla shop sheets "
-            "(KERR2 / ACY9 template) of single beams and column assemblies")
+        raise NotThisKindOfSheet("no BILL OF MATERIAL table with rows on this page")
     if not any(re.match(r"^W\d+X\d+", (r.get("description") or "").replace(" ", "").upper())
                for r in rows):
         raise NotThisKindOfSheet("the bill of material lists no W-shape, so there is no member to read")
     plates = [r for r in rows if r.get("mark") and us_column_sheet.plate_size(
         r.get("description") or "", r.get("length") or "")]
     return "ASSEMBLY" if plates else "MEMBER"
+
+
+def _eltham(page) -> str:
+    rows = au_beam_sheet.material_list(page)
+    if not rows:
+        raise NotThisKindOfSheet("the material list has no row to read")
+    name, prof = au_beam_sheet.catalogue(rows[0]["SECTION"])
+    if prof is None:
+        raise NotThisKindOfSheet(f"{rows[0]['SECTION']} is not in the Australian section catalogue")
+    if len(rows) > 1:
+        raise NotThisKindOfSheet("an assembly of several parts on an Eltham sheet is not read yet")
+    return "AU_MEMBER"
+
+
+def _voortman(page) -> str:
+    if voortman_sheet.bom_by_words(page):
+        return "VOORTMAN"
+    raise NotThisKindOfSheet("a Voortman sheet with no bill of material on this page "
+                             "(a later 'Step' sheet of a weldment)")
+
+
+def _pipeline(page) -> str:
+    import importlib.util
+    try:
+        found = importlib.util.find_spec("src.cli") is not None
+    except Exception:                                         # noqa: BLE001
+        found = False
+    if not found:
+        raise NotThisKindOfSheet(
+            "this drawing type is read by the full layout pipeline, which the one-file "
+            "converter does not carry - convert it with the repository (python -m src.cli)")
+    return "PIPELINE"
+
+
+#: Every reader the app has, by the name a drawing-type profile gives it
+#: (rules/drawing_types/*.yaml, ``reader:``). Each one looks at the page and
+#: either names the kind of sheet it will read or refuses with a reason.
+READERS = {"us_tekla": _us_tekla, "eltham_au": _eltham, "voortman": _voortman,
+           "pipeline": _pipeline}
+#: Tried on a sheet no profile claims, in this order. The pipeline is left
+#: out: it reads anything and on a sheet it was not written for reads it badly.
+FALLBACK = ("us_tekla", "eltham_au", "voortman")
+MODULES = {"ASSEMBLY": "us_column_sheet", "MEMBER": "us_beam_sheet", "AU_MEMBER": "au_beam_sheet",
+           "VOORTMAN": "voortman_sheet", "PIPELINE": "pipeline_sheet"}
+
+
+def identify(pdf: Path) -> tuple[str, dict]:
+    """Which source a sheet comes from and which reader takes it, with grounds.
+
+    Drawings arrive from several issuers. Rather than each reader guessing, the
+    sheet is ranked against every stored drawing type; the best one's reader
+    gets it, and if that reader refuses, the next candidate's does. A sheet no
+    profile claims is offered to every app reader in turn, so a new issuer's
+    sheet that happens to fit an existing reader is still read.
+    """
+    page = pymupdf.open(pdf)[0]
+    dt = drawing_types.identify_page(page)
+    order = [c["reader"] for c in dt["candidates"]
+             if c["share"] >= drawing_types.MATCH_FLOOR and c["reader"] in READERS]
+    order += [r for r in FALLBACK if r not in order]
+    refusals = []
+    for name in order:
+        try:
+            kind = READERS[name](page)
+        except NotThisKindOfSheet as e:
+            refusals.append(f"{name}: {e}")
+            continue
+        dt["read_by"] = name
+        dt["refused_by"] = refusals
+        return kind, dt
+    best = dt["candidates"][0] if dt["candidates"] else None
+    known = ", ".join(sorted({c["title"] for c in dt["candidates"] if c.get("title")}))
+    raise NotThisKindOfSheet(
+        ("this sheet looks like " + best["title"] + " but " if best and best["share"] >= drawing_types.MATCH_FLOOR
+         else "this sheet matches none of the known drawing sources (" + known + "); ")
+        + "; ".join(refusals))
+
+
+def kind_of(pdf: Path) -> str:
+    return identify(pdf)[0]
 
 
 def _rev_rank(prov, revisions) -> tuple:
@@ -264,6 +327,9 @@ def _evidence(d: dict) -> dict:
                   for p in asm.parts],
         "assembly_notes": asm.validation_messages,
         "nc1": d.get("nc1", []),
+        "drawing_type": {k: v for k, v in (d.get("drawing_type") or {}).items() if k != "candidates"}
+        | {"candidates": [{k: c[k] for k in ("name", "share")}
+                          for c in (d.get("drawing_type") or {}).get("candidates", [])[:4]]},
     }
     if d["kind"] == "VOORTMAN":
         common.update({"bill_read_by": sheet["bom"]["read_by"], "parts_read": sheet["parts"],
@@ -271,6 +337,8 @@ def _evidence(d: dict) -> dict:
                        "placed": [{k: v for k, v in pl.items() if k != "page"} for pl in report.get("placed", [])],
                        "unplaced": report.get("unplaced"), "notes": report["notes"],
                        "refused": report["refused"], "checks": report["checks"]})
+    elif d["kind"] == "PIPELINE":
+        common.update({k: report.get(k) for k in ("notation", "views", "ifc_check")})
     elif d["kind"] == "AU_MEMBER":
         common.update({
             "scale": report["scale"], "views": report["views"], "checks": report["checks"],
@@ -323,16 +391,16 @@ def convert(pdfs: list[Path], out: Path, reviewer: str | None = None,
         # batch that dies on its third drawing has converted nothing anyone
         # can use.
         try:
-            kind = kind_of(pdf)
-            mod = {"ASSEMBLY": us_column_sheet, "AU_MEMBER": au_beam_sheet,
-                   "VOORTMAN": voortman_sheet}.get(kind, us_beam_sheet)
+            kind, dtype = identify(pdf)
+            mod = importlib.import_module(f"src.{MODULES[kind]}")
             project, report, sheet = mod.bundle(pdf)
         except Exception as e:                                # noqa: BLE001
             msg = str(e) if isinstance(e, NotThisKindOfSheet) else f"the reader stopped: {type(e).__name__}: {e}"
             failed.append({"source": pdf.name, "error": msg})
             print(f"{pdf.stem:<26} NOT READ - {type(e).__name__}: {e}")
             continue
-        done.append({"pdf": pdf, "kind": kind, "project": project, "report": report, "sheet": sheet})
+        done.append({"pdf": pdf, "kind": kind, "project": project, "report": report, "sheet": sheet,
+                     "drawing_type": dtype})
     (out / "failed.json").write_text(json.dumps(failed, indent=1), encoding="utf-8")
 
     by_drawing: dict[str, list[dict]] = {}

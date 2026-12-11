@@ -14,6 +14,7 @@ description: 'A single assembly drawn from Tekla with the drawing template strip
   rest of the pipeline has something to work from.
 
   '
+reader: pipeline
 notation: default
 identify:
   # There is no title block at all, and that absence is the signature: a profile

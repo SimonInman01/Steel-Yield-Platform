@@ -34,7 +34,9 @@ details{border-top:1px solid var(--hair);padding:10px 0}summary{cursor:pointer;f
 .pick .x[data-armed]{background:#e4002b;color:#fff;border-color:#e4002b}
 .pick .x:hover,#failed .x:hover{border-color:currentColor}
 </style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+<script>addEventListener('DOMContentLoaded',()=>{fetch('/sources').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.sources&&j.sources.length){const el=document.getElementById('sources');if(el)el.textContent=': '+j.sources.map(x=>x.title.replace(/\s*\(.*\)$/,'')).join('; ');}}).catch(()=>{});});
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})
+</script>
 </head>
 <body>
 
@@ -66,7 +68,7 @@ a.dl{color:inherit;border:1.5px solid var(--rule);padding:10px 14px;text-decorat
 </style>
 <header class="band top head">
   <h1>ACY9 sheet converter</h1>
-  <p class="lede">Drop US Tekla shop drawings here - beams and column assemblies. Each is read to the sixteenth: every hole, slot, cope, plate and weld tied to the printed figure that states it, written as IFC and DSTV NC1, and shown below. Revisions and part marks are checked across everything you have added.</p>
+  <p class="lede">Drop shop drawings here, from any source the converter knows<span id="sources"></span>. Each sheet is matched to its source first and read by that source's reader. Each is read to the sixteenth: every hole, slot, cope, plate and weld tied to the printed figure that states it, and anything that cannot be proven is shown and held back, written as IFC and DSTV NC1, and shown below. Revisions and part marks are checked across everything you have added.</p>
   <div class="drop" id="drop">
     <label class="pick"><input type="file" id="file" multiple accept=".pdf,application/pdf"><b>Add drawings</b> <span class="mute">or drop PDFs anywhere on this page</span></label>
     <span id="upstat" class="mute" role="status"></span>
@@ -151,7 +153,7 @@ const sev=()=>S[cur].ev;
 function renderSheets(){
   const by={};S.forEach((s,i)=>(by[s.ev.drawing]??=[]).push(i));
   $('#sheets').innerHTML=Object.entries(by).map(([dw,ix])=>{
-    const e0=S[ix[0]].ev;const kind=e0.kind==='ASSEMBLY'?'column':e0.kind==='VOORTMAN'?'weldment':'beam';
+    const e0=S[ix[0]].ev;const kind=e0.kind==='ASSEMBLY'?'column':e0.kind==='VOORTMAN'?'weldment':e0.kind==='PIPELINE'?'assembly':'beam';
     return `<div><b>${esc(dw)} <span class="mute" style="font-weight:400">${kind}</span></b><div class="ctl">${ix.map(i=>{const e=S[i].ev;return `<span class="pick"><button data-i="${i}" aria-pressed="${i==cur}">${esc(e.revision?'Rev '+e.revision:'unrevised')}<small>${esc(e.status.toLowerCase())}${e.current?'':' · superseded'}</small></button><button class="x" data-rm="${esc(e.source)}" title="Remove ${esc(e.source)}" aria-label="Remove ${esc(e.source)}">✕</button></span>`}).join('')}</div></div>`}).join('');
 }
 async function removeFiles(names,what){
@@ -174,7 +176,14 @@ function renderHead(){
   const pieces=e.parts.reduce((a,p)=>a+(p.per_assembly||1),0);
   const mem=e.parts[0];
   const ws=e.weld_summary;
-  const f=[[`${asmRow?.qty_total||1} off`,`${e.drawing}, ${mem.section}`],[`${pieces}`,vt?`pieces in the weldment, ${e.parts.length} items`:`pieces per ${e.kind==='ASSEMBLY'?'column':'beam'}, ${e.parts.length} marks`],[au?`${e.holes.filter(h=>h.validated).length}/${nh}`:`${nh}`,au?'holes tied to their printed figure':'holes and slots, each tied to its printed figure'],...(au?[[`${(e.end_cuts||[]).length}`,'cut ends (rake, skew or V)']]:[]),...(ws?[[`${ws.welds}`,`weld runs, ${ws.sized_by_symbol} sized by their symbol`]]:[]),[e.kind!=='ASSEMBLY'?e.scale.ratio:[...new Set(e.views.map(v=>v.scale))].join(', '),au?`scale, from ${e.scale.evidence.join(', ').toLowerCase()}`:'scale, from three kinds of evidence'],[`${e.conflicts.length}`,'open conflicts']];
+  const sec=mem?(mem.section||'section not read'):'no parts';
+  const laid=e.parts.some(p=>(p.nc_block_reasons||[]).includes('PART_PLACEMENT_LAID_OUT'));
+  const unit=vt?'weldment':e.kind==='ASSEMBLY'?'column':e.kind==='PIPELINE'?'assembly':'beam';
+  const scl=e.kind==='ASSEMBLY'?[...new Set((e.views||[]).map(v=>v.scale))].join(', '):e.scale?(e.scale.ratio||''):'';
+  const sclWhy=au?`scale, from ${(e.scale.evidence||[]).join(', ').toLowerCase()}`:vt?'scale, from the title block':'scale, from three kinds of evidence';
+  const f=[[`${asmRow?.qty_total||1} off`,`${e.drawing}${vt?'':', '+sec}`],[`${pieces}`,vt?`pieces in the weldment, ${e.parts.length} items`+(laid?' - laid out side by side, positions not read':''):`pieces per ${unit}, ${e.parts.length} marks`],[au?`${e.holes.filter(h=>h.validated).length}/${nh}`:`${nh}`,au?'holes tied to their printed figure':'holes and slots, each tied to its printed figure'],...(au?[[`${(e.end_cuts||[]).length}`,'cut ends (rake, skew or V)']]:[]),...(ws?[[`${ws.welds}`,`weld runs, ${ws.sized_by_symbol} sized by their symbol`]]:[]),...(scl?[[scl,sclWhy]]:[]),[`${e.conflicts.length}`,'open conflicts']];
+  const dt=e.drawing_type||{};
+  if(dt.title) f.unshift([dt.share!=null?Math.round(dt.share*100)+'%':'',`source: ${dt.title}`+((dt.refused_by||[]).length?` (after ${dt.refused_by.length} other reader${dt.refused_by.length>1?'s':''} declined)`:'')]);
   $('#facts').innerHTML=f.map(([a,b])=>`<div><span class="fig-n">${esc(a)}</span><span>${esc(b)}</span></div>`).join('');
 }
 

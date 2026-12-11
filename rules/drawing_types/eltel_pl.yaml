@@ -5,6 +5,7 @@ description: >
   plate, each with its own Poz number, a ballooned assembly mark and a quantity.
   The vocabulary is Polish and the geometry is mostly angles, so the reading
   turns on the schedule and the callouts far more than on the views.
+reader: pipeline
 notation: eltel_pl
 
 identify:

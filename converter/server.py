@@ -174,6 +174,13 @@ def handler_for(ws: Workspace):
                 return self._json(404, {"error": "not found"})
             if path == "/data.json":
                 return self._send(200, ws.data())
+            if path == "/sources":
+                # The drawing sources this build recognises, from the stored
+                # drawing types, so the page never names a fixed list.
+                from src import drawing_types
+                return self._json(200, {"sources": [
+                    {"name": t.name, "title": t.title, "reader": t.reader}
+                    for t in drawing_types.load()]})
             if path == "/version":
                 return self._json(200, {"build": sys.modules[__name__].BUILD or _build()})
             if path == "/download/all.zip":

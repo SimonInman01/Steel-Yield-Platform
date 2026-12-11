@@ -107,7 +107,8 @@ def export(out: Path, viewer: Path) -> Path:
         m = ifcopenshell.open(str(ifc))
         els, engine = element_meshes(m, st)
         keep = ("source", "kind", "drawing", "revision", "status", "current", "superseded_by",
-                "parts", "conflicts", "assembly_notes", "checks", "refused", "blockers")
+                "parts", "conflicts", "assembly_notes", "checks", "refused", "blockers",
+                "drawing_type")
         e = {k: ev.get(k) for k in keep}
         e["title"] = ev["title_block"]
         e["bom"] = ev["bill_of_material"]["rows"]

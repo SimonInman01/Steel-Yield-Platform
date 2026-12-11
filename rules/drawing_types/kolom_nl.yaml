@@ -7,6 +7,7 @@ description: 'A single column drawn in three long views down the sheet - elevati
   the only sound reading of a station.
 
   '
+reader: pipeline
 notation: default
 identify:
   view_labels:

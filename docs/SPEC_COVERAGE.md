@@ -93,3 +93,32 @@ done.
 * Revisions: older sheets of the same drawing are superseded and get no NC1; changes between revisions are listed.
 * Part-mark clashes between current drawings.
 * Every refusal is an open conflict that blocks NC release until answered.
+
+## Drawing sources (dynamic reader choice)
+
+Sheets arrive from several issuers, so the converter no longer decides by fixed
+tests which reader a sheet goes to. Every page is ranked against the stored
+drawing types in `rules/drawing_types/*.yaml` (`src/drawing_types.identify_page`):
+a profile's `text_must` phrases are decisive, its `text_any` phrases and
+title-block fields say how typical the sheet is, and its `reader:` names who
+reads it. The best match's reader gets the sheet; if it declines, the next
+candidate's does; a sheet no profile claims is offered to each app reader in
+turn. The evidence JSON records the match, its grounds and any reader that
+declined (`drawing_type`), and the app shows it.
+
+| Source | Profile | Reader |
+|---|---|---|
+| US Tekla shop sheets (KERR2/ACY9) | `us_tekla_shop` | `us_beam_sheet` / `us_column_sheet` |
+| Eltham Steel, Australian metric | `eltham_au` | `au_beam_sheet` |
+| Voortman weldments (Inventor) | `voortman_weldment` | `voortman_sheet` |
+| Dutch KOLOM / MERK, Polish ELTEL, bare Tekla | `kolom_nl`, `merk_nl`, `eltel_pl`, `tekla_bare` | layout pipeline (`src/cli.py`, via `src/pipeline_sheet.py`; repository only, not in the one-file build) |
+
+A new issuer is added by writing its profile (how it is recognised, which
+reader) — see the drawing-type-profile skill.
+
+When a weldment's parts cannot all be placed from its views, they are no longer
+dropped: each piece is drawn at its bill size, laid out side by side and marked
+`LAID OUT … WHERE IT GOES ON THE ASSEMBLY WAS NOT READ`, with
+`PART_PLACEMENT_LAID_OUT` blocking NC. Angles get an L section; folded plates
+are drawn with one assumed 90° bend and blocked `FOLD_SHAPE_NOT_READ`;
+connection nuts are drawn at their ISO 4032 size.

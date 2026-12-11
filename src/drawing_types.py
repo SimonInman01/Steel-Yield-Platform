@@ -69,6 +69,10 @@ class DrawingType:
     sheet: dict = field(default_factory=dict)
     reading: dict = field(default_factory=dict)
     learned: dict = field(default_factory=dict)
+    #: Which reader takes a sheet of this type. Sources differ in everything a
+    #: reader depends on - units, bill layout, how a hole is drawn - so the type
+    #: names its reader rather than every reader guessing whether a sheet is its.
+    reader: str | None = None
     path: Path | None = None
 
     # -- recognition ----------------------------------------------------
@@ -109,6 +113,26 @@ class DrawingType:
                 return 0.0, [f"the title block's {key} says "
                              f"{got.strip() or 'nothing'}, not {want}"]
             why.append(f"title block {key} says {got.strip()}")
+        # What the page says anywhere on it. A phrase the issuer prints on every
+        # sheet of the kind (a template's table heading, the software's stamp)
+        # is as decisive as a title-block field, and needs no title-block
+        # parser to find. Each phrase may be a list of alternatives.
+        text = str(ev.get("text", "")).casefold()
+        for want in self.identify.get("text_must") or []:
+            alts = want if isinstance(want, list) else [want]
+            hit = next((a for a in alts if str(a).casefold() in text), None)
+            if hit is None:
+                return 0.0, [f"the page never says {alts[0]!r}"]
+            why.append(f"the page says {hit!r}")
+        for want in self.identify.get("text_any") or []:
+            tests += 1
+            alts = want if isinstance(want, list) else [want]
+            hit = next((a for a in alts if str(a).casefold() in text), None)
+            if hit is not None:
+                hits += 1
+                why.append(f"the page says {hit!r}")
+        if self.identify.get("text_must") and not tests:
+            return 1.0, why
         want_labels = [s.casefold() for s in self.identify.get("view_labels", [])]
         if want_labels:
             tests += 1
@@ -155,6 +179,10 @@ class DrawingType:
                 why.append(f"sheet {page[0]:.0f} x {page[1]:.0f} mm")
         if not tests:
             return 0.0, why
+        if self.identify.get("text_must"):
+            # Every required phrase was found, which already names the source;
+            # the optional evidence only says how typical the sheet is.
+            return MATCH_FLOOR + (1.0 - MATCH_FLOOR) * hits / tests, why
         return hits / tests, why
 
     # -- what a reading taught ------------------------------------------
@@ -195,6 +223,8 @@ class DrawingType:
             "reading": self.reading,
             "learned": self.learned,
         }
+        if self.reader:
+            body["reader"] = self.reader
         return yaml.safe_dump(body, sort_keys=False, allow_unicode=True,
                               default_flow_style=False)
 
@@ -214,15 +244,24 @@ def _same(a, b, tol: float) -> bool:
     return a == b
 
 
+#: Profile texts carried inside a packed single-file build, by file name. When
+#: set (and no directory is asked for) they stand in for rules/drawing_types.
+PACKED: dict[str, str] | None = None
+
+
 def load(directory: Path | None = None) -> list[DrawingType]:
     """Every profile on disk, in no particular order."""
-    d = Path(directory) if directory else _DIR
+    if directory is None and PACKED is not None:
+        files = [(Path(n), t) for n, t in sorted(PACKED.items())]
+    else:
+        d = Path(directory) if directory else _DIR
+        if not d.is_dir():
+            return []
+        files = [(f, None) for f in sorted(d.glob("*.yaml"))]
     out = []
-    if not d.is_dir():
-        return out
-    for f in sorted(d.glob("*.yaml")):
+    for f, text in files:
         try:
-            raw = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+            raw = yaml.safe_load(text if text is not None else f.read_text(encoding="utf-8")) or {}
         except yaml.YAMLError:
             continue
         out.append(DrawingType(
@@ -234,6 +273,7 @@ def load(directory: Path | None = None) -> list[DrawingType]:
             sheet=raw.get("sheet") or {},
             reading=raw.get("reading") or {},
             learned=raw.get("learned") or {},
+            reader=raw.get("reader"),
             path=f,
         ))
     return out
@@ -309,3 +349,63 @@ def observe(name: str, seen: dict, directory: Path | None = None) -> dict:
     path = t.save()
     return {"stored": True, "file": str(path), "changed": notes,
             "sheets": len(hist)}
+
+
+def page_evidence(page, types: list[DrawingType] | None = None) -> dict:
+    """What a PDF page shows that a profile can be recognised by, from its text.
+
+    The pipeline builds its evidence from a full layout; a converter choosing a
+    reader has only the page. Title-block fields are taken as the rest of the
+    line after any field name a profile asks for, which is enough to tell
+    issuers apart - the reader then reads the title block properly.
+    """
+    text = page.get_text()
+    keys = set()
+    for t in types if types is not None else load():
+        keys |= set((t.identify.get("must") or {}).keys())
+        keys |= set((t.identify.get("title_block") or {}).keys())
+    block = {}
+    for line in text.splitlines():
+        for k in keys:
+            if k and k.casefold() in line.casefold() and k not in block:
+                rest = line[line.casefold().index(k.casefold()) + len(k):].strip(" :")
+                block[k] = rest or "(present)"
+    words = [w[4] for w in page.get_text("words")]
+    r = page.rect
+    mm = 25.4 / 72.0
+    return {
+        "text": text,
+        "view_labels": [],
+        "title_block": block,
+        "marks": words,
+        "member_notes": [ln.strip() for ln in text.splitlines()
+                         if re.match(r"^\s*\w+\s*\(.+[x×]\s*\d+\s*\)\s*$", ln)],
+        "stamps": [ln for ln in text.splitlines() if "tekla" in ln.casefold()],
+        "sheet_mm": [round(r.width * mm, 1), round(r.height * mm, 1)],
+    }
+
+
+def identify_page(page, directory: Path | None = None) -> dict:
+    """Rank every stored drawing type against one PDF page.
+
+    Returns the ranked candidates with their readers and grounds, best first,
+    so a caller can hand the sheet to the best reader and, if that reader
+    refuses it, to the next. Never raises: a page that matches nothing gets an
+    empty ``matched`` and the full ranking.
+    """
+    types = load(directory)
+    ev = page_evidence(page, types)
+    ranked = []
+    for t in types:
+        share, why = t.score(ev)
+        ranked.append((share, t, why))
+    ranked.sort(key=lambda r: -r[0])
+    cands = [{"name": t.name, "title": t.title, "reader": t.reader,
+              "share": round(s, 3), "because": w} for s, t, w in ranked]
+    best = cands[0] if cands and cands[0]["share"] >= MATCH_FLOOR else None
+    return {"matched": best["name"] if best else None,
+            "title": best["title"] if best else None,
+            "reader": best["reader"] if best else None,
+            "share": best["share"] if best else 0.0,
+            "because": best["because"] if best else [],
+            "candidates": cands}

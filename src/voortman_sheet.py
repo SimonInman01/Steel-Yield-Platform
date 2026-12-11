@@ -810,12 +810,49 @@ def to_project(sheet: dict, report: dict) -> FabricationProject:
                 part.instance_placements = locs
                 part.instance_axes = frames
                 part.placement_status = "DRAWN_ONLY"
+        elif p["kind"] == "L":
+            # an angle: the first leg stands up, the second runs across
+            prof = ProfileDef(designation=f"L{_fmt(p['h'])}x{_fmt(p['b'])}x{_fmt(p['t'])}", raw_text=p["description"],
+                              family="L", ifc_profile_class="IfcLShapeProfileDef", dstv_code="L", resolved=True,
+                              depth_mm=p["h"], width_mm=p["b"], thickness_mm=p["t"],
+                              evidence=SourceEvidence(extraction_method="SCHEDULE_TABLE", raw_value=p["description"]))
+            part = Part(part_type="SECONDARY_MEMBER", ifc_class="IfcMember", profile=prof,
+                        manufacturing_length_mm=p["L"], **common)
+        elif p["kind"] == "FOLDED":
+            # The bill gives a folded plate's sizes and its thickness, never its
+            # bends. Drawn as one 90 degree bend - the longest figure its length,
+            # the two next its legs - and said to be so: it is a picture of the
+            # part's size, not of its shape, and nothing is cut from it.
+            *sizes, t = p["dims"]
+            sizes = sorted(sizes, reverse=True)
+            L, legs = sizes[0], (sizes[1:] + [t * 4, t * 4])[:2]
+            prof = ProfileDef(designation=p["description"].split(" ", 2)[-1] + " (one bend assumed)",
+                              raw_text=p["description"], family="L", ifc_profile_class="IfcLShapeProfileDef",
+                              dstv_code="B", resolved=True, depth_mm=legs[0], width_mm=legs[1], thickness_mm=t,
+                              evidence=SourceEvidence(extraction_method="SCHEDULE_TABLE", raw_value=p["description"]))
+            part = Part(part_type="SECONDARY_MEMBER", ifc_class="IfcPlate", profile=prof, thickness_mm=t,
+                        manufacturing_length_mm=L, **common)
+            part.validation_messages.append(
+                "FOLD_SHAPE_NOT_READ: the bill gives the folded plate's sizes only; it is drawn with one "
+                "90 degree bend to show its size, and its bends must be taken from the drawing")
+            part.nc_block_reasons = sorted(set(part.nc_block_reasons) | {"FOLD_SHAPE_NOT_READ"})
+        elif p["kind"] == "NUT":
+            af = NUT_AF.get(p["thread"], 10.0)
+            prof = ProfileDef(designation=f"{p['thread']}x{_fmt(p['L'])} nut", raw_text=p["description"],
+                              family="NUT", ifc_profile_class="IfcRectangleProfileDef", dstv_code="",
+                              resolved=True, depth_mm=af, width_mm=af,
+                              evidence=SourceEvidence(extraction_method="SCHEDULE_TABLE", raw_value=p["description"]))
+            part = Part(part_type="UNKNOWN", ifc_class="IfcDiscreteAccessory", profile=prof,
+                        manufacturing_length_mm=p["L"], **common)
         else:
-            part = Part(part_type="UNKNOWN" if p["kind"] == "NUT" else "PLATE",
-                        ifc_class="IfcDiscreteAccessory" if p["kind"] == "NUT" else "IfcPlate", **common)
+            prof = ProfileDef(designation=p["description"], raw_text=p["description"], family="UNKNOWN",
+                              resolved=False,
+                              evidence=SourceEvidence(extraction_method="SCHEDULE_TABLE", raw_value=p["description"]))
+            part = Part(part_type="UNKNOWN", ifc_class="IfcBuildingElementProxy", profile=prof, **common)
         if not insts:
             part.placement_status = "NOT_PLACED"
         parts.append(part)
+    _lay_out(parts)
     weight = re.match(r"([\d.,]+)", f.get("weight") or "")
     asm = Assembly(assembly_mark=f.get("drawing_number") or pdf.stem, quantity=1,
                    total_mass_kg=_num(weight.group(1)) if weight else None, parts=parts)
@@ -829,6 +866,53 @@ def to_project(sheet: dict, report: dict) -> FabricationProject:
         project.conflicts.append(Conflict(conflict_id=f"{asm.assembly_mark}-{key}-{i}",
                                           semantic_key=f"{asm.assembly_mark}.{key.lower()}", description=r))
     return project
+
+
+#: Width across flats of a hex nut, ISO 4032, for drawing a connection nut.
+NUT_AF = {"M5": 8.0, "M6": 10.0, "M8": 13.0, "M10": 16.0, "M12": 18.0, "M16": 24.0,
+          "M20": 30.0, "M24": 36.0}
+
+LAID_OUT = "LAID OUT BESIDE THE OTHER PARTS - WHERE IT GOES ON THE ASSEMBLY WAS NOT READ"
+
+
+def _fmt(v) -> str:
+    return f"{v:g}" if isinstance(v, (int, float)) else str(v)
+
+
+def _lay_out(parts: list) -> None:
+    """Show the parts of an assembly whose layout was not read, side by side.
+
+    A weldment whose views could not all be matched to its bill used to come
+    out as an IFC with no solids, which reads as a failed import. Each piece is
+    now drawn at its true size, lying along X in a row clear of the others, and
+    every instance says it was laid out, not placed. Nothing about where it goes
+    is claimed, so nothing is released: the assembly's own refusal stays.
+    """
+    if any(p.placement_status not in ("NOT_PLACED",) for p in parts):
+        return
+    y = 0.0
+    gap = 100.0
+    for part in parts:
+        n = max(1, int(part.quantity_per_assembly or 1))
+        locs, frames = [], []
+        for _ in range(n):
+            if part.part_type == "PLATE" and part.thickness_mm:
+                w = part.width_mm or 0.0
+                L = part.manufacturing_length_mm or 0.0
+                locs.append((round(L / 2, 2), round(y + w / 2, 2), 0.0))
+                frames.append(((0.0, 0.0, 1.0), (0.0, 1.0, 0.0)))
+                y += w + gap
+            elif part.profile and part.profile.resolved and part.manufacturing_length_mm:
+                w = part.profile.width_mm or part.profile.depth_mm or 0.0
+                h = part.profile.depth_mm or 0.0
+                locs.append((0.0, round(y + w / 2, 2), round(h / 2, 2)))
+                frames.append(((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)))
+                y += w + gap
+        if locs:
+            part.instance_placements = locs
+            part.instance_axes = frames
+            part.instance_notes = [LAID_OUT] * len(locs)
+            part.placement_status = "LAID_OUT"
 
 
 def bundle(pdf: str | Path, page_no: int = 0):

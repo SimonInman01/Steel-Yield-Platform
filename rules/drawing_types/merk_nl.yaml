@@ -5,6 +5,7 @@ description: >
   fittings, an elevation and one or two plan views, and the occasional section.
   Unlike the column sheets the member is usually drawn unbroken, so the printed
   chain and the page agree and a reading can be corroborated both ways.
+reader: pipeline
 notation: default
 
 identify:

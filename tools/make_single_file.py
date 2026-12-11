@@ -32,6 +32,7 @@ MODULES = {
     "src.au_beam_sheet": ("src/au_beam_sheet.py", False),
     "src.voortman_sheet": ("src/voortman_sheet.py", False),
     "src.us_column_sheet": ("src/us_column_sheet.py", False),
+    "src.drawing_types": ("src/drawing_types.py", False),
     "src.us_welds": ("src/us_welds.py", False),
     "src.weld_geometry": ("src/weld_geometry.py", False),
     "src.weld_rules": ("src/weld_rules.py", False),
@@ -51,6 +52,9 @@ DATA = {
     "OrbitControls.js": "converter/static/OrbitControls.js",
     "three.LICENSE": "converter/static/three.LICENSE",
 }
+# Every drawing-type profile, so the one file recognises the same sources.
+DATA.update({f"drawing_types/{f.name}": f"rules/drawing_types/{f.name}"
+             for f in sorted((ROOT / "rules" / "drawing_types").glob("*.yaml"))})
 
 STUB = r'''#!/usr/bin/env python3
 """ACY9 sheet converter - one file.
@@ -76,7 +80,7 @@ _BLOB = (
 _PACK = json.loads(zlib.decompress(base64.b64decode("".join(_BLOB))))
 _SRC, _DATA = _PACK["modules"], _PACK["data"]
 REQUIRES = {"pymupdf": "pymupdf", "ifcopenshell": "ifcopenshell",
-            "pydantic": "pydantic", "numpy": "numpy"}
+            "pydantic": "pydantic", "numpy": "numpy", "yaml": "pyyaml"}
 
 
 def _missing():
@@ -137,6 +141,8 @@ def _install():
     au.catalogue_text = lambda: _DATA["au_beam_sections.json"]
     import src.voortman_sheet as vt
     vt.en_catalogue_text = lambda: _DATA["en_profiles.json"]
+    import src.drawing_types as dtypes
+    dtypes.PACKED = {k.split("/", 1)[1]: v for k, v in _DATA.items() if k.startswith("drawing_types/")}
     import converter.server as server
 
     def static_bytes(name):
