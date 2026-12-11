@@ -113,3 +113,19 @@ def test_an_angle_drawn_at_45_degrees_in_its_end_section_is_placed():
     assert all(pl["proved_by"] for pls in by.values() for pl in pls)
     # the section's printed 141, 130, 50 and 5 all agree with what was drawn
     assert {c["printed"] for c in r["checks"] if c["ok"]} >= {141.0, 130.0, 50.0, 5.0}
+
+
+@pytest.mark.skipif(not (VT / "012-5965.pdf").exists(), reason="set VOORTMAN_DIR")
+def test_the_fallback_mesher_draws_every_piece_including_the_angle(tmp_path):
+    """On a PC without the IFC geometry engine the viewer meshes the IFC itself;
+    an angle it could not draw was dropped, leaving 5965's plates floating."""
+    import ifcopenshell
+    import build_us_beams as b
+    import ifc_mesh
+    b.convert([VT / "012-5965.pdf"], tmp_path)
+    m = ifcopenshell.open(next((tmp_path / "012-5965").glob("*.ifc")))
+    drawn = [e for e in m.by_type("IfcProduct") if e.Representation and e.Tag]
+    assert len(drawn) == 6
+    for e in drawn:
+        v, f = ifc_mesh.mesh(e)
+        assert v and f, e.Name

@@ -8,7 +8,8 @@ simple enough to triangulate here:
 
 * IfcExtrudedAreaSolid of an IfcArbitraryClosedProfileDef (polyline outline),
   an IfcArbitraryProfileDefWithVoids (outline with holes and slots), an
-  IfcIShapeProfileDef, an IfcRectangleProfileDef or an IfcCircleProfileDef;
+  IfcIShapeProfileDef, IfcLShapeProfileDef, IfcUShapeProfileDef, a rectangle or circle,
+  solid or hollow;
 * placed through IfcLocalPlacement chains of IfcAxis2Placement3D.
 
 What this cannot do is subtract: an IfcOpeningElement (a hole or cope in a
@@ -142,8 +143,24 @@ def profile(p) -> tuple[list, list[list]]:
     elif p.is_a("IfcRectangleProfileDef"):
         x, y = p.XDim / 2, p.YDim / 2
         outer = [(-x, -y), (x, -y), (x, y), (-x, y)]
+    elif p.is_a("IfcCircleHollowProfileDef"):
+        outer = _circle(p.Radius)
+        holes = [_circle(p.Radius - p.WallThickness)[::-1]]
     elif p.is_a("IfcCircleProfileDef"):
         outer = _circle(p.Radius)
+    elif p.is_a("IfcRectangleHollowProfileDef"):
+        x, y, t = p.XDim / 2, p.YDim / 2, p.WallThickness
+        outer = [(-x, -y), (x, -y), (x, y), (-x, y)]
+        holes = [[(-x + t, -y + t), (-x + t, y - t), (x - t, y - t), (x - t, -y + t)]]
+    elif p.is_a("IfcLShapeProfileDef"):
+        # heel at the bounding box's lower left, legs along +x (Width) and +y (Depth)
+        w = (p.Width if p.Width else p.Depth) / 2
+        d, t = p.Depth / 2, p.Thickness
+        outer = [(-w, -d), (w, -d), (w, -d + t), (-w + t, -d + t), (-w + t, d), (-w, d)]
+    elif p.is_a("IfcUShapeProfileDef"):
+        b, d, tw, tf = p.FlangeWidth / 2, p.Depth / 2, p.WebThickness, p.FlangeThickness
+        outer = [(-b, -d), (b, -d), (b, -d + tf), (-b + tw, -d + tf), (-b + tw, d - tf),
+                 (b, d - tf), (b, d), (-b, d)]
     else:
         raise ValueError(f"profile {p.is_a()} not handled")
     pos = getattr(p, "Position", None)
