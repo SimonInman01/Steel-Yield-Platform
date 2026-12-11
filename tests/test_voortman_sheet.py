@@ -1,0 +1,78 @@
+"""Voortman weldment sheets (Inventor, metric). Set VOORTMAN_DIR to the folder
+holding 012-6345.pdf and the others; skipped otherwise."""
+
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
+D = Path(os.environ.get("VOORTMAN_DIR", "/nonexistent"))
+pytestmark = pytest.mark.skipif(not (D / "012-6345.pdf").exists(), reason="set VOORTMAN_DIR")
+
+
+def run(name):
+    from src import voortman_sheet as v
+    sh = v.read(D / name)
+    return sh, v.solve(sh)
+
+
+def test_bill_read_upward_from_its_header():
+    sh, _ = run("012-6345.pdf")
+    assert [(p["no"], p["qty"], p["material"]) for p in sh["parts"]] == [
+        (1, 3, "012-6346"), (2, 4, "012-6347"), (3, 2, "012-6348")]
+    assert sh["parts"][2]["description"] == "HEM-profile 160 L=2960"
+    f = sh["title"]["fields"]
+    assert f["description"] == "Weldment HD X-rail 3m" and f["scale"] == "1:10"
+    assert f["document_id"] == "10146200" and f["version"] == "00"
+
+
+def test_bill_rows_past_interleaved_notes_and_starred_numbers():
+    sh, _ = run("012-6741.pdf")
+    assert len(sh["parts"]) == 12 and sh["parts"][0]["kind"] == "NUT"
+    sh, _ = run("012-5965.pdf")
+    assert [p["no"] for p in sh["parts"]] == [1, 2, 3]
+
+
+def test_x_rail_placed_and_proved():
+    _, r = run("012-6345.pdf")
+    assert len(r["placed"]) == 9 and not r["refused"]
+    tubes = sorted(round(p["x"][0]) for p in r["placed"] if p["no"] == 1)
+    assert tubes == [440, 1440, 2440]
+    assert all(p["proved_by"] for p in r["placed"] if p["no"] == 1)
+    assert all(c["ok"] for c in r["checks"]) and len(r["checks"]) == 6
+    # the tubes rest on the rails' bottom flange
+    assert 23.0 in [round(x) for x in r["section"]["levels_mm"]] or 23.3 in r["section"]["levels_mm"]
+
+
+def test_broken_plan_view():
+    _, r = run("012-6355.pdf")
+    assert len(r["placed"]) == 10
+    assert sorted(round(p["x"][0]) for p in r["placed"] if p["no"] == 1) == [440, 1440, 2440, 3440]
+    assert any(c["found"] == "overall length" and c["printed"] == 4010 for c in r["checks"])
+
+
+def test_weldment_not_square_to_the_plan_is_a_parts_list():
+    _, r = run("012-6316.pdf")
+    assert not r["placed"] and any(x.startswith("ASSEMBLY_GEOMETRY_NOT_READ") for x in r["refused"])
+
+
+def test_x_rail_ifc(tmp_path):
+    import ifcopenshell
+    import ifcopenshell.geom
+    import build_us_beams
+    build_us_beams.convert([D / "012-6345.pdf"], tmp_path)
+    m = ifcopenshell.open(str(next(tmp_path.glob("*/*.ifc"))))
+    st = ifcopenshell.geom.settings()
+    st.set("use-world-coords", True)
+    ext = []
+    for e in m.by_type("IfcBeam") + m.by_type("IfcMember") + m.by_type("IfcPlate"):
+        v = ifcopenshell.geom.create_shape(st, e).geometry.verts
+        ext.append([(min(v[i::3]) * 1000, max(v[i::3]) * 1000) for i in range(3)])
+    assert len(ext) == 9
+    xs = [x for e in ext for x in e[0]]
+    ys = [y for e in ext for y in e[1]]
+    assert max(xs) - min(xs) == pytest.approx(3010, abs=1)
+    assert max(ys) - min(ys) == pytest.approx(1086, abs=1)

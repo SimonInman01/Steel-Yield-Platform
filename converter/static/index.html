@@ -151,7 +151,7 @@ const sev=()=>S[cur].ev;
 function renderSheets(){
   const by={};S.forEach((s,i)=>(by[s.ev.drawing]??=[]).push(i));
   $('#sheets').innerHTML=Object.entries(by).map(([dw,ix])=>{
-    const e0=S[ix[0]].ev;const kind=e0.kind==='ASSEMBLY'?'column':'beam';
+    const e0=S[ix[0]].ev;const kind=e0.kind==='ASSEMBLY'?'column':e0.kind==='VOORTMAN'?'weldment':'beam';
     return `<div><b>${esc(dw)} <span class="mute" style="font-weight:400">${kind}</span></b><div class="ctl">${ix.map(i=>{const e=S[i].ev;return `<span class="pick"><button data-i="${i}" aria-pressed="${i==cur}">${esc(e.revision?'Rev '+e.revision:'unrevised')}<small>${esc(e.status.toLowerCase())}${e.current?'':' · superseded'}</small></button><button class="x" data-rm="${esc(e.source)}" title="Remove ${esc(e.source)}" aria-label="Remove ${esc(e.source)}">✕</button></span>`}).join('')}</div></div>`}).join('');
 }
 async function removeFiles(names,what){
@@ -168,13 +168,13 @@ function renderHead(){
   else msg=`<b>Blocked: ${esc(e.status.toLowerCase())}.</b> ${e.conflicts.length?`${e.conflicts.length} open conflict${e.conflicts.length>1?'s':''} as well. `:''}The NC files are drafts, marked not to cut from.`;
   $('#state').className='state'+(e.current&&[...st].every(s=>s==='VALIDATED')?' go':'');
   $('#state').innerHTML=msg+`<div class="mute" style="font-size:13px;margin-top:4px">${esc(other.join(' · '))}</div>`;
-  const au=e.kind==='AU_MEMBER';
+  const au=e.kind==='AU_MEMBER',vt=e.kind==='VOORTMAN';
   const asmRow=au?{qty_total:(e.bom[0]||{}).Qty}:e.bom.find(r=>r.mark&&/^(BEAM|COLUMN)S?$/.test(r.description||''));
   const nh=e.parts.reduce((a,p)=>a+p.holes,0);
   const pieces=e.parts.reduce((a,p)=>a+(p.per_assembly||1),0);
   const mem=e.parts[0];
   const ws=e.weld_summary;
-  const f=[[`${asmRow?.qty_total||1} off`,`${e.drawing}, ${mem.section}`],[`${pieces}`,`pieces per ${e.kind==='ASSEMBLY'?'column':'beam'}, ${e.parts.length} marks`],[au?`${e.holes.filter(h=>h.validated).length}/${nh}`:`${nh}`,au?'holes tied to their printed figure':'holes and slots, each tied to its printed figure'],...(au?[[`${(e.end_cuts||[]).length}`,'cut ends (rake, skew or V)']]:[]),...(ws?[[`${ws.welds}`,`weld runs, ${ws.sized_by_symbol} sized by their symbol`]]:[]),[e.kind!=='ASSEMBLY'?e.scale.ratio:[...new Set(e.views.map(v=>v.scale))].join(', '),au?`scale, from ${e.scale.evidence.join(', ').toLowerCase()}`:'scale, from three kinds of evidence'],[`${e.conflicts.length}`,'open conflicts']];
+  const f=[[`${asmRow?.qty_total||1} off`,`${e.drawing}, ${mem.section}`],[`${pieces}`,vt?`pieces in the weldment, ${e.parts.length} items`:`pieces per ${e.kind==='ASSEMBLY'?'column':'beam'}, ${e.parts.length} marks`],[au?`${e.holes.filter(h=>h.validated).length}/${nh}`:`${nh}`,au?'holes tied to their printed figure':'holes and slots, each tied to its printed figure'],...(au?[[`${(e.end_cuts||[]).length}`,'cut ends (rake, skew or V)']]:[]),...(ws?[[`${ws.welds}`,`weld runs, ${ws.sized_by_symbol} sized by their symbol`]]:[]),[e.kind!=='ASSEMBLY'?e.scale.ratio:[...new Set(e.views.map(v=>v.scale))].join(', '),au?`scale, from ${e.scale.evidence.join(', ').toLowerCase()}`:'scale, from three kinds of evidence'],[`${e.conflicts.length}`,'open conflicts']];
   $('#facts').innerHTML=f.map(([a,b])=>`<div><span class="fig-n">${esc(a)}</span><span>${esc(b)}</span></div>`).join('');
 }
 
@@ -312,7 +312,10 @@ function flags(){
 }
 function renderEv(){
   const e=sev();let h=flags();
-  if(e.kind==='AU_MEMBER'){
+  if(e.kind==='VOORTMAN'){
+    const pl={};(e.placed||[]).forEach(q=>(pl[q.no]??=[]).push(q));
+    h+=`<div><h3>Bill of material, and where each part was found</h3><div class="scroll"><table class="stack"><thead><tr><th>No</th><th class="n">Qty</th><th>Material</th><th>Description</th><th>Raw material</th><th class="n">Placed</th><th>Along the plan, proved by</th></tr></thead><tbody>${(e.parts_read||[]).map(p=>{const q=pl[p.no]||[];return `<tr><td>${p.no}${esc(p.no_note||'')}</td><td class="n">${p.qty}${esc(p.qty_note||'')}</td><td>${esc(p.material||'')}</td><td>${esc(p.description)}</td><td>${esc(p.raw||'')}</td><td class="n">${q.length===p.qty?tick(true)+' '+q.length:'<span class="red">'+q.length+' of '+p.qty+'</span>'}</td><td>${q.map(i=>esc(i.x[0].toFixed(1)+' – '+i.x[1].toFixed(1)+' mm')+(i.proved_by.length?' <span class="mute">('+esc(i.proved_by.join(', '))+')</span>':' <span class="red">drawn</span>')).join('<br>')}</td></tr>`}).join('')}</tbody></table></div><p class="mute">${esc((e.notes||[]).join(' · '))}</p></div>`;
+  }else if(e.kind==='AU_MEMBER'){
     const mm=x=>x==null?'—':(Math.abs(x-Math.round(x))<0.05?Math.round(x):(+x).toFixed(1))+' mm';
     const faces={v:'web',o:'top flange',u:'bottom flange'};
     h+=`<div><h3>Holes: printed station and gauge, and what the drawing measures</h3><div class="scroll"><table class="stack"><thead><tr><th>Hole</th><th>Face</th><th class="n">Station</th><th>Printed as</th><th class="n">From edge</th><th>Chain</th><th class="n">Ø</th><th>Agrees</th></tr></thead><tbody>${e.holes.map(q=>`<tr><td>${esc(q.id)}</td><td>${esc(faces[q.face]||q.face)}${q.hidden?' (behind)':''}</td><td class="n">${esc(mm(q.x??q.drawn_x))}${q.x==null?' <span class="red">drawn</span>':''}</td><td>${esc(q.x_by||'not printed')}</td><td class="n">${esc(mm(q.from_edge??q.drawn_from_edge))}${q.from_edge==null?' <span class="red">drawn</span>':''}</td><td>${esc(q.from_edge_by||'not printed')}</td><td class="n">${esc(q.diameter??'—')}</td><td>${q.validated?tick(true):'<span class="red">'+esc(q.problems.join('; '))+'</span>'}</td></tr>`).join('')}</tbody></table></div></div>`;

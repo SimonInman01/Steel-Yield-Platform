@@ -41,7 +41,7 @@ from src.feature_evidence import write as write_features      # noqa: E402
 from src.ifc_fmv_writer import FmvWriter                      # noqa: E402
 from src.nc1_writer import status_lines, write_nc1            # noqa: E402
 from src.nc_release import approve_for_nc, write_nc_register  # noqa: E402
-from src import au_beam_sheet, us_beam_sheet, us_column_sheet   # noqa: E402
+from src import au_beam_sheet, us_beam_sheet, us_column_sheet, voortman_sheet   # noqa: E402
 
 try:
     from tools import unified_json                          # noqa: E402
@@ -59,6 +59,10 @@ def split_pages(pdf: Path, dest: Path) -> list[Path]:
     its own. A single-page file is returned as it is."""
     doc = pymupdf.open(pdf)
     if doc.page_count <= 1:
+        return [pdf]
+    # One drawing on several sheets ("Sheet: 1 / 4") stays whole: its later
+    # sheets are its steps and views, not drawings of their own.
+    if re.search(rf"\b1\s*/\s*{doc.page_count}\b", doc[0].get_text()):
         return [pdf]
     dest.mkdir(parents=True, exist_ok=True)
     out = []
@@ -95,6 +99,11 @@ def _safe(name: str) -> str:
 
 def kind_of(pdf: Path) -> str:
     page = pymupdf.open(pdf)[0]
+    if "voortman" in page.get_text().lower() and voortman_sheet.bom_by_words(page):
+        return "VOORTMAN"
+    if "voortman" in page.get_text().lower():
+        raise NotThisKindOfSheet("a Voortman sheet with no bill of material on this page "
+                                 "(a later 'Step' sheet of a weldment)")
     if "MATERIAL LIST FOR WORKSHOP" in page.get_text():
         rows = au_beam_sheet.material_list(page)
         if not rows:
@@ -256,7 +265,13 @@ def _evidence(d: dict) -> dict:
         "assembly_notes": asm.validation_messages,
         "nc1": d.get("nc1", []),
     }
-    if d["kind"] == "AU_MEMBER":
+    if d["kind"] == "VOORTMAN":
+        common.update({"bill_read_by": sheet["bom"]["read_by"], "parts_read": sheet["parts"],
+                       "scale": report.get("scale"), "section": report.get("section"),
+                       "placed": [{k: v for k, v in pl.items() if k != "page"} for pl in report.get("placed", [])],
+                       "unplaced": report.get("unplaced"), "notes": report["notes"],
+                       "refused": report["refused"], "checks": report["checks"]})
+    elif d["kind"] == "AU_MEMBER":
         common.update({
             "scale": report["scale"], "views": report["views"], "checks": report["checks"],
             "holes": report["holes"], "end_cuts": report["end_cuts"],
@@ -309,7 +324,8 @@ def convert(pdfs: list[Path], out: Path, reviewer: str | None = None,
         # can use.
         try:
             kind = kind_of(pdf)
-            mod = {"ASSEMBLY": us_column_sheet, "AU_MEMBER": au_beam_sheet}.get(kind, us_beam_sheet)
+            mod = {"ASSEMBLY": us_column_sheet, "AU_MEMBER": au_beam_sheet,
+                   "VOORTMAN": voortman_sheet}.get(kind, us_beam_sheet)
             project, report, sheet = mod.bundle(pdf)
         except Exception as e:                                # noqa: BLE001
             msg = str(e) if isinstance(e, NotThisKindOfSheet) else f"the reader stopped: {type(e).__name__}: {e}"

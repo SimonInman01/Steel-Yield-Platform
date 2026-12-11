@@ -2,8 +2,9 @@
 
 How the converter measures against `zonal-drawing-interpreter` (the PDF.md
 spec), section by section. The readers covered are the three in `src/`:
-`us_beam_sheet` and `us_column_sheet` (US Tekla, imperial) and `au_beam_sheet`
-(Eltham Steel, Australian metric). The spec file as supplied stops part-way
+`us_beam_sheet` and `us_column_sheet` (US Tekla, imperial), `au_beam_sheet`
+(Eltham Steel, Australian metric) and `voortman_sheet` (Voortman weldments,
+Inventor, metric). The spec file as supplied stops part-way
 through section 6, so section 6 is covered as far as it goes.
 
 **Covered:** done as the spec asks. **Differs:** done, deliberately another
@@ -16,7 +17,7 @@ done.
 |---|---|---|
 | Title block zone (`ZONE_HEADER`): drawing no., mark, scale, notes | Differs | Found by its content (`REV.` header, `DRAWING No.` label, matched on the vertical centre because the number is set larger), not a fixed `x > 0.55W, y > 0.75H` box. A fixed box cut off the section label on 101B13. |
 | Default grade and hole size from general notes | Covered | `13/16Ø U.N.O` (US) fills a hole with no callout. Weld notes are read too (`ALL WELDS 6mm`, `1/4" FILLET (TYP)`), and a FIELD note is kept off shop joints. |
-| BOM table by header keywords | Covered | US `BILL OF MATERIAL` (side rules), AU `MATERIAL LIST FOR WORKSHOP` (MARK/SECTION/GRADE/Qty/LENGTH columns). |
+| BOM table by header keywords | Covered | US `BILL OF MATERIAL` (side rules), AU `MATERIAL LIST FOR WORKSHOP` (MARK/SECTION/GRADE/Qty/LENGTH columns), Voortman `No / Qty / Material / Version / Material description / Raw material` read upward from its header (grid lines first, words under the header where the frame's grid swallows the table). |
 | Inline BOM fallback, no table | Not covered | Every sheet seen so far has a table; a sheet without one is refused with a reason. |
 | Canvas: the rest | Covered | |
 
@@ -54,7 +55,7 @@ done.
 | Mitre / skew / raked ends | Covered | Each end is a set of cut planes: rake from the front view, plan skew or V from the flange view, a clipped corner as an extra plane, positioned from printed offsets and slope triangles (`1000/998`) where printed. |
 | Flange notch (L-shaped) | Partial | Detected and raised as a conflict that blocks release; not yet cut in IFC or NC. |
 | Web cutouts > 50 mm | Not covered | None on any sheet seen. |
-| Attached parts (plates) bound to BOM marks | Covered (US) | Two views fuse a box, which must match the bill's size; placed at each instance. |
+| Attached parts (plates) bound to BOM marks | Covered (US); Partial (Voortman) | US: two views fuse a box, which must match the bill's size. Voortman: a weldment square to its plan view is placed by matching outlines to bill sizes, proved by printed stations and every bracketed reference; other weldments (stepped, folded, angled) are listed, not placed. |
 | Weld callouts for attached parts | Covered (US) | Joints from plate contact, sized by symbol, then by a shop or general note, then the AWS minimum held for review. |
 
 ## 5A. DSTV NC1

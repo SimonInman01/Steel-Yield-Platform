@@ -223,6 +223,9 @@ def write_nc1(part: Part, path: str | Path, *, order: str, drawing: str, phase: 
     pr = part.profile
     if not (pr and pr.resolved and pr.dstv_code and part.manufacturing_length_mm):
         raise ValueError(f"{part.part_mark}: section or length not resolved; no NC1 written")
+    if pr.dstv_code not in ("I", "U"):
+        raise ValueError(f"{part.part_mark}: NC1 for {pr.dstv_code} sections ({pr.designation}) "
+                         "is not written yet")
     located = [h for h in part.features.holes
                if h.x_mm is not None and h.y_mm is not None and h.diameter_mm]
     if len(located) != len(part.features.holes):
@@ -278,6 +281,9 @@ def _write_plate(part: Part, path, *, order, drawing, phase, status_lines) -> Pa
     outer = next((c for c in part.features.contours if c.is_outer), None)
     if outer is None or not part.manufacturing_length_mm or not part.width_mm or not part.thickness_mm:
         raise ValueError(f"{part.part_mark}: plate outline or size not resolved; no NC1 written")
+    if outer.status.endswith("FEATURES_NOT_READ"):
+        raise ValueError(f"{part.part_mark}: only the bill's size is known - its holes, chamfers and "
+                         "cuts are not read; no NC1 written")
     holes = part.features.holes
     if any(h.x_mm is None or h.y_mm is None or not h.diameter_mm for h in holes):
         raise ValueError(f"{part.part_mark}: a hole has no position; no NC1 written")

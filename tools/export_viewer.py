@@ -111,7 +111,10 @@ def export(out: Path, viewer: Path) -> Path:
         e = {k: ev.get(k) for k in keep}
         e["title"] = ev["title_block"]
         e["bom"] = ev["bill_of_material"]["rows"]
-        if ev["kind"] == "AU_MEMBER":
+        if ev["kind"] == "VOORTMAN":
+            e.update({k: ev.get(k) for k in ("scale", "parts_read", "placed", "unplaced", "notes",
+                                             "section", "bill_read_by")})
+        elif ev["kind"] == "AU_MEMBER":
             e.update({k: ev.get(k) for k in ("scale", "views", "holes", "end_cuts", "notes", "source_page")})
             for h in e["holes"] or []:
                 h.pop("page_xy", None)

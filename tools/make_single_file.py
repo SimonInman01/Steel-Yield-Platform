@@ -30,6 +30,7 @@ MODULES = {
     "src.nc_release": ("src/nc_release.py", False),
     "src.us_beam_sheet": ("src/us_beam_sheet.py", False),
     "src.au_beam_sheet": ("src/au_beam_sheet.py", False),
+    "src.voortman_sheet": ("src/voortman_sheet.py", False),
     "src.us_column_sheet": ("src/us_column_sheet.py", False),
     "src.us_welds": ("src/us_welds.py", False),
     "src.weld_geometry": ("src/weld_geometry.py", False),
@@ -44,6 +45,7 @@ MODULES = {
 DATA = {
     "aisc_profiles.json": "catalogues/profiles/aisc_profiles.json",
     "au_beam_sections.json": "catalogues/au_beam_sections.json",
+    "en_profiles.json": "catalogues/profiles/en_profiles.json",
     "index.html": "converter/static/index.html",
     "three.min.js": "converter/static/three.min.js",
     "OrbitControls.js": "converter/static/OrbitControls.js",
@@ -133,6 +135,8 @@ def _install():
     beam.catalogue_text = lambda: _DATA["aisc_profiles.json"]
     import src.au_beam_sheet as au
     au.catalogue_text = lambda: _DATA["au_beam_sections.json"]
+    import src.voortman_sheet as vt
+    vt.en_catalogue_text = lambda: _DATA["en_profiles.json"]
     import converter.server as server
 
     def static_bytes(name):
