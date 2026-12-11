@@ -180,7 +180,7 @@ function renderHead(){
   const laid=e.parts.some(p=>(p.nc_block_reasons||[]).includes('PART_PLACEMENT_LAID_OUT'));
   const unit=vt?'weldment':e.kind==='ASSEMBLY'?'column':e.kind==='PIPELINE'?'assembly':'beam';
   const scl=e.kind==='ASSEMBLY'?[...new Set((e.views||[]).map(v=>v.scale))].join(', '):e.scale?(e.scale.ratio||''):'';
-  const sclWhy=au?`scale, from ${(e.scale.evidence||[]).join(', ').toLowerCase()}`:vt?'scale, from the title block':'scale, from three kinds of evidence';
+  const sclWhy=au?`scale, from ${(e.scale.evidence||[]).join(', ').toLowerCase()}`:vt?`scale, from ${(e.scale&&e.scale.from)||'the title block'}`:'scale, from three kinds of evidence';
   const f=[[`${asmRow?.qty_total||1} off`,`${e.drawing}${vt?'':', '+sec}`],[`${pieces}`,vt?`pieces in the weldment, ${e.parts.length} items`+(laid?' - laid out side by side, positions not read':''):`pieces per ${unit}, ${e.parts.length} marks`],[au?`${e.holes.filter(h=>h.validated).length}/${nh}`:`${nh}`,au?'holes tied to their printed figure':'holes and slots, each tied to its printed figure'],...(au?[[`${(e.end_cuts||[]).length}`,'cut ends (rake, skew or V)']]:[]),...(ws?[[`${ws.welds}`,`weld runs, ${ws.sized_by_symbol} sized by their symbol`]]:[]),...(scl?[[scl,sclWhy]]:[]),[`${e.conflicts.length}`,'open conflicts']];
   const dt=e.drawing_type||{};
   if(dt.title) f.unshift([dt.share!=null?Math.round(dt.share*100)+'%':'',`source: ${dt.title}`+((dt.refused_by||[]).length?` (after ${dt.refused_by.length} other reader${dt.refused_by.length>1?'s':''} declined)`:'')]);

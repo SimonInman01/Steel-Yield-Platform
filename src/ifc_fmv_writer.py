@@ -594,6 +594,16 @@ class FmvWriter:
                 Position=self._axis2d(hole.y_mm - cx, hole.x_mm - cy),
                 Radius=float(hole.diameter_mm) / 2.0,
             ))
+        # Cut-outs traced as inner contours (windows, notches through the plate)
+        for c in part.features.contours:
+            if c.is_outer or len(c.points) < 3:
+                continue
+            ring = [(q[1] - cx, q[0] - cy) for q in c.points]
+            ring.append(ring[0])
+            inner.append(self.f.create_entity(
+                "IfcPolyline",
+                Points=[self.f.create_entity("IfcCartesianPoint", Coordinates=(float(a), float(b)))
+                        for a, b in ring]))
         if not inner:
             return self.f.create_entity(
                 "IfcArbitraryClosedProfileDef", ProfileType="AREA",
@@ -1038,9 +1048,9 @@ class FmvWriter:
             # Losing measured geometry is the worse error: the doubt belongs in
             # GeometryStatus and the NC block reasons, which still carry it, not
             # in a plate that quietly comes out blank.
-            cut = bool(part.features.holes) and all(
+            cut = (bool(part.features.holes) and all(
                 _locatable(h) for h in part.features.holes
-            )
+            )) or any(not c.is_outer for c in part.features.contours)
             profile, _ = self._plate_profile(part, cut_holes=cut)
             if profile is not None:
                 return self._shape(self._extrude(profile, part.thickness_mm))

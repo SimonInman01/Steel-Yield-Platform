@@ -33,7 +33,7 @@ from pathlib import Path
 import pymupdf
 
 from .fabrication_schema import (
-    Assembly, Conflict, Contour, DrawingSheet, FabricationProject, MaterialDef, Part,
+    Assembly, Conflict, Contour, DrawingSheet, FabricationProject, Hole, MaterialDef, Part,
     ProfileDef, Provenance, ReleaseState, SourceEvidence,
 )
 
@@ -520,6 +520,23 @@ def read(pdf: str | Path, page_no: int = 0) -> dict:
 
 
 def solve(sheet: dict) -> dict:
+    """Place the weldment: from its plan view, an angle's end section, or its
+    build steps, whichever accounts for the whole bill."""
+    report = _solve_plan(sheet)
+    if report["placed"] or not sheet.get("scale"):
+        return report
+    from . import voortman_plates
+    steps = voortman_plates.solve(sheet["pdf"], sheet["parts"], sheet["scale"], sheet["box"])
+    if steps is None:
+        return report
+    if steps["placed"] or len(steps.get("partial") or []) > len(report.get("partial") or []):
+        steps["notes"] = report["notes"][:1] + steps["notes"]
+        return steps
+    report["notes"] += [n for n in steps["notes"] if n.startswith("not found")]
+    return report
+
+
+def _solve_plan(sheet: dict) -> dict:
     """Place what the plan view accounts for."""
     page = sheet["page"]
     s = sheet["scale"]
@@ -1063,6 +1080,22 @@ def to_project(sheet: dict, report: dict) -> FabricationProject:
                                               points=[(0.0, 0.0), (L, 0.0), (L, w), (0.0, w)],
                                               is_outer=True, closed=True, simple=True,
                                               status="FROM_BILL_SIZE_FEATURES_NOT_READ")]
+            traced = (report.get("contours") or {}).get(p["no"])
+            if traced and report.get("placed"):
+                # traced off the views: its real shape, cut-outs and holes,
+                # measured and not dimensioned
+                st = "TRACED_FROM_VIEWS_DRAWN_ONLY"
+                part.features.contours = [Contour(contour_id=f"{mark}-OUTER", points=traced["outer"],
+                                                  is_outer=True, closed=True, simple=True, status=st)]
+                part.features.contours += [Contour(contour_id=f"{mark}-CUT{k + 1}", points=c, is_outer=False,
+                                                   closed=True, simple=True, status=st)
+                                           for k, c in enumerate(traced["inner"])]
+                for k, h in enumerate(report.get("holes") or []):
+                    part.features.holes.append(Hole(
+                        feature_id=f"{mark}-H{k + 1}", kind="ROUND", diameter_mm=h["d"], x_mm=h["x"], y_mm=h["y"],
+                        coordinate_status="DRAWN_ONLY", validation_status=ReleaseState.BLOCKED_RFI,
+                        block_reason="DRAWN_NOT_DIMENSIONED: measured off the step views"))
+                part.nc_block_reasons = sorted(set(part.nc_block_reasons) | {"CONTOUR_TRACED_NOT_DIMENSIONED"})
             locs, frames = [], []
             for pl in insts:
                 (x0, x1), (y0, y1) = pl["x"], pl["y"]

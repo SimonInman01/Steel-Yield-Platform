@@ -281,6 +281,9 @@ def _write_plate(part: Part, path, *, order, drawing, phase, status_lines) -> Pa
     outer = next((c for c in part.features.contours if c.is_outer), None)
     if outer is None or not part.manufacturing_length_mm or not part.width_mm or not part.thickness_mm:
         raise ValueError(f"{part.part_mark}: plate outline or size not resolved; no NC1 written")
+    if outer.status.endswith("DRAWN_ONLY"):
+        raise ValueError(f"{part.part_mark}: its outline and cut-outs are traced off the drawing, not "
+                         "dimensioned; no NC1 written")
     if outer.status.endswith("FEATURES_NOT_READ"):
         raise ValueError(f"{part.part_mark}: only the bill's size is known - its holes, chamfers and "
                          "cuts are not read; no NC1 written")

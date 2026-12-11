@@ -54,9 +54,27 @@ def test_broken_plan_view():
     assert any(c["found"] == "overall length" and c["printed"] == 4010 for c in r["checks"])
 
 
-def test_weldment_not_square_to_the_plan_is_a_parts_list():
-    _, r = run("012-6316.pdf")
+def test_weldment_no_view_accounts_for_is_a_parts_list():
+    _, r = run("012-6315.pdf")
     assert not r["placed"] and any(x.startswith("ASSEMBLY_GEOMETRY_NOT_READ") for x in r["refused"])
+
+
+@pytest.mark.parametrize("name", ["012-6325.pdf", "012-6316.pdf"])
+def test_plate_weldment_built_in_steps(name):
+    """Three step sheets: the base plate traced, its parts found on both faces,
+    and the back's pads proved by the printed ordinates."""
+    sh, r = run(name)
+    assert not r["refused"]
+    assert r["scale"]["ratio"] == "1:5"                  # the title block says 1:10
+    assert len(r["placed"]) == sum(p["qty"] for p in sh["parts"]) == 19
+    sides = {pl["no"]: pl["role"] for pl in r["placed"]}
+    assert "front" in sides[2] and "back" in sides[10] and "back" in sides[13]
+    assert r["checks"] and all(c["ok"] for c in r["checks"])
+    pads = [pl for pl in r["placed"] if pl["no"] in (10, 11, 12)]
+    assert all(pl["proved_by"] for pl in pads)
+    base = r["contours"][1]
+    assert len(base["outer"]) > 8 and len(base["inner"]) >= 3      # stepped, with windows
+    assert len(r["holes"]) == 32
 
 
 def test_x_rail_ifc(tmp_path):
