@@ -3,20 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Steel Yield Quotes</title>
+<title>SteelYield Quotes</title>
+<link rel="icon" type="image/svg+xml" href="/static/brand/favicon.svg">
 <style>
-:root{--bg:#f3f5f7;--panel:#fff;--ink:#17202a;--muted:#5d6b78;--line:#dde3e8;--soft:#eef2f5;
---brand:#1c2733;--brand2:#27384a;--accent:#e8a33d;--blue:#2f6f9f;--blue-soft:#e4eef6;
---ok:#1f8a4c;--ok-soft:#e3f4ea;--warn:#8a5a14;--warn-soft:#fbf1dd;--bad:#c0392b;--bad-soft:#fbe7e4;
---radius:10px;--shadow:0 1px 2px rgba(16,24,32,.06),0 4px 14px rgba(16,24,32,.05)}
+/* SteelYield brand (brand/tokens.json of the dashboard kit): navy #173A5E is the primary;
+   cyan #22D3EE only on navy (1.8:1 on white, so never text or a focus ring on light). */
+:root{--bg:#f5f6f8;--panel:#fff;--ink:#1a1a1a;--muted:#5a6373;--line:#d9dde3;--soft:#eef1f5;
+--brand:#173A5E;--brand2:#173A5E;--brand-dark:#0f2a45;--accent:#173A5E;--accent-dark:#22D3EE;--blue:#173A5E;--blue-soft:#e6edf4;
+--ok:#2E7D32;--ok-soft:#e5f2e6;--warn:#8a5a14;--warn-soft:#fbf1dd;--bad:#C62828;--bad-soft:#fbe6e6;
+--radius:8px;--shadow:0 1px 2px rgba(16,24,32,.06),0 4px 14px rgba(16,24,32,.05)}
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column}
+body{margin:0;font:14px/1.5 Arial,Helvetica,"Liberation Sans",sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--bg);display:flex;flex-direction:column}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-header.top{background:var(--brand);color:#fff;display:flex;align-items:center;gap:16px;padding:10px 20px}
+header.top{background:var(--brand);color:#fff;display:flex;align-items:center;gap:16px;padding:10px 26px}
 .logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;font-size:16px}
-.logo svg{width:28px;height:28px}
-.logo small{font-weight:500;color:#aab7c4;margin-left:2px}
+.logo{gap:13px}
+.logo svg{width:36px;height:36px;flex:none}
+.logo .name{font-size:21px;font-weight:800;letter-spacing:.2px;line-height:1}
+.logo .name em{color:var(--accent-dark);font-style:normal}
+.logo small{display:block;font-size:11px;font-weight:400;opacity:.82;margin-top:3px;letter-spacing:.25px}
 .app{flex:1;display:grid;grid-template-columns:300px 1fr;min-height:0}
 aside{border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
 aside .head{padding:14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
@@ -43,7 +49,7 @@ input:focus{border-color:var(--blue)}
 .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 14px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
 .btn:hover{background:var(--soft)}
 .btn.primary{background:var(--brand2);border-color:var(--brand2);color:#fff}
-.btn.primary:hover{background:var(--brand)}
+.btn.primary:hover{background:var(--brand-dark)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.link{border:none;background:none;color:var(--blue);padding:4px 6px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -59,7 +65,7 @@ input:focus{border-color:var(--blue)}
 .steps li .dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#fff;border:2px solid var(--line);font-size:12px}
 .steps li.done .dot{background:var(--ok);border-color:var(--ok);color:#fff}
 .steps li.now{color:var(--ink)}
-.steps li.now .dot{border-color:var(--accent);background:var(--accent);color:var(--brand)}
+.steps li.now .dot{border-color:var(--accent);background:var(--accent);color:#fff}
 .steps li:not(:last-child)::after{content:"";flex:1;height:2px;background:var(--line);margin:0 8px}
 .drop{border:2px dashed var(--line);border-radius:var(--radius);padding:26px;text-align:center;background:var(--soft)}
 .drop.over{border-color:var(--blue);background:var(--blue-soft)}
@@ -146,8 +152,8 @@ ul.issues li{margin:3px 0}
 <body>
 <header class="top">
   <div class="logo">
-    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#27384a"/><path d="M7 23h18M9 17.5h14M11 12h10" stroke="#e8a33d" stroke-width="3" stroke-linecap="round"/></svg>
-    <span>Steel Yield <small>Quotes</small></span>
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="6" fill="#22D3EE"/><rect x="7" y="7" width="18" height="3.6" rx="1" fill="#173A5E"/><rect x="14.2" y="10.6" width="3.6" height="10.8" fill="#173A5E"/><rect x="7" y="21.4" width="18" height="3.6" rx="1" fill="#173A5E"/></svg>
+    <div><span class="name">Steel<em>Yield</em></span><small>Quotes</small></div>
   </div>
 </header>
 <div class="app">
@@ -164,6 +170,7 @@ ul.issues li{margin:3px 0}
 <script src="/static/auth.js"></script>
 <script src="/static/nest_engine.js"></script>
 <script src="/static/nc_viewer.js"></script>
+<script src="/static/nc_viewer2.js"></script>
 <script src="/static/app2.js"></script>
 
 <script>
@@ -243,7 +250,7 @@ function showBrand() {
   $("#main").innerHTML = SY2.tabbar("company") + `
   <div class="card" style="max-width:720px">
     <h1>Company details &amp; logo</h1>
-    <p class="muted">These head every quote you send. Steel Yield appears only as a small mark in the footer.
+    <p class="muted">These head every quote you send. SteelYield appears only as a small mark in the footer.
     Approved quotes keep the details they were approved with.</p>
     <form id="brandform" novalidate>
       <label>Logo</label>
@@ -550,14 +557,14 @@ async function loadFeatures(q, index) {
                               : `<span class="muted">No parts.</span>`;
   el.querySelectorAll("[data-nc]").forEach(b => b.addEventListener("click", () => showNc(q, index, b.dataset.nc, b)));
 }
-/* The NC viewer: the part's DSTV NC1, written from the drawing, drawn face by face as the bevel nest app draws it. */
+/* The NC viewer: the part's DSTV NC1, written from the drawing: its section with radii, and each face with where the flanges and web sit (nc_viewer2.js). */
 async function showNc(q, index, mark, opener) {
   let dlg = $("#ncdlg");
   if (!dlg) {
     dlg = document.createElement("dialog"); dlg.id = "ncdlg"; dlg.setAttribute("aria-labelledby", "ncdlg-h");
-    dlg.style.cssText = "width:min(980px,96vw);max-height:92vh;border:1px solid var(--line);border-radius:12px;padding:0";
+    dlg.style.cssText = "width:min(1180px,96vw);max-height:92vh;border:1px solid var(--line);border-radius:12px;padding:0";
     document.body.appendChild(dlg);
-    const st = document.createElement("style"); st.textContent = NCV_CSS + "#ncdlg::backdrop{background:rgba(20,30,45,.45)}#ncdlg pre{font-size:11.5px;background:#f5f7fa;padding:8px;border-radius:6px;max-height:320px;overflow:auto}";
+    const st = document.createElement("style"); st.textContent = "#ncdlg::backdrop{background:rgba(20,30,45,.45)}#ncdlg pre{font-size:11.5px;background:#f5f7fa;padding:8px;border-radius:6px;max-height:320px;overflow:auto}";
     document.head.appendChild(st);
     dlg.addEventListener("close", () => { if (dlg._opener) dlg._opener.focus(); });
   }
@@ -570,10 +577,11 @@ async function showNc(q, index, mark, opener) {
     const r = await api(`/api/quotes/${q.number}/nc/${index}?mark=${encodeURIComponent(mark)}`);
     const name = `${mark.replace(/[^\w.-]+/g, "_")}.nc1`;
     $("#ncb").className = ""; $("#ncb").innerHTML = (r.error
-      ? `<div class="note warn"><b>No NC file can be written for this part yet:</b> ${esc(r.error)}.</div>` + ncViewHTML(r.part)
-      : `<div class="note warn" style="margin-bottom:8px">A preview from the drawing: not released for NC until the part is approved.</div>` + ncViewHTML(r.part)
+      ? `<div class="note warn"><b>No NC file can be written for this part yet:</b> ${esc(r.error)}.</div><div id="ncv"></div>`
+      : `<div class="note warn" style="margin-bottom:8px">A preview from the drawing: not released for NC until the part is approved.</div><div id="ncv"></div>`
         + `<details style="margin-top:8px"><summary>NC1 text</summary><pre>${esc(r.nc)}</pre></details>
         <div class="row" style="margin-top:8px"><button class="btn" type="button" id="ncdl">Download ${esc(name)}</button></div>`);
+    SYNC.mount($("#ncv"), r.part);
     if (!r.error) $("#ncdl").addEventListener("click", () => {
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([r.nc.replace(/\n/g, "\r\n")], {type: "text/plain"}));
       a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
@@ -775,7 +783,7 @@ function wire(q) {
       const r = current.result;
       const subject = `Quotation ${current.number} - ${current.customer}`;
       const text = `Dear ${current.customer},\n\nPlease find attached our quotation ${current.number}, `
-        + `${money(r.total, r.currency)} excluding VAT, valid for 30 days.\n\nKind regards,\n${current.approved_by}\nSteel Yield`;
+        + `${money(r.total, r.currency)} excluding VAT, valid for 30 days.\n\nKind regards,\n${current.approved_by}\nSteelYield`;
       window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
     } catch (err) { $("#snerr").textContent = err.message; } });
 }

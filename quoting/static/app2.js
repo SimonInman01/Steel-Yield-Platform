@@ -42,13 +42,16 @@ const SY2 = (() => {
   /* -- shared bits ------------------------------------------------------------------- */
   const css = document.createElement("style");
   css.textContent = `
-  .topnav{display:flex;gap:4px;margin-left:24px;flex-wrap:wrap}
-  .topnav button{background:none;border:0;color:#c9d3de;font:inherit;font-size:14px;padding:8px 12px;border-radius:8px;cursor:pointer}
-  .topnav button[aria-current="page"]{background:#27384a;color:#fff}
+  .topnav{display:flex;gap:4px;margin-left:24px;flex-wrap:wrap;flex:1;align-items:center}
+  .topnav .navend{margin-left:auto;display:flex;gap:4px;align-items:center}
+  .topnav button{background:none;border:0;color:#dbe4ee;font:inherit;font-size:14px;padding:8px 12px;border-radius:8px;cursor:pointer}
+  .topnav button[aria-current="page"]{background:rgba(255,255,255,.12);color:#fff;box-shadow:inset 0 -2px 0 var(--accent-dark)}
+  .topnav .who{display:inline-flex;align-items:center;gap:7px}
+  .topnav .who svg{width:16px;height:16px}
   .topnav button:hover{color:#fff}
   .tabs{display:flex;gap:2px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:-4px 0 14px}
   .tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:9px 12px;font:inherit;font-size:14px;cursor:pointer;color:var(--muted,#5b6775)}
-  .tabs button[aria-selected="true"]{border-color:#e8a33d;color:inherit;font-weight:600}
+  .tabs button[aria-selected="true"]{border-color:var(--accent);color:inherit;font-weight:600}
   [hidden]{display:none!important}
   table.grid{width:100%;border-collapse:collapse;font-size:13px}
   table.grid th,table.grid td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
@@ -63,7 +66,7 @@ const SY2 = (() => {
   .bulk{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;background:#fff7e8;border:1px solid #f1d9a8;border-radius:8px;margin-bottom:10px}
   .bulk input,.bulk select{padding:6px 8px;border:1px solid var(--line);border-radius:6px;font:inherit;width:110px}
   .split{display:flex;height:14px;border-radius:7px;overflow:hidden;background:#eef2f6;margin:6px 0}
-  .split .m{background:#4a6a8a}.split .p{background:#e8a33d}
+  .split .m{background:var(--brand2)}.split .p{background:var(--accent)}
   .barviz{display:flex;height:26px;border:1px solid #2b3a4d;border-radius:3px;overflow:hidden;margin:4px 0 2px;background:repeating-linear-gradient(45deg,#f4f6f8,#f4f6f8 4px,#e3e8ee 4px,#e3e8ee 8px)}
   .barviz .seg{background:#cfdbe8;border-right:2px solid #2b3a4d;font-size:11px;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;padding:0 2px}
   .barviz .seg.sh{border-right:2px dashed #c0392b}
@@ -83,9 +86,10 @@ const SY2 = (() => {
   function header() {
     const top = document.querySelector("header.top");
     top.insertAdjacentHTML("beforeend", `<nav class="topnav" aria-label="Sections">
-      ${[["quotes", "Quotes"], ["orders", "Sales orders"], ["nesting", "Nesting"], ["stock", "Stock"], ["settings", "Settings"], ["help", "Help"]]
+      ${[["quotes", "Quotes"], ["orders", "Sales orders"], ["nesting", "Nesting"], ["stock", "Stock"], ["settings", "Settings"]]
         .map(([k, v]) => `<button type="button" data-view="${k}" aria-current="${k === "quotes" ? "page" : "false"}">${v}</button>`).join("")}
-      ${AUTH.user() ? `<button type="button" data-view="account" aria-current="false" title="Your account: password, two-factor, sign out">${esc(AUTH.user().name)}</button>` : ""}</nav>`);
+      <span class="navend"><button type="button" data-view="help" aria-current="false">Help</button>
+      ${AUTH.user() ? `<button type="button" class="who" data-view="account" aria-current="false" title="Your account: password, two-factor, sign out"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5.5" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M2.5 14.5c.8-3 3-4.3 5.5-4.3s4.7 1.3 5.5 4.3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>${esc(AUTH.user().name)}</button>` : ""}</span></nav>`);
     document.addEventListener("click", e => {
       const t = e.target.closest("[data-tab]"); if (t && t.closest("#main")) settings(t.dataset.tab); });
     top.querySelector(".topnav").addEventListener("click", e => {
@@ -968,10 +972,6 @@ const SY2 = (() => {
     "manual/flat": "Flat rate per unit",
     "manual/rate_plus_overhead": "Rate per unit + overhead & direct cost"};
   const ruleKind = it => ["rate", "rates", "bands", "formula"].find(k => k in it) || "none";
-  const pairs = o => Object.entries(o || {}).map(([k, v]) => `${k}: ${v}`).join("\n");
-  const unpairs = (t, what) => { const o = {}; for (const ln of String(t || "").split(/\n|;/)) { if (!ln.trim()) continue;
-    const i = ln.lastIndexOf(":"); if (i < 0) throw new Error(`${what}: write each line as key: rate`);
-    const k = ln.slice(0, i).trim().replace(/^"|"$/g, ""), v = Number(ln.slice(i + 1)); if (!k || isNaN(v)) throw new Error(`${what}: cannot read "${ln.trim()}"`); o[k] = v; } return o; };
   const numOrNull = v => v === "" || v == null ? null : Number(v);
   async function ratesTab() {
     const R = await api("/api/rates");
@@ -980,9 +980,14 @@ const SY2 = (() => {
     const hr = (t, r) => { if (t === "labour") return Number(r && typeof r === "object" ? r.rate_per_hour : r) || 0;
       const y = (Number(r.overhead_per_year) || 0) + (Number(r.direct_cost_per_year) || 0), h = Number(r.hours_per_year) || 0, u = Number(r.utilisation_percent || 100) || 0;
       return h && u ? y / (h * u / 100) : NaN; };
+    const SEL = new Set(), AF = {q: "", measure: "", kind: ""};   // ticked activities, the activity filters
+    let G = {}, flash = "";                                          // each lookup grid's rows and filters
+    const r2 = x => Math.round(x * 100) / 100;
     const opt = (tbl, sel) => Object.keys(res[tbl] || {}).map(k => `<option ${k === sel ? "selected" : ""}>${esc(k)}</option>`).join("");
     const draw = () => {
       const items = Object.entries(D.items || {});
+      [...SEL].forEach(n => { if (!(n in (D.items || {}))) SEL.delete(n); });
+      G = {};
       $("#setbody").innerHTML = `<div class="card" style="max-width:none">
         <div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2 style="margin:0">Rates</h2><span class="muted" style="font-size:12px">${esc(R.file)}</span></div>
         <p class="muted" style="font-size:13px">What each activity costs. Rates are cost; each quote adds its markup. Price quotes again after a change to use the new rates.</p>
@@ -1012,7 +1017,21 @@ const SY2 = (() => {
 
         <h3 style="margin:20px 0 4px">Activities</h3>
         <p class="muted" style="font-size:13px;margin:0 0 6px">Each activity prices one measure. <b>Machine:</b> flat rate per unit, rate per unit + labour, or the machine's overhead &amp; direct cost per hour + operator (+ an optional rate per unit for consumables). <b>Manual:</b> flat rate per unit, or rate per unit + overhead &amp; direct cost. Time is minutes per unit, a number or a formula such as <code>0.2 + 0.01 * material_t_mm</code>.</p>
-        ${items.map(([name, it]) => actEditor(name, it)).join("")}
+        <div class="filters" style="margin:6px 0">
+          <div><label for="af-q">Find</label><input type="search" id="af-q" value="${esc(AF.q)}" placeholder="weld, drilling, note…"></div>
+          <div><label for="af-m">Measure</label><select id="af-m"><option value="">all</option>${[...new Set(items.map(([, it]) => it.measure))].map(m => `<option value="${esc(m)}" ${m === AF.measure ? "selected" : ""}>${esc(String(m).replace(/_/g, " "))}</option>`).join("")}</select></div>
+          <div><label for="af-k">Work</label><select id="af-k"><option value="">all</option><option value="machine" ${AF.kind === "machine" ? "selected" : ""}>Machine</option><option value="manual" ${AF.kind === "manual" ? "selected" : ""}>Manual</option></select></div>
+          <label style="display:flex;gap:6px;align-items:center;margin:0 0 8px"><input type="checkbox" id="af-all"> Tick all shown</label>
+          <span class="muted" id="af-n" style="margin-bottom:8px"></span></div>
+        <div class="bulk" id="abulk" hidden><b id="acount"></b>
+          <select id="aact" aria-label="Change to make"><option value="adjust_percent">Change rates by %</option><option value="set_markup">Set markup % to</option>
+            <option value="clear_markup">Use the default markup</option><option value="set_min">Set minimum charge to</option><option value="clear_min">Remove minimum charge</option></select>
+          <input type="number" step="any" id="aval" aria-label="Value" placeholder="+5 or -3">
+          <button class="btn primary" type="button" id="ago">Apply to ticked</button><button class="btn link" type="button" id="anone">Untick all</button></div>
+        <div class="note ok" id="aflash" role="status" ${flash ? "" : "hidden"}>${esc(flash)}</div>
+        ${items.map(([name, it]) => `<div class="actrow" data-row="${esc(name)}" style="display:flex;gap:8px;align-items:flex-start">
+          <input type="checkbox" class="asel" value="${esc(name)}" ${SEL.has(name) ? "checked" : ""} aria-label="Tick ${esc(name.replace(/_/g, " "))}" style="margin-top:19px">
+          <div style="flex:1;min-width:0">${actEditor(name, it)}</div></div>`).join("")}
         <form class="row" data-addact style="margin-top:8px"><input type="text" placeholder="new activity, e.g. shot_blasting" aria-label="New activity name" style="width:240px">
           <select aria-label="Measure">${Object.entries(R.measures).map(([m, u]) => `<option value="${m}">${esc(m.replace(/_/g, " "))} (${esc(u)})</option>`).join("")}</select><button class="btn" type="submit">+ Add activity</button></form>
         <div class="err" id="rerr" role="alert" style="margin-top:10px"></div>
@@ -1036,7 +1055,7 @@ const SY2 = (() => {
           <div>${rk === "rate" ? `<label>${esc(ccy)} per unit</label><input type="number" step="any" data-a="rate" value="${esc(it.rate ?? "")}">`
             : rk === "formula" ? `<label>Formula</label><input type="text" data-a="formula" value="${esc(it.formula || "")}">`
             : rk === "rates" || rk === "bands" ? `<label>By (fields, comma separated)</label><input type="text" data-a="by" value="${esc(by)}" placeholder="${rk === "bands" ? "thickness_mm" : "grade, family"}">` : ""}</div>
-          ${rk === "rates" || rk === "bands" ? `<div style="grid-column:1/-1"><label>${rk === "bands" ? "Bands, one per line (0-12: 4.2, 25+: 11.5)" : "Rates, one per line (S355*/*: 1450, */*: 1400)"}</label><textarea data-a="${rk}" rows="4">${esc(pairs(it[rk]))}</textarea></div>` : ""}
+          ${rk === "rates" || rk === "bands" ? `<div style="grid-column:1/-1" data-grid="${rk}"></div>` : ""}
           ${needMin ? `<div><label>Minutes per unit</label><input type="text" data-a="minutes" value="${esc(c.minutes ?? "")}" placeholder="e.g. 0.5"></div>` : ""}
           ${needMach ? `<div><label>Machine</label><select data-a="machine"><option value="">choose…</option>${opt("machines", c.machine)}</select></div>` : ""}
           ${needLab ? `<div><label>Labour${model === "machine_hour" ? " (blank: unmanned)" : ""}</label><select data-a="labour"><option value="">${model === "machine_hour" ? "none" : "choose…"}</option>${opt("labour", c.labour)}</select></div>
@@ -1057,12 +1076,12 @@ const SY2 = (() => {
         it.measure = v("measure"); it.note = v("note") || undefined;
         const c = it.costing = {kind: v("kind"), model: v("model")};
         if (!R.models[c.kind].includes(c.model)) c.model = "flat";
-        const rk = v("rk") || "rate";
+        const rk = v("rk") || "rate", prev = {rates: it.rates, bands: it.bands};
         for (const k of ["rate", "rates", "bands", "formula", "by"]) delete it[k];
         if (rk === "rate" || (rk === "none" && c.model !== "machine_hour")) it.rate = numOrNull(v("rate")) ?? 0;
         if (rk === "formula") it.formula = v("formula") || "0";
         if (rk === "rates" || rk === "bands") { const by = (v("by") || "").split(",").map(x => x.trim()).filter(Boolean);
-          it.by = by.length === 1 ? by[0] : by; it[rk] = v(rk) === undefined ? {} : unpairs(v(rk), name.replace(/_/g, " ")); }
+          it.by = by.length === 1 ? by[0] : by; it[rk] = gridTable(name, rk, prev[rk]); }
         for (const k of ["minutes", "machine", "labour", "operators", "overhead"]) { const x = v(k); if (x !== undefined && x !== "") c[k] = k === "operators" || (k === "minutes" && !isNaN(Number(x))) ? Number(x) : x; }
         if (c.model === "flat") { delete c.minutes; delete c.machine; delete c.labour; delete c.operators; delete c.overhead; }
         for (const k of ["min", "markup_percent"]) { const x = numOrNull(v(k)); if (x == null) delete it[k]; else it[k] = x; }
@@ -1080,6 +1099,115 @@ const SY2 = (() => {
       if (c.model === "rate_plus_overhead" && res.overheads[c.overhead]) { const x = h * hr("overheads", res.overheads[c.overhead]); t += x; bits.push(`overhead ${money(x, ccy)}`); }
       out.textContent = `${base == null && "rate" in it === false && c.model !== "machine_hour" ? "Rate depends on the part; " : ""}per unit: ${bits.join(" + ")} = ${money(t, ccy)}`;
     };
+    // A lookup or band table as rows, from the grid when it is drawn.
+    const gridTable = (name, rk, before) => {
+      const g = G[name]; if (!g || g.rk !== rk) return {...(before || {})};
+      const o = {}, what = name.replace(/_/g, " ");
+      for (const r of g.rows) {
+        const k = String(r.key).trim();
+        if (!k || /^[\/*]*$/.test(k) && rk === "bands") throw new Error(`${what}: a row has no ${rk === "bands" ? "band" : "key"}.`);
+        if (k in o) throw new Error(`${what}: ${k} is in the table twice.`);
+        if (r.rate === "" || r.rate == null || isNaN(Number(r.rate))) throw new Error(`${what}: ${k} has no rate.`);
+        o[k] = Number(r.rate);
+      }
+      return o;
+    };
+    const gridFields = d => { const host = d.querySelector("[data-grid]"), byIn = d.querySelector('[data-a="by"]');
+      const by = (byIn ? byIn.value : "").split(",").map(x => x.trim()).filter(Boolean);
+      return host.dataset.grid === "bands" ? [`band (${by[0] || "value"})`] : by.length ? by : ["key"]; };
+    const splitKey = (key, n) => { const p = String(key).split("/"); if (n === 1) return [String(key)];
+      while (p.length < n) p.push("*"); return [...p.slice(0, n - 1), p.slice(n - 1).join("/")]; };
+    const drawGrid = d => {
+      const name = d.dataset.act, it = D.items[name], host = d.querySelector("[data-grid]"); if (!host) return;
+      const rk = host.dataset.grid;
+      if (!G[name] || G[name].rk !== rk) G[name] = {rk, rows: Object.entries(it[rk] || {}).map(([key, rate]) => ({key, rate})), f: {q: "", parts: {}, lo: "", hi: ""}};
+      const g = G[name], fields = gridFields(d), multi = rk === "rates" && fields.length > 1;
+      host.innerHTML = `<label>${rk === "bands" ? "Bands" : "Looked-up rates"} <span class="muted" style="font-weight:400">(${rk === "bands" ? "lower bound in, upper out: 0-12, 25+, &lt;10" : "* matches anything; the most specific key wins"})</span></label>
+        <div class="filters" style="margin:4px 0 6px">
+          <div><label>Find</label><input type="search" data-g="q" value="${esc(g.f.q)}" placeholder="${rk === "bands" ? "12-25" : "a5, S355…"}" aria-label="Find in ${esc(name)}" style="width:140px"></div>
+          ${multi ? fields.map((f, i) => `<div><label>${esc(f)}</label><select data-g="p" data-i="${i}" aria-label="Filter ${esc(name)} by ${esc(f)}"></select></div>`).join("") : ""}
+          <div><label>Rate from</label><input type="number" step="any" data-g="lo" value="${esc(g.f.lo)}" style="width:80px" aria-label="Rate from"></div>
+          <div><label>to</label><input type="number" step="any" data-g="hi" value="${esc(g.f.hi)}" style="width:80px" aria-label="Rate to"></div>
+          <div><label>Change shown by %</label><input type="number" step="any" data-g="pct" placeholder="+5 or -3" style="width:90px" aria-label="Change the shown rates by percent"></div>
+          <button class="btn" type="button" data-g="apply">Apply</button><button class="btn link" type="button" data-g="add">+ Add row</button>
+          <span class="muted" data-g="n" style="font-size:12px"></span></div>
+        <div style="max-height:320px;overflow:auto"><table class="grid"><thead><tr>${fields.map(f => `<th>${esc(f)}</th>`).join("")}<th class="n">${esc(ccy)}</th><th></th></tr></thead><tbody></tbody></table></div>`;
+      const rows = () => {
+        const n = fields.length, f = g.f, q = f.q.trim().toUpperCase(), lo = numOrNull(f.lo), hi = numOrNull(f.hi);
+        const shown = g.rows.map((r, i) => i).filter(i => { const r = g.rows[i], p = splitKey(r.key, n), x = Number(r.rate);
+          if (q && !`${r.key} ${r.rate}`.toUpperCase().includes(q)) return false;
+          if (multi && Object.entries(f.parts).some(([j, val]) => val !== "" && p[j] !== val)) return false;
+          if (lo != null && !(x >= lo)) return false;
+          if (hi != null && !(x <= hi)) return false;
+          return true; });
+        host.querySelectorAll('[data-g="p"]').forEach(sel => { const j = Number(sel.dataset.i), cur = f.parts[j] || "";
+          const vals = [...new Set(g.rows.map(r => splitKey(r.key, n)[j]))].sort();
+          sel.innerHTML = `<option value="">all</option>${vals.map(x => `<option ${x === cur ? "selected" : ""}>${esc(x)}</option>`).join("")}`; });
+        host.querySelector("tbody").innerHTML = shown.map(i => { const r = g.rows[i];
+          return `<tr data-r="${i}">${splitKey(r.key, n).map((p, j) => `<td><input type="text" data-gk="${j}" value="${esc(p)}" aria-label="${esc(fields[j])}"></td>`).join("")}
+            <td class="n"><input type="number" step="any" data-gr value="${esc(r.rate)}" style="width:100px;text-align:right" aria-label="Rate"></td>
+            <td><button class="btn link" type="button" data-grm>Remove</button></td></tr>`; }).join("")
+          || `<tr><td colspan="${n + 2}" class="muted">${g.rows.length ? "No row matches the filters." : "No rows yet: + Add row."}</td></tr>`;
+        host.querySelector('[data-g="n"]').textContent = `${shown.length} of ${g.rows.length} shown`;
+        host.querySelectorAll("tr[data-r]").forEach(tr => { const r = g.rows[tr.dataset.r];
+          tr.querySelectorAll("[data-gk]").forEach(inp => inp.addEventListener("change", () => {
+            r.key = n === 1 ? inp.value.trim() : [...tr.querySelectorAll("[data-gk]")].map(x => x.value.trim() || "*").join("/"); }));
+          tr.querySelector("[data-gr]").addEventListener("change", e => { r.rate = e.target.value === "" ? "" : Number(e.target.value); });
+          tr.querySelector("[data-grm]").addEventListener("click", () => { g.rows.splice(Number(tr.dataset.r), 1); rows(); }); });
+        return shown;
+      };
+      host.querySelector('[data-g="q"]').addEventListener("input", e => { g.f.q = e.target.value; rows(); });
+      host.querySelector('[data-g="lo"]').addEventListener("input", e => { g.f.lo = e.target.value; rows(); });
+      host.querySelector('[data-g="hi"]').addEventListener("input", e => { g.f.hi = e.target.value; rows(); });
+      host.addEventListener("change", e => { if (e.target.dataset.g === "p") { g.f.parts[e.target.dataset.i] = e.target.value; rows(); } });
+      host.querySelector('[data-g="apply"]').addEventListener("click", () => {
+        const pct = Number(host.querySelector('[data-g="pct"]').value); if (!pct) { host.querySelector('[data-g="n"]').textContent = "Enter a % to change by, e.g. 5 or -3."; return; }
+        const shown = rows(); shown.forEach(i => { const r = g.rows[i]; if (r.rate !== "" && !isNaN(Number(r.rate))) r.rate = r2(Number(r.rate) * (1 + pct / 100)); });
+        rows(); host.querySelector('[data-g="pct"]').value = "";
+        host.querySelector('[data-g="n"]').textContent = `${shown.length} rate(s) changed by ${pct > 0 ? "+" : ""}${pct}%. Save rates to keep them.`; });
+      host.querySelector('[data-g="add"]').addEventListener("click", () => {
+        g.rows.push({key: rk === "bands" ? "" : fields.map(() => "*").join("/"), rate: ""}); g.f = {q: "", parts: {}, lo: "", hi: ""};
+        host.querySelectorAll('[data-g="q"],[data-g="lo"],[data-g="hi"]').forEach(x => { x.value = ""; });
+        rows(); const last = host.querySelector("tbody tr:last-child input"); if (last) last.focus(); });
+      rows();
+    };
+    // Show the activities the filters let through; tick boxes and the bulk bar.
+    const filterActs = () => {
+      const q = AF.q.trim().toUpperCase(); let n = 0;
+      document.querySelectorAll(".actrow").forEach(row => { const it = D.items[row.dataset.row], c = it.costing || {};
+        const ok = (!q || `${row.dataset.row} ${it.measure} ${it.note || ""} ${it.by || ""} ${Object.keys(it.rates || it.bands || {}).join(" ")}`.toUpperCase().replace(/_/g, " ").includes(q.replace(/_/g, " ")))
+          && (!AF.measure || it.measure === AF.measure) && (!AF.kind || (c.kind || "machine") === AF.kind);
+        row.hidden = !ok; if (ok) n++; });
+      $("#af-n").textContent = `${n} of ${Object.keys(D.items).length} shown`;
+      const shown = [...document.querySelectorAll(".actrow:not([hidden]) .asel")];
+      $("#af-all").checked = shown.length > 0 && shown.every(c => c.checked);
+      $("#abulk").hidden = !SEL.size; $("#acount").textContent = `${SEL.size} ticked`;
+      const a = $("#aact").value; $("#aval").hidden = a.startsWith("clear");
+      $("#aval").placeholder = a === "adjust_percent" ? "+5 or -3" : a === "set_markup" ? "%" : ccy;
+    };
+    const bulkApply = () => {
+      const a = $("#aact").value, raw = $("#aval").value, x = Number(raw);
+      if (!a.startsWith("clear") && (raw === "" || isNaN(x))) { $("#rerr").textContent = "Enter the value to apply."; return; }
+      if (a === "adjust_percent" && !x) { $("#rerr").textContent = "Enter a % to change by, e.g. 5 or -3."; return; }
+      if (!readSafe()) return;
+      $("#rerr").textContent = "";
+      let done = 0; const skipped = [];
+      for (const name of SEL) { const it = D.items[name]; if (!it) continue;
+        if (a === "adjust_percent") { const f = 1 + x / 100;
+          if ("rate" in it) { it.rate = r2(Number(it.rate) * f); done++; }
+          else if (it.rates || it.bands) { const k = it.rates ? "rates" : "bands"; it[k] = Object.fromEntries(Object.entries(it[k]).map(([kk, v]) => [kk, r2(Number(v) * f)])); done++; }
+          else skipped.push(`${name.replace(/_/g, " ")} (${"formula" in it ? "formula" : "no rate per unit"})`); }
+        else if (a === "set_markup") { it.markup_percent = x; done++; }
+        else if (a === "clear_markup") { delete it.markup_percent; done++; }
+        else if (a === "set_min") { it.min = x; done++; }
+        else if (a === "clear_min") { delete it.min; done++; } }
+      const what = {adjust_percent: `rates changed by ${x > 0 ? "+" : ""}${x}%`, set_markup: `markup set to ${x}%`, clear_markup: "back on the default markup",
+        set_min: `minimum charge set to ${x}`, clear_min: "minimum charge removed"}[a];
+      flash = `${done} activit${done === 1 ? "y" : "ies"}: ${what}.${skipped.length ? ` Not changed: ${skipped.join(", ")}; edit those by hand.` : ""} Save rates to keep the change.`;
+      const open = [...document.querySelectorAll("details.act[open]")].map(d => d.dataset.act);
+      draw(); open.forEach(n => { const d = document.querySelector(`details.act[data-act="${CSS.escape(n)}"]`); if (d) d.open = true; });
+      flash = "";
+    };
     const wireRates = () => {
       document.querySelectorAll("[data-res]").forEach(inp => inp.addEventListener("input", () => {
         const t = inp.dataset.res, k = inp.dataset.k, val = inp.value === "" ? null : Number(inp.value);
@@ -1092,9 +1220,20 @@ const SY2 = (() => {
         const t = f.dataset.add, k = f.querySelector("input").value.trim().replace(/\s+/g, "_").toLowerCase(); if (!k) return;
         if (res[t][k]) { $("#rerr").textContent = `There is already ${k}.`; return; }
         res[t][k] = t === "labour" ? {rate_per_hour: 30} : t === "machines" ? {overhead_per_year: 0, direct_cost_per_year: 0, hours_per_year: 1800, utilisation_percent: 75} : {overhead_per_year: 0, direct_cost_per_year: 0, hours_per_year: 1800}; draw(); }));
+      document.querySelectorAll("details.act").forEach(drawGrid);
+      $("#af-q").addEventListener("input", e => { AF.q = e.target.value; filterActs(); });
+      $("#af-m").addEventListener("change", e => { AF.measure = e.target.value; filterActs(); });
+      $("#af-k").addEventListener("change", e => { AF.kind = e.target.value; filterActs(); });
+      document.querySelectorAll(".asel").forEach(c => c.addEventListener("change", () => { c.checked ? SEL.add(c.value) : SEL.delete(c.value); filterActs(); }));
+      $("#af-all").addEventListener("change", e => { document.querySelectorAll(".actrow:not([hidden]) .asel").forEach(c => { c.checked = e.target.checked; c.checked ? SEL.add(c.value) : SEL.delete(c.value); }); filterActs(); });
+      $("#anone").addEventListener("click", () => { SEL.clear(); document.querySelectorAll(".asel").forEach(c => { c.checked = false; }); filterActs(); });
+      $("#aact").addEventListener("change", filterActs);
+      $("#ago").addEventListener("click", bulkApply);
+      filterActs();
       document.querySelectorAll("details.act").forEach(d => {
         d.querySelectorAll("[data-a]").forEach(inp => inp.addEventListener("change", () => {
           const open = [...document.querySelectorAll("details.act[open]")].map(x => x.dataset.act);
+          if (inp.dataset.a === "by") { readSafe(); drawGrid(d); return; }
           if (["kind", "model", "rk"].includes(inp.dataset.a)) { if (!readSafe()) return; draw(); open.forEach(n => { const x = document.querySelector(`details.act[data-act="${CSS.escape(n)}"]`); if (x) x.open = true; }); }
           else { readSafe(); example(d); } }));
         d.querySelector("[data-actrm]").addEventListener("click", () => { if (!confirm(`Remove the activity ${d.dataset.act}?`)) return; readSafe(); delete D.items[d.dataset.act]; draw(); });

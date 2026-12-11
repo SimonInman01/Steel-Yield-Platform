@@ -13,7 +13,7 @@ def code_for(secret_text: str, ahead: int = 0) -> str:
 
 def test_first_start_makes_the_admin(page, app):
     page.go()
-    page.wait_for_selector("text=Set up Steel Yield")
+    page.wait_for_selector("text=Set up SteelYield")
     page.fill("#a-user", "boss")
     page.fill("#a-name", "Bo Boss")
     page.fill("#a-pw", "short")

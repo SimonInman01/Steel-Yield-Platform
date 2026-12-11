@@ -32,7 +32,7 @@ const AUTH = (() => {
 
   // The first person on a new install makes the admin account.
   function setup() {
-    shell("Set up Steel Yield", `<p class="muted">Create the admin account for this install. You can add other users afterwards under Settings, Users.</p>
+    shell("Set up SteelYield", `<p class="muted">Create the admin account for this install. You can add other users afterwards under Settings, Users.</p>
       <form id="af">${field("a-user", "User name", "text", 'autocomplete="username" required')}${field("a-name", "Your name (shown on quotes and in history)", "text", 'autocomplete="name"')}
       ${field("a-pw", "Password (10 characters or more)", "password", 'autocomplete="new-password" required minlength="10"')}${field("a-pw2", "Password again", "password", 'autocomplete="new-password" required')}
       <div class="err" id="aerr" role="alert"></div><button class="btn primary" type="submit">Create admin and sign in</button></form>`);

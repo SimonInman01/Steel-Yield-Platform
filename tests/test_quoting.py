@@ -164,7 +164,7 @@ def test_the_page_and_its_config(app, monkeypatch):
     from src import dxf_reader
     monkeypatch.setattr(dxf_reader, "dwg2dxf_path", lambda: None)
     code, page = _call(app + "/")
-    assert code == 200 and b"Steel Yield" in page and b"Quotes" in page
+    assert code == 200 and b"SteelYield" in page and b"Quotes" in page
     code, cfg = _call(app + "/api/config")
     cfg = json.loads(cfg)
     assert ".dwg" in cfg["disabled"] and ".pdf" in cfg["accept"]

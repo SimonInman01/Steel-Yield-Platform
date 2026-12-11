@@ -290,8 +290,10 @@ def handler_for(reg: Register):
             path = urllib.parse.unquote(u.path)
             if path in ("/", "/index.html"):
                 return self._send(200, (STATIC / "index.html").read_bytes(), "text/html; charset=utf-8")
-            if path in ("/static/app2.js", "/static/nest_engine.js", "/static/nc_viewer.js", "/static/auth.js"):
+            if path in ("/static/app2.js", "/static/nest_engine.js", "/static/nc_viewer.js", "/static/nc_viewer2.js", "/static/auth.js"):
                 return self._send(200, (STATIC / path.rsplit("/", 1)[1]).read_bytes(), "text/javascript; charset=utf-8")
+            if path == "/static/brand/favicon.svg":
+                return self._send(200, (STATIC / "brand" / path.rsplit("/", 1)[1]).read_bytes(), "image/svg+xml")
             qs = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
             if path == "/api/settings":
                 return self._json(200, reg.db.settings())
