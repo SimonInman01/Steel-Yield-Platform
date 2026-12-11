@@ -578,7 +578,7 @@ def check_no_clashes(project, samples: int = 6) -> list[dict]:
 def _plate_slabs(asm, main):
     """Every placed plate instance as (part, label, frame)."""
     from .weld_geometry import _cross, _norm
-    from .weld_rules import is_unplaced
+    from .weld_rules import is_unplaced, on_a_member
 
     out = []
     for part in asm.parts:
@@ -592,7 +592,7 @@ def _plate_slabs(asm, main):
         frames = part.instance_axes or []
         labels = part.instance_labels or []
         for i, loc in enumerate(part.instance_placements or []):
-            if is_unplaced(part, i):
+            if is_unplaced(part, i, on_a_member(asm)):
                 continue
             axis, ref = (frames[i] if i < len(frames)
                          else ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)))

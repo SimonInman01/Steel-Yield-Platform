@@ -22,7 +22,7 @@ import ifcopenshell
 import ifcopenshell.guid
 
 from .weld_geometry import build_material_tester, orient_fillet
-from .weld_rules import is_unplaced
+from .weld_rules import is_unplaced, on_a_member
 from .fabrication_schema import (
     Assembly,
     FabricationProject,
@@ -1129,7 +1129,7 @@ class FmvWriter:
             # baseplate. Drawing it there puts steel through the base detail and
             # makes every weld near it unreadable, so the part is listed with its
             # schedule data and no solid until its position is known.
-            unplaced = is_unplaced(part, i)
+            unplaced = is_unplaced(part, i, on_a_member(asm))
             element = self.f.create_entity(
                 part.ifc_class,
                 GlobalId=_guid(), OwnerHistory=self.owner,
