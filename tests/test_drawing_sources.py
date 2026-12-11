@@ -133,3 +133,42 @@ def test_the_fallback_mesher_draws_every_piece_including_the_angle(tmp_path):
     for e in drawn:
         v, f = ifc_mesh.mesh(e)
         assert v and f, e.Name
+
+
+def test_recording_is_by_agreement_and_flags_a_disagreement(tmp_path):
+    work = drawing_types.working_directory(tmp_path / "profiles")
+    shipped = (ROOT / "rules" / "drawing_types" / "voortman_weldment.yaml").read_text()
+    first = drawing_types.observe("voortman_weldment", {"_sheet": "a.pdf", "steel_pen_pt": 0.96}, work,
+                                  tally={"layout": "plan view"})
+    again = drawing_types.observe("voortman_weldment", {"_sheet": "b.pdf", "steel_pen_pt": 0.96}, work,
+                                  tally={"layout": "build steps"})
+    other = drawing_types.observe("voortman_weldment", {"_sheet": "c.pdf", "steel_pen_pt": 0.72}, work,
+                                  tally={"layout": "build steps"})
+    assert first["changed"] == ["steel_pen_pt taken as 0.96"] and not again["flags"]
+    assert other["flags"] == ["steel_pen_pt read as 0.72 against a stored 0.96"]
+    t = {x.name: x for x in drawing_types.load(work)}["voortman_weldment"]
+    row = t.learned["parameters"]["steel_pen_pt"]
+    assert row["value"] == 0.96 and row["agreed"] == 2                 # never overwritten
+    assert row["disagreed"] == [{"value": 0.72, "on": "c.pdf"}]
+    assert t.learned["seen"]["layout"] == {"plan view": 1, "build steps": 2}   # counted, not flagged
+    # converting the same sheet again flags it again but counts it once
+    redo = drawing_types.observe("voortman_weldment", {"_sheet": "c.pdf", "steel_pen_pt": 0.72}, work,
+                                 tally={"layout": "build steps"})
+    assert redo["flags"] and not redo["stored"]
+    t = {x.name: x for x in drawing_types.load(work)}["voortman_weldment"]
+    assert t.learned["parameters"]["steel_pen_pt"]["agreed"] == 2 and t.learned["seen"]["layout"]["build steps"] == 2
+    # the shipped profile is untouched: a workspace learns in its own copy
+    assert (ROOT / "rules" / "drawing_types" / "voortman_weldment.yaml").read_text() == shipped
+
+
+@pytest.mark.skipif(not (VT / "012-6730.pdf").exists(), reason="set VOORTMAN_DIR")
+def test_converter_records_only_when_asked(tmp_path):
+    import build_us_beams as b
+    shipped = {f.name: f.read_text() for f in (ROOT / "rules" / "drawing_types").glob("*.yaml")}
+    d = b.convert([VT / "012-6730.pdf"], tmp_path / "out")
+    assert "learned" not in d[0]["drawing_type"]
+    d = b.convert([VT / "012-6730.pdf", VT / "012-6345.pdf"], tmp_path / "out2", learn=tmp_path / "profiles")
+    learned = {x["pdf"].name: x["drawing_type"]["learned"] for x in d}
+    assert learned["012-6730.pdf"]["stored"]
+    assert any("steel_pen_pt read as" in f for f in learned["012-6345.pdf"]["flags"] + learned["012-6730.pdf"]["flags"])
+    assert {f.name: f.read_text() for f in (ROOT / "rules" / "drawing_types").glob("*.yaml")} == shipped

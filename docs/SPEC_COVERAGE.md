@@ -149,3 +149,21 @@ from this file` until a reviewer approves) and, under it, a `geometry:` line
 for each thing in the file that is not proven. A file with any `geometry:` line
 is never marked approved. Only bought-in fasteners and superseded revisions get
 no file.
+
+## What each import records (drawing-type profiles)
+
+With `--learn FOLDER` on the command line, and always in the converter app
+(into `<workspace>/drawing_types/`, seeded from the shipped profiles), each
+sheet is identified against those profiles and what it showed is recorded into
+its type:
+
+* **by agreement** - what should hold on every sheet of the type
+  (`title_block_scale_holds`, `steel_pen_pt`, `units`): a value not stored yet
+  is taken, one that agrees is counted, one that disagrees is kept beside the
+  stored value and **flagged on the sheet's page** for a person to check;
+* **tallied** - what legitimately varies (`views_drawn_at`, `layout`,
+  `bill_read_by`, `placed`): counted only, never flagged.
+
+A sheet converted again is compared and flagged again but counted once. Nothing
+recorded is used to read a sheet: a profile says what to expect, the sheet says
+what is so. The shipped `rules/drawing_types` are never written by the app.

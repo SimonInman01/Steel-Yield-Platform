@@ -525,6 +525,20 @@ def read(pdf: str | Path, page_no: int = 0) -> dict:
 
 
 def solve(sheet: dict) -> dict:
+    """Place the weldment, and say which reading placed it and with what."""
+    report = _solve(sheet)
+    if not report.get("layout"):
+        report["layout"] = "laid out (no reading placed it)" if not report.get("placed") else "plan view"
+    s = (report.get("scale") or {}).get("pt_per_mm") or sheet.get("scale")
+    try:
+        heavy, _ = outline_segments(sheet["page"], sheet["box"], sheet["parts"], s)
+        report["steel_pen_pt"] = heavy[0][0] if heavy else None
+    except Exception:                                          # noqa: BLE001
+        report["steel_pen_pt"] = None
+    return report
+
+
+def _solve(sheet: dict) -> dict:
     """Place the weldment: from its plan view, an angle's end section, or its
     build steps, whichever accounts for the whole bill."""
     report = _solve_plan(sheet)
@@ -536,11 +550,13 @@ def solve(sheet: dict) -> dict:
         three = voortman_views.solve(sheet, heavy[0][0])
         if three and three["placed"]:
             three["notes"] = report["notes"][:1] + three["notes"]
+            three["layout"] = three.get("layout") or "plan, front and end view"
             return three
     from . import voortman_box
     box = voortman_box.solve(sheet)
     if box and box["placed"]:
         box["notes"] = report["notes"][:1] + box["notes"]
+        box["layout"] = "open box of folded walls"
         return box
     from . import voortman_plates
     steps = voortman_plates.solve(sheet["pdf"], sheet["parts"], sheet["scale"], sheet["box"])
@@ -548,6 +564,7 @@ def solve(sheet: dict) -> dict:
         return report
     if steps["placed"] or len(steps.get("partial") or []) > len(report.get("partial") or []):
         steps["notes"] = report["notes"][:1] + steps["notes"]
+        steps["layout"] = "build steps" if steps["placed"] else None
         return steps
     report["notes"] += [n for n in steps["notes"] if n.startswith("not found")]
     return report
@@ -987,6 +1004,7 @@ def angle_section(page, sheet, report, heavy, rects, stations, station_at, s, pa
                                  "found": hit[0] if hit else None, "ok": bool(hit)})
     report["placed"] = placed
     report["unplaced"] = []
+    report["layout"] = "angle at 45 degrees in an end section"
     report["notes"].append("placed from the end section (angle at 45 degrees) and the front view's stations")
     report["section"] = {"angle_heel_yz": (round(hy, 1), round(hz, 1)), "toe_spread_mm": round(toe_spread, 1)}
     return True

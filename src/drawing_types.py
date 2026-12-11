@@ -53,6 +53,7 @@ AGREE = {
     "label_offset_pt": 0.4,
     "scale_pt_per_mm": 0.0005,
     "steel_chroma_max": 0.02,
+    "steel_pen_pt": 0.02,          # pen weights: 0.72 is not 0.96
 }
 AGREE_DEFAULT = 0.5
 
@@ -249,6 +250,28 @@ def _same(a, b, tol: float) -> bool:
 PACKED: dict[str, str] | None = None
 
 
+def working_directory(path: Path) -> Path:
+    """A folder of profiles a converter may record into.
+
+    Seeded, the first time, from the profiles this build carries (the repo's
+    rules/drawing_types, or the copies packed into the one-file converter), so
+    what a workspace learns stays in that workspace and never edits the
+    shipped profiles behind anyone's back. Returns the folder.
+    """
+    path = Path(path)
+    path.mkdir(parents=True, exist_ok=True)
+    have = {f.name for f in path.glob("*.yaml")}
+    if PACKED is not None:
+        for name, text in PACKED.items():
+            if Path(name).name not in have:
+                (path / Path(name).name).write_text(text, encoding="utf-8")
+    elif _DIR.is_dir():
+        for f in _DIR.glob("*.yaml"):
+            if f.name not in have:
+                (path / f.name).write_text(f.read_text(encoding="utf-8"), encoding="utf-8")
+    return path
+
+
 def load(directory: Path | None = None) -> list[DrawingType]:
     """Every profile on disk, in no particular order."""
     if directory is None and PACKED is not None:
@@ -334,13 +357,40 @@ def identify(layout, page_rect, marks, directory: Path | None = None,
     return out
 
 
-def observe(name: str, seen: dict, directory: Path | None = None) -> dict:
-    """Record what reading one sheet of a known type taught, and save it."""
+def observe(name: str, seen: dict, directory: Path | None = None, tally: dict | None = None) -> dict:
+    """Record what reading one sheet of a known type taught, and save it.
+
+    `seen` holds what should be the same on every sheet of the type: stored by
+    agreement, a disagreement kept beside the stored value and returned as a
+    flag for a person. `tally` holds what legitimately varies from sheet to
+    sheet (which layout a weldment was read from, the scale the views were
+    drawn at against the title block's): only counted, never flagged.
+    """
     types = {t.name: t for t in load(directory)}
     t = types.get(name)
     if t is None:
         return {"stored": False, "why": f"no drawing type named {name}"}
+    if directory is None and PACKED is not None:
+        return {"stored": False, "why": "no working folder to record into"}
+    sheet = seen.get("_sheet")
+    if sheet and sheet in (t.learned.get("sheets") or []):
+        # converted again: compare, flag, but count each sheet once
+        flags = []
+        for key, value in seen.items():
+            row = (t.learned.get("parameters") or {}).get(key)
+            if key.startswith("_") or value is None or row is None:
+                continue
+            if not _same(row.get("value"), value, AGREE.get(key, AGREE_DEFAULT)):
+                flags.append(f"{key} read as {value} against a stored {row.get('value')}")
+        return {"stored": False, "why": "this sheet is already recorded", "changed": [], "flags": flags,
+                "sheets": len(t.learned.get("sheets") or [])}
     notes = t.observe(dict(seen))
+    counts = t.learned.setdefault("seen", {})
+    for key, value in (tally or {}).items():
+        if value is None:
+            continue
+        row = counts.setdefault(key, {})
+        row[str(value)] = int(row.get(str(value), 0)) + 1
     hist = t.learned.setdefault("sheets", [])
     sheet = seen.get("_sheet")
     if sheet and sheet not in hist:
@@ -348,6 +398,7 @@ def observe(name: str, seen: dict, directory: Path | None = None) -> dict:
     t.learned["last_seen"] = date.today().isoformat()
     path = t.save()
     return {"stored": True, "file": str(path), "changed": notes,
+            "flags": [n for n in notes if " against a stored " in n],
             "sheets": len(hist)}
 
 

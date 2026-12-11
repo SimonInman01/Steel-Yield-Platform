@@ -142,6 +142,7 @@ def solve(sheet: dict, pen: float) -> dict | None:
             fr = voortman_frames.solve(sheet, pen_k, s, dict(views))
             if fr and fr["placed"]:
                 fr["scale"] = dict(r["scale"])
+                fr["layout"] = "frame of profiled plates"
                 r = fr
         if r is None:
             continue

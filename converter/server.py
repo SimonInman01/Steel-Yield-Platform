@@ -122,7 +122,9 @@ class Workspace:
             self.out.mkdir(parents=True)
             pdfs = sorted(self.inbox.glob("*.pdf"))
             if pdfs:
-                build_us_beams.convert(pdfs, self.out, schema=self.schema)
+                # what each sheet shows about its kind is recorded into this
+                # workspace's own copy of the drawing-type profiles
+                build_us_beams.convert(pdfs, self.out, schema=self.schema, learn=self.root / "drawing_types")
             export_viewer.export(self.out, self.view)
             return {"sheets": len(pdfs), "seconds": round(time.perf_counter() - t, 2)}
 

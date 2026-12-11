@@ -155,7 +155,7 @@ MODULES = {"ASSEMBLY": "us_column_sheet", "MEMBER": "us_beam_sheet", "AU_MEMBER"
            "VOORTMAN": "voortman_sheet", "PIPELINE": "pipeline_sheet"}
 
 
-def identify(pdf: Path) -> tuple[str, dict]:
+def identify(pdf: Path, profiles: Path | None = None) -> tuple[str, dict]:
     """Which source a sheet comes from and which reader takes it, with grounds.
 
     Drawings arrive from several issuers. Rather than each reader guessing, the
@@ -165,7 +165,7 @@ def identify(pdf: Path) -> tuple[str, dict]:
     sheet that happens to fit an existing reader is still read.
     """
     page = pymupdf.open(pdf)[0]
-    dt = drawing_types.identify_page(page)
+    dt = drawing_types.identify_page(page, profiles)
     order = [c["reader"] for c in dt["candidates"]
              if c["share"] >= drawing_types.MATCH_FLOOR and c["reader"] in READERS]
     order += [r for r in FALLBACK if r not in order]
@@ -336,6 +336,7 @@ def _evidence(d: dict) -> dict:
                        "scale": report.get("scale"), "section": report.get("section"),
                        "placed": [{k: v for k, v in pl.items() if k != "page"} for pl in report.get("placed", [])],
                        "unplaced": report.get("unplaced"), "notes": report["notes"],
+                       "layout": report.get("layout"), "steel_pen_pt": report.get("steel_pen_pt"),
                        "refused": report["refused"], "checks": report["checks"]})
     elif d["kind"] == "PIPELINE":
         common.update({k: report.get(k) for k in ("notation", "views", "ifc_check")})
@@ -377,8 +378,44 @@ def _evidence(d: dict) -> dict:
     return common
 
 
+def _observations(d: dict) -> tuple[dict, dict]:
+    """What this sheet showed about its kind of sheet.
+
+    The first dict is what should hold on every sheet of the kind - recorded by
+    agreement, and a sheet that disagrees is flagged for a person to check.
+    The second is what legitimately varies from sheet to sheet - only counted.
+    Neither is ever used to read a sheet: a profile says what to expect, the
+    sheet says what is so.
+    """
+    report, sheet, kind = d["report"], d["sheet"], d["kind"]
+    title = sheet.get("title") or {}
+    ts = (title.get("fields") or {}).get("scale") or title.get("scale")
+    vs = (report.get("scale") or {}).get("ratio") if isinstance(report.get("scale"), dict) else None
+    if vs is None and report.get("views"):
+        got = [v.get("scale") for v in report["views"] if isinstance(v, dict) and v.get("scale")]
+        vs = got[0] if got else None
+    seen = {"_sheet": d["pdf"].name,
+            "title_block_scale_holds": (str(ts).replace(" ", "") == str(vs).replace(" ", "")) if ts and vs else None,
+            "steel_pen_pt": report.get("steel_pen_pt"),
+            "units": "inch" if kind in ("MEMBER", "ASSEMBLY") else "mm"}
+    tally = {"reader_kind": kind,
+             "views_drawn_at": (f"{vs} under a {ts} title block" if ts and vs and seen["title_block_scale_holds"] is False
+                                else f"{vs}, as the title block says" if vs else None),
+             "layout": report.get("layout"),
+             "bill_read_by": (sheet.get("bom") or {}).get("read_by"),
+             "placed": ("all parts placed" if report.get("placed") and not report.get("unplaced")
+                        else "laid out" if kind == "VOORTMAN" else None)}
+    return seen, tally
+
+
 def convert(pdfs: list[Path], out: Path, reviewer: str | None = None,
-            schema: str = "IFC2X3") -> list[dict]:
+            schema: str = "IFC2X3", learn: Path | None = None) -> list[dict]:
+    """Convert sheets. With `learn`, a folder of drawing-type profiles (seeded
+    from the shipped ones), each sheet is identified against those profiles and
+    what it showed is recorded into its type there, by agreement only."""
+    profiles = drawing_types.working_directory(learn) if learn else None
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
     done, failed = [], []
     expanded = []
     for pdf in pdfs:
@@ -391,7 +428,7 @@ def convert(pdfs: list[Path], out: Path, reviewer: str | None = None,
         # batch that dies on its third drawing has converted nothing anyone
         # can use.
         try:
-            kind, dtype = identify(pdf)
+            kind, dtype = identify(pdf, profiles)
             mod = importlib.import_module(f"src.{MODULES[kind]}")
             project, report, sheet = mod.bundle(pdf)
         except Exception as e:                                # noqa: BLE001
@@ -401,6 +438,12 @@ def convert(pdfs: list[Path], out: Path, reviewer: str | None = None,
             continue
         done.append({"pdf": pdf, "kind": kind, "project": project, "report": report, "sheet": sheet,
                      "drawing_type": dtype})
+        if profiles is not None and dtype.get("matched"):
+            seen, tally = _observations(done[-1])
+            try:
+                dtype["learned"] = drawing_types.observe(dtype["matched"], seen, profiles, tally=tally)
+            except Exception as e:                                       # noqa: BLE001
+                dtype["learned"] = {"stored": False, "why": f"could not record: {e}"}
     (out / "failed.json").write_text(json.dumps(failed, indent=1), encoding="utf-8")
 
     by_drawing: dict[str, list[dict]] = {}
@@ -508,6 +551,9 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--reviewer", default=None)
     ap.add_argument("--schema", default="IFC2X3", choices=["IFC2X3", "IFC4"])
+    ap.add_argument("--learn", type=Path, default=None, metavar="FOLDER",
+                    help="record what each sheet showed into the drawing-type profiles in FOLDER "
+                         "(seeded from the shipped ones), by agreement only")
     a = ap.parse_args(argv)
     if not a.source.exists():
         print(f"No such file or folder: {a.source}")
@@ -517,7 +563,7 @@ def main(argv=None) -> int:
         print(f"No PDF drawings in {a.source}")
         return 2
     a.out.mkdir(parents=True, exist_ok=True)
-    convert(pdfs, a.out, a.reviewer, a.schema)
+    convert(pdfs, a.out, a.reviewer, a.schema, learn=a.learn)
     return 0
 
 
