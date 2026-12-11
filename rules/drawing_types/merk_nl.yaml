@@ -1,0 +1,90 @@
+name: merk_nl
+title: Beam and brace sheet, Dutch Tekla (MERK)
+description: >
+  One assembly to a sheet, drawn short enough to fit: a rolled member with its
+  fittings, an elevation and one or two plan views, and the occasional section.
+  Unlike the column sheets the member is usually drawn unbroken, so the printed
+  chain and the page agree and a reading can be corroborated both ways.
+notation: default
+
+identify:
+  view_labels: [Vooraanzicht, Bovenaanzicht, Onderaanzicht]
+  must:
+    Onderwerp: MERK
+
+sheet:
+  scale:
+    solve_from: member_section
+    note: >
+      The member's own section is the ruler here as everywhere. A view's own
+      anchors settle a fraction of a percent away from it, which over half a
+      metre of plate is enough that two views never agree about the same part.
+
+reading:
+  ruler: member_section
+  station_chain:
+    numerals: '^\d{2,5}$'
+  views:
+    Vooraanzicht: {kind: FRONT, page_up: the member's depth}
+    Bovenaanzicht: {kind: TOP, page_up: the member's width}
+    Onderaanzicht: {kind: BOTTOM, page_up: the member's width, mirrored: true}
+  ink:
+    steel_chroma_max: 0.10
+    part_mark_leader: [0.0, 0.502, 0.502]
+  part_marks:
+    pattern: '^[A-Z]\d{1,3}$'
+  placement:
+    note: >
+      Prefer the member's own dimension chain to anything measured. Where the
+      chain places every instance of a mark, that is the answer; two views
+      agreeing is better evidence than one view and a convention, but two of
+      four instances is not better than four from the chain.
+  sections:
+    note: >
+      A section cut at the very end of a member has its flag drawn past that
+      end, clear of the end plate, so it lands outside the view's own box and
+      is drawn longer than one cut mid-span. Neither figure is a property of a
+      cutting mark. The ink is: a flag is drawn in the magenta a detailer keeps
+      for it, and that is what finds it.
+  across_the_member:
+    note: >
+      An end plate is not always centred on its member. B36's F34 is 221 wide
+      on an 80 mm koker and hangs 145 mm off one side. The elevation cannot
+      show it - it is looking straight along that direction - and the plan
+      draws it without closing a rectangle, so only the section states it, in
+      true shape and to size. Which end the section is looked at from is not in
+      the section: the two ends of one member are drawn mirrored, and the plan
+      is what settles which way round, because whichever side of the member it
+      draws steel on at that station is the side the fitting reaches out to.
+  sloping_fittings:
+    note: >
+      B36's F39 is a wing plate tilted about ten degrees across its width, with
+      a chamfered corner and two bolt holes. Nothing in the reader models a
+      fitting that is not square to the member, so it is left unplaced and said
+      so rather than laid flat - a plate laid flat is 30 mm out at its tip and
+      nothing downstream would catch it.
+  cantilever_plates:
+    note: >
+      A plate wider than the section cannot sit between the flange tips: it
+      stands on a web face and cantilevers out past them. Which face the
+      elevation cannot show, because the plate is edge-on there; the odd one
+      out among the stiffeners in its span is the backing stiffener and stands
+      opposite it. Its holes are gauged from the edge against the web, so the
+      plate's own frame turns with it when it is seated - left pointing the
+      other way, B20's four bolts came out mirrored across the plate.
+  member_openings:
+    note: >
+      The member is opened up for whatever passes through it, and that can
+      only be known once every fitting is in its final place. A fitting read
+      centred on the web and slotted for, then seated out to the face it is
+      welded to, leaves a slot in a member that needs none - so the openings
+      are derived again after the seating rather than once, early.
+  copes:
+    note: >
+      A cope is stated as a length and a depth off one flange at one end. It is
+      cut from that flange only - running the void the full section depth
+      silently copes the opposite flange too.
+
+learned:
+  sheets: [AN1, B10, B19, B20, B22, B32, B34, B35, B36, B48, B50, C11, C13]
+  parameters: {}
