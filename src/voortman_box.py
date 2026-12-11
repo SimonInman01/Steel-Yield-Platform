@@ -29,6 +29,11 @@ from .voortman_frames import bands
 from .voortman_plates import axis_lines
 
 
+#: How far the base plate sits up inside the walls from their bottom edge,
+#: leaving the corner for the fillet weld that makes the bottom watertight.
+BASE_SET_IN = 3.0
+
+
 def _lines(page, pen, b, s, up_is_y=True):
     """Model-unit line segments of a view: (x0, y0, x1, y1), y up."""
     out = []
@@ -187,9 +192,12 @@ def solve(sheet: dict) -> dict | None:
     if bx is None or by is None:
         report["notes"].append("the base plate's outline is not in the plan")
         return None
-    base_z = (feet_z[1], feet_z[1] + bt) if feet_z else (wz0, wz0 + bt)
+    # set into the walls, its underside a little above their bottom edge so the
+    # fillet weld round it sits in the corner
+    base_z = (wz0 + BASE_SET_IN, wz0 + BASE_SET_IN + bt)
     report["placed"].append({"no": base["no"], "role": "base plate", "x": bx, "y": (by[0] - Y0, by[1] - Y0),
-                             "z": base_z, "inferred": "lies on the feet, flush with the walls' bottom"})
+                             "z": base_z, "inferred": f"set {BASE_SET_IN:g} mm into the walls from their bottom "
+                                                      "edge, for the weld"})
     top = base_z[1]
 
     # ---- cross plates: bands at an angle in the plan, standing on the base
@@ -272,14 +280,11 @@ def solve(sheet: dict) -> dict | None:
             report["notes"].append(f"item {p['no']}: {n} of {p['qty']} doublers found")
         p["qty_done"] = True
 
-    # ---- the second base-size plate: the lid the filling sheet draws, on the posts
+    # ---- a second base-size plate has no position in the views: it is listed
+    # and laid out beside the box, not put anywhere
     n_base = sum(1 for pl in report["placed"] if pl["no"] == base["no"])
+    spare = base["qty"] - n_base
     posts = [pl for pl in report["placed"] if pl.get("role") == "angle" and pl["z"][0] is None]
-    if base["qty"] > n_base and posts:
-        post_L = posts[0]["L"]
-        report["placed"].append({"no": base["no"], "role": "lid", "x": bx, "y": (by[0] - Y0, by[1] - Y0),
-                                 "z": (top + post_L, top + post_L + bt),
-                                 "inferred": "closes the top on the corner posts, as sheet 2 draws it after filling"})
     for pl in posts:
         pl["z"] = (top, top + pl["L"])
         pl["inferred"] = "stands on the base plate"
@@ -288,7 +293,7 @@ def solve(sheet: dict) -> dict | None:
     counts = defaultdict(int)
     for pl in report["placed"]:
         counts[pl["no"]] += 1
-    missing = [p for p in parts if counts[p["no"]] != p["qty"]]
+    missing = [p for p in parts if counts[p["no"]] != p["qty"] and not (p is base and counts[p["no"]] >= 1)]
     for p in plates:
         p.pop("qty_done", None)
     if missing:
@@ -355,4 +360,7 @@ def solve(sheet: dict) -> dict | None:
             report["notes"].append(f"item {pl['no']} ({pl['role']}): height inferred - {pl['inferred']}")
     report["notes"] = list(dict.fromkeys(report["notes"]))
     report["folded"] = {fd["no"]: {"shape": "U", "base": A, "flange": B, "height": Hh, "t": T}}
+    if spare > 0:
+        report["notes"].append(f"item {base['no']}: {spare} of {base['qty']} has no position in the views - "
+                               "laid out beside the box")
     return report

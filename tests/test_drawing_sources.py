@@ -85,7 +85,12 @@ def test_an_unplaced_weldment_still_imports_every_piece_at_its_size(tmp_path):
     solids = [e for e in m.by_type("IfcProduct") if e.Representation and e.Tag]
     assert len(solids) == sum(p["qty"] for p in v.read(VT / "012-6315.pdf")["parts"])   # every piece
     assert all("LAID OUT" in e.Description for e in solids)   # and none claims a place
-    assert not list((tmp_path / "nc1").rglob("*.nc1"))        # nothing released
+    # every part still gets a full NC1, none of it released, each saying why
+    ncs = list((tmp_path / "nc1").rglob("*.nc1"))
+    assert ncs
+    for f in ncs:
+        head = f.read_text().split("\nST\n")[0]
+        assert "NOT APPROVED FOR NC" in head and "where the part goes on the assembly was not read" in head
 
 
 @pytest.mark.skipif(not (VT / "012-6315.pdf").exists(), reason="set VOORTMAN_DIR")

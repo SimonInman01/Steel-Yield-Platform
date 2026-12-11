@@ -159,7 +159,7 @@ def test_open_box_of_folded_walls():
     sh, r = run("012-6566.pdf")
     assert not r["refused"]
     assert r["scale"]["ratio"] == "1:20"                 # the title block says 1:10
-    assert len(r["placed"]) == sum(p["qty"] for p in sh["parts"]) == 19
+    assert len(r["placed"]) == sum(p["qty"] for p in sh["parts"]) - 1 == 18     # the second base-size plate: no place
     assert r["folded"][1]["shape"] == "U"
     by = {}
     for pl in r["placed"]:
@@ -167,8 +167,10 @@ def test_open_box_of_folded_walls():
     walls = by[1]
     assert sorted(round(w["y"][0]) for w in walls) == [0, 500] and all(round(w["z"][1]) == 585 for w in walls)
     assert all(round(f["z"][0]) == 0 and round(f["z"][1]) == 120 for f in by[5])          # feet
-    base = min(by[2], key=lambda p: p["z"][0])
-    assert round(base["z"][0]) == 120 and [round(v) for v in base["x"]] == [12, 1488]
+    base = by[2][0]
+    assert len(by[2]) == 1
+    # set 3 mm up into the walls for the weld
+    assert abs(base["z"][0] - (walls[0]["z"][0] + 3.0)) < 0.2 and [round(v) for v in base["x"]] == [12, 1488]
     assert len(by[7]) == 2 and len(by[6]) == 1                                        # cross support
     assert all(round(d["z"][1]) == 585 for d in by[4])                                  # doublers at the top
     assert any("inferred" in n for n in r["notes"])

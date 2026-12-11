@@ -214,51 +214,140 @@ def _obround(h, per_end: int = 8) -> list[tuple[float, float]]:
     return [(h.x_mm + u, h.y_mm + v) for u, v in pts]
 
 
+#: DSTV profile codes for the sections written as profiles here.
+_DSTV = {"L": "L", "SHS": "M", "RHS": "M", "KW": "M", "KK": "M", "CHS": "RO", "FLAT": "B", "BAR": "RU"}
+
+
+def _header(out_status: list[str], notes: list[str]) -> list[str]:
+    """Status lines, then what in this file is not proven. A file with any
+    such line is never marked approved, whatever the release state says."""
+    lines = list(out_status or [])
+    rel = next((i for i, x in enumerate(lines) if x.startswith("release ")), None)
+    if rel is None:
+        lines.append("release NOT APPROVED FOR NC, do not cut from this file")
+    elif notes and "NOT APPROVED" not in lines[rel]:
+        lines[rel] = (lines[rel].replace("APPROVED_FOR_NC", "HELD")
+                      + " - NOT APPROVED FOR NC, do not cut from this file (geometry not proven)")
+    lines += [f"  geometry: {n}" for n in notes]
+    return [f"** {x}" for x in lines]
+
+
 def write_nc1(part: Part, path: str | Path, *, order: str, drawing: str, phase: str = "1",
               status_lines: list[str] | None = None) -> Path:
-    """One part, one file. Refuses rather than writing a guess."""
-    if part.profile and part.profile.dstv_code == "B":
+    """One part, one complete file, every time.
+
+    What the drawing does not prove is written as the best the reading has -
+    the bill's size, a traced outline, the holes that have a position - and
+    said in the header, under the not-released status, line by line. Only a
+    part with no section or length at all, or a bought-in fastener, gets none.
+    """
+    pr = part.profile
+    if part.part_type == "UNKNOWN" and pr and pr.family == "NUT":
+        raise ValueError(f"{part.part_mark}: a bought-in fastener; nothing to cut")
+    if pr and pr.dstv_code == "B" and pr.family in ("U", "L") and pr.ifc_profile_class in (
+            "IfcUShapeProfileDef", "IfcLShapeProfileDef"):
+        return _write_folded(part, path, order=order, drawing=drawing, phase=phase, status_lines=status_lines)
+    if pr and pr.dstv_code == "B":
         return _write_plate(part, path, order=order, drawing=drawing, phase=phase,
                             status_lines=status_lines)
-    pr = part.profile
-    if not (pr and pr.resolved and pr.dstv_code and part.manufacturing_length_mm):
+    if not (pr and pr.resolved and part.manufacturing_length_mm):
         raise ValueError(f"{part.part_mark}: section or length not resolved; no NC1 written")
-    if pr.dstv_code not in ("I", "U"):
-        raise ValueError(f"{part.part_mark}: NC1 for {pr.dstv_code} sections ({pr.designation}) "
-                         "is not written yet")
+    notes: list[str] = []
+    code = pr.dstv_code if pr.dstv_code in ("I", "U") else _DSTV.get((pr.family or "").upper())
+    if code is None:
+        code = "SO"
+        notes.append(f"{pr.designation}: no DSTV section code for this family; written as a special section")
     located = [h for h in part.features.holes
                if h.x_mm is not None and h.y_mm is not None and h.diameter_mm]
     if len(located) != len(part.features.holes):
-        raise ValueError(f"{part.part_mark}: a hole has no position; no NC1 written")
+        notes.append(f"{len(part.features.holes) - len(located)} of {len(part.features.holes)} holes have no "
+                     "position and are left out")
+    if part.placement_status in ("LAID_OUT", "NOT_PLACED"):
+        notes.append("where the part goes on the assembly was not read")
+    if code not in ("I", "U"):
+        notes.append("end cuts and holes on this section are not read from the drawing")
 
+    web = top = bot = None
+    if code in ("I", "U"):
+        try:
+            web = web_outline(part)
+            top = flange_outline(part, "TOP")
+            bot = flange_outline(part, "BOTTOM")
+        except NotImplementedError as e:
+            notes.append(f"outer contours not written ({e}); the member is cut square")
+            web = top = bot = None
+    t_ = pr.thickness_mm or pr.web_thickness_mm or 0.0
     out: list[str] = []
-    out += [f"** {s}" for s in (status_lines or [])]
+    out += _header(status_lines, notes)
     out.append("ST")
     out.append(f"** {part.part_mark} {pr.designation} {part.material.grade if part.material else ''}")
     out += [f"  {order}", f"  {drawing}", f"  {phase}", f"  {part.part_mark}",
             f"  {part.material.grade if part.material else ''}",
-            f"  {part.quantity_in_project or 1}", f"  {pr.designation}", f"  {pr.dstv_code}"]
-    for v in (part.manufacturing_length_mm, pr.depth_mm, pr.width_mm,
-              pr.flange_thickness_mm, pr.web_thickness_mm, pr.fillet_radius_mm or 0.0,
-              pr.mass_per_m or 0.0, _paint_area_m2_per_m(part), *_header_cuts(part)):
-        out.append(f"  {v:.3f}")
+            f"  {part.quantity_in_project or 1}", f"  {pr.designation}", f"  {code}"]
+    if code in ("I", "U"):
+        head = (part.manufacturing_length_mm, pr.depth_mm, pr.width_mm, pr.flange_thickness_mm,
+                pr.web_thickness_mm, pr.fillet_radius_mm or 0.0, pr.mass_per_m or 0.0,
+                _paint_area_m2_per_m(part), *_header_cuts(part))
+    else:
+        d_ = pr.depth_mm or pr.width_mm or 0.0
+        w_ = pr.width_mm or pr.depth_mm or 0.0
+        head = (part.manufacturing_length_mm, d_, w_, t_, t_, pr.fillet_radius_mm or 0.0,
+                pr.mass_per_m or 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+    for v in head:
+        out.append(f"  {(v or 0.0):.3f}")
     out += ["  -", "  -", "  -", "  -"]       # text info lines
 
-    web = web_outline(part)
-    top = flange_outline(part, "TOP")
-    bot = flange_outline(part, "BOTTOM")
-    for face, pts in (("v", web), ("o", top), ("u", bot)):
-        if not pts:
-            continue
-        out.append("AK")
-        for i, (x, y) in enumerate(pts):
-            lead = f"  {face}" if i == 0 else "   "
-            out.append(f"{lead}{_n(x)}{_n(y)}{_n(0.0)}")
+    if code in ("I", "U"):
+        for face, pts in (("v", web), ("o", top), ("u", bot)):
+            if not pts:
+                continue
+            out.append("AK")
+            for i, (x, y) in enumerate(pts):
+                lead = f"  {face}" if i == 0 else "   "
+                out.append(f"{lead}{_n(x)}{_n(y)}{_n(0.0)}")
 
     if located:
         out.append("BO")
         for h in sorted(located, key=lambda h: (h.face or "v", h.x_mm, h.y_mm)):
             out.append(f"  {(h.face or 'v')}{_n(h.x_mm)}{_n(h.y_mm)}{_n(h.diameter_mm)}{_n(0.0)}")
+    out.append("EN")
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(out) + "\n", encoding="ascii")
+    return path
+
+
+def _write_folded(part: Part, path, *, order, drawing, phase, status_lines) -> Path:
+    """A folded plate is cut flat: its blank is the legs laid end to end, the
+    height across. Bend allowance is not applied, and the header says so."""
+    pr = part.profile
+    t = pr.thickness_mm or pr.web_thickness_mm or part.thickness_mm or 0.0
+    if pr.ifc_profile_class == "IfcUShapeProfileDef":
+        legs = [pr.width_mm, pr.depth_mm, pr.width_mm]
+    else:
+        legs = [pr.width_mm, pr.depth_mm]
+    blank = sum(legs) - (len(legs) - 1) * t
+    H = part.manufacturing_length_mm or 0.0
+    notes = [f"flat blank of a plate folded {len(legs) - 1} times: legs {' + '.join(f'{v:g}' for v in legs)} "
+             f"outside, less {len(legs) - 1} x {t:g} at the bends = {blank:g}; bend allowance and radius "
+             "not applied",
+             "fold lines, holes and the shape of its edges are not read from the drawing"]
+    if part.placement_status in ("LAID_OUT", "NOT_PLACED"):
+        notes.append("where the part goes on the assembly was not read")
+    grade = part.material.grade if part.material else ""
+    out = _header(status_lines, notes)
+    out.append("ST")
+    out.append(f"** {part.part_mark} {pr.designation} {grade}")
+    out += [f"  {order}", f"  {drawing}", f"  {phase}", f"  {part.part_mark}", f"  {grade}",
+            f"  {part.quantity_in_project or part.quantity_per_assembly or 1}",
+            f"  {pr.designation}", "  B"]
+    mass = round(t * H * 7850e-9 * 1000, 3)
+    for v in (blank, H, t, t, t, 0.0, mass, round(2 * H / 1000, 3), 0.0, 0.0, 0.0, 0.0):
+        out.append(f"  {v:.3f}")
+    out += ["  -", "  -", "  -", "  -"]
+    out.append("AK")
+    for i, (x, y) in enumerate([(0.0, 0.0), (blank, 0.0), (blank, H), (0.0, H), (0.0, 0.0)]):
+        out.append(("  v" if i == 0 else "   ") + f"{_n(x)}{_n(y)}{_n(0.0)}")
     out.append("EN")
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -279,20 +368,29 @@ def status_lines(part: Part, source: str, revision: str | None, status: str) -> 
 def _write_plate(part: Part, path, *, order, drawing, phase, status_lines) -> Path:
     pr = part.profile
     outer = next((c for c in part.features.contours if c.is_outer), None)
-    if outer is None or not part.manufacturing_length_mm or not part.width_mm or not part.thickness_mm:
-        raise ValueError(f"{part.part_mark}: plate outline or size not resolved; no NC1 written")
-    if outer.status.endswith("DRAWN_ONLY"):
-        raise ValueError(f"{part.part_mark}: its outline and cut-outs are traced off the drawing, not "
-                         "dimensioned; no NC1 written")
-    if outer.status.endswith("FEATURES_NOT_READ"):
-        raise ValueError(f"{part.part_mark}: only the bill's size is known - its holes, chamfers and "
-                         "cuts are not read; no NC1 written")
-    holes = part.features.holes
-    if any(h.x_mm is None or h.y_mm is None or not h.diameter_mm for h in holes):
-        raise ValueError(f"{part.part_mark}: a hole has no position; no NC1 written")
+    if not part.manufacturing_length_mm or not part.width_mm or not part.thickness_mm:
+        raise ValueError(f"{part.part_mark}: plate size not resolved; no NC1 written")
     L, W, t = part.manufacturing_length_mm, part.width_mm, part.thickness_mm
+    notes: list[str] = []
+    if outer is None:
+        from .fabrication_schema import Contour
+        outer = Contour(contour_id=f"{part.part_mark}-OUTER", points=[(0.0, 0.0), (L, 0.0), (L, W), (0.0, W)],
+                        is_outer=True, closed=True, simple=True, status="FROM_BILL_SIZE_FEATURES_NOT_READ")
+    if outer.status.endswith("DRAWN_ONLY"):
+        notes.append("outline and cut-outs traced off the drawing, not dimensioned")
+    if outer.status.endswith("FEATURES_NOT_READ"):
+        notes.append("outline is the bill's size only; holes, chamfers and cuts are not read")
+    all_holes = part.features.holes
+    holes = [h for h in all_holes if h.x_mm is not None and h.y_mm is not None and h.diameter_mm]
+    if len(holes) != len(all_holes):
+        notes.append(f"{len(all_holes) - len(holes)} of {len(all_holes)} holes have no position and are left out")
+    if any(getattr(h, "coordinate_status", "") == "DRAWN_ONLY" for h in holes):
+        notes.append("hole positions measured off the drawing, not dimensioned")
+    if part.placement_status in ("LAID_OUT", "NOT_PLACED"):
+        notes.append("where the part goes on the assembly was not read")
+    inner = [c for c in part.features.contours if not c.is_outer and c.points]
     grade = part.material.grade if part.material else ""
-    out = [f"** {s}" for s in (status_lines or [])]
+    out = _header(status_lines, notes)
     out.append("ST")
     out.append(f"** {part.part_mark} {pr.designation} {grade}")
     out += [f"  {order}", f"  {drawing}", f"  {phase}", f"  {part.part_mark}", f"  {grade}",
@@ -306,6 +404,11 @@ def _write_plate(part: Part, path, *, order, drawing, phase, status_lines) -> Pa
     pts = list(outer.points) + [outer.points[0]]
     for i, (x, y) in enumerate(pts):
         out.append(("  v" if i == 0 else "   ") + f"{_n(x)}{_n(y)}{_n(0.0)}")
+    for c in inner:
+        out.append("IK")
+        pts_ = list(c.points) + [c.points[0]]
+        for i, (x, y) in enumerate(pts_):
+            out.append(("  v" if i == 0 else "   ") + f"{_n(x)}{_n(y)}{_n(0.0)}")
     rounds = [h for h in holes if h.kind != "SLOT"]
     slots = [h for h in holes if h.kind == "SLOT"]
     if rounds:

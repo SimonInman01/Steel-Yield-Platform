@@ -1186,6 +1186,17 @@ def to_project(sheet: dict, report: dict) -> FabricationProject:
             part.instance_axes = [(tuple(pl["axis"]), tuple(pl["ref"])) for pl in insts]
             part.placement_status = ("VALIDATED" if all(pl["proved_by"] for pl in insts)
                                      else "DRAWN_ONLY")
+            # pieces of this mark the views give no place: beside the assembly
+            extra = int(p["qty"]) - len(insts)
+            if extra > 0:
+                half = max(part.width_mm or 0.0, part.manufacturing_length_mm or 0.0) / 2
+                far = max((pl2.get("y") or (0, 0))[1] for pl2 in report["placed"]) + 300.0 + half
+                part.instance_notes = [""] * len(insts)
+                for k in range(extra):
+                    x0 = insts[0]["loc"]
+                    part.instance_placements.append((x0[0], round(far + k * 1100.0, 2), 0.0))
+                    part.instance_axes.append((tuple(insts[0]["axis"]), tuple(insts[0]["ref"])))
+                    part.instance_notes.append(LAID_OUT)
         if not insts:
             part.placement_status = "NOT_PLACED"
         parts.append(part)
