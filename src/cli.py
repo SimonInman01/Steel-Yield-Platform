@@ -154,6 +154,7 @@ def convert(pdf: Path, out_dir: Path, schema: str = "IFC2X3", page: int = 0,
     from .mech_sheet import build as build_mech, is_mech_sheet
 
     mech = notation is None and is_mech_sheet(pdf)
+    us_handled = False
     if mech:
         # Weldment sheets have their own reader; their welds are read from the
         # ISO callouts, not generated from part contact, so the weld stage
@@ -161,9 +162,30 @@ def convert(pdf: Path, out_dir: Path, schema: str = "IFC2X3", page: int = 0,
         project, diag = build_mech(pdf)
         skip_welds = True
     else:
-        project, diag = run(pdf, schema=schema, page=page,
-                            notation_profile=notation,
-                            notation_words=store.notation_words(pdf.stem))
+        if notation is None and page == 0:
+            try:
+                import pymupdf as _pm
+                from . import us_beam_sheet as _ubs, us_column_sheet as _ucs
+                _pg = _pm.open(str(pdf))[0]
+                _bom = _ubs.bill_of_material(_pg)
+                _rows = _bom.get("rows") or []
+                if _bom.get("found") and _rows and any(
+                    re.match(r"^W\d+X\d+", (r.get("description") or "").replace(" ", "").upper())
+                    for r in _rows
+                ):
+                    _plates = [r for r in _rows if r.get("mark") and _ucs.plate_size(
+                        r.get("description") or "", r.get("length") or "")]
+                    _mod = _ucs if _plates else _ubs
+                    project, _rep, _sh = _mod.bundle(pdf)
+                    diag = {"us_sheet": _rep, "us_kind": "ASSEMBLY" if _plates else "MEMBER"}
+                    skip_welds = True
+                    us_handled = True
+            except Exception:
+                us_handled = False
+        if not us_handled:
+            project, diag = run(pdf, schema=schema, page=page,
+                                notation_profile=notation,
+                                notation_words=store.notation_words(pdf.stem))
 
     _prov, _doc = intake(pdf, page_index=page)
     idx_for_symbols = extract(_doc[page])
@@ -1773,9 +1795,15 @@ def main(argv: list[str] | None = None) -> int:
     wr = result["diag"].get("weld_rules")
     if wr:
         for mark, r in wr.items():
-            rules = ", ".join(f"{k}:{v}" for k, v in sorted(r["by_rule"].items()))
-            print(f"Welds (rules)   : {mark} -> {r['welds']} welds, "
-                  f"{r['total_length_mm']:.0f} mm at leg {r['leg_mm']:g} ({rules})")
+            if not isinstance(r, dict):
+                continue
+            by_rule = r.get("by_rule") or {}
+            rules = ", ".join(f"{k}:{v}" for k, v in sorted(by_rule.items())) or r.get("source", "")
+            leg = r.get("leg_mm")
+            leg_str = f" at leg {leg:g}" if isinstance(leg, (int, float)) else ""
+            tot_len = float(r.get("total_length_mm") or 0.0)
+            print(f"Welds (rules)   : {mark} -> {r.get('welds', 0)} welds, "
+                  f"{tot_len:.0f} mm{leg_str} ({rules})")
     audit = result["diag"].get("nc1_audit")
     if audit:
         print(f"NC1 audit       : {audit['summary']['parts_audited']} parts, "

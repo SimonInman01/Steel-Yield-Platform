@@ -124,14 +124,59 @@ def _rows_by_y(texts: list[TextObj], tol: float = 6.0) -> list[list[TextObj]]:
     return out
 
 
+def _rotate_texts_90(texts: list[TextObj]) -> list[TextObj]:
+    out: list[TextObj] = []
+    for t in texts:
+        out.append(TextObj(
+            id=t.id, text=t.text,
+            x0=t.y0, y0=-t.x1, x1=t.y1, y1=-t.x0,
+            size=t.size, font=t.font, dir=(1.0, 0.0),
+        ))
+    return out
+
+
+def _rotate_texts_90(texts: list[TextObj]) -> list[TextObj]:
+    out: list[TextObj] = []
+    for t in texts:
+        out.append(TextObj(
+            id=t.id, text=t.text,
+            x0=t.y0, y0=-t.x1, x1=t.y1, y1=-t.x0,
+            size=t.size, font=t.font, dir=(1.0, 0.0),
+        ))
+    return out
+
+
 def extract_schedule(idx: SourceIndex, region: tuple[float, float, float, float] | None = None) -> Schedule:
+    all_texts = idx.texts if region is None else idx.texts_in(*region)
+    sched = _extract_schedule_from_texts([t for t in all_texts if not t.vertical])
+    if not sched.found:
+        v_texts = [t for t in all_texts if t.vertical]
+        if len(v_texts) >= 6:
+            v_sched = _extract_schedule_from_texts(_rotate_texts_90(v_texts))
+            if v_sched.found:
+                return v_sched
+    return sched
+
+
+def _extract_schedule_from_texts(texts: list[TextObj]) -> Schedule:
+    all_texts = idx.texts if region is None else idx.texts_in(*region)
+    sched = _extract_schedule_from_texts([t for t in all_texts if not t.vertical])
+    if not sched.found:
+        v_texts = [t for t in all_texts if t.vertical]
+        if len(v_texts) >= 6:
+            v_sched = _extract_schedule_from_texts(_rotate_texts_90(v_texts))
+            if v_sched.found:
+                return v_sched
+    return sched
+
+
+def _extract_schedule_from_texts(texts: list[TextObj]) -> Schedule:
     """Locate the cutting list by its header signature.
 
     Searched over the whole sheet by default: a header row carrying three or more
     known column names is a strong, self-validating signature, and unlike a
     geometric band it still works when a section view overlaps the title block.
     """
-    texts = [t for t in (idx.texts if region is None else idx.texts_in(*region)) if not t.vertical]
     rows = _rows_by_y(texts)
 
     # A heading does not have to sit on one line. The ACY9 bill of material
@@ -165,6 +210,11 @@ def extract_schedule(idx: SourceIndex, region: tuple[float, float, float, float]
                         repeats.append(t)
                     continue
                 if col not in hits:
+                    hits[col] = t
+                elif hits[col].text.rstrip().endswith(":") and not t.text.rstrip().endswith(":"):
+                    # "Aantal: 2" over a MERKENPOSLIJST is a label with its value; the
+                    # table's own "Aantal" below it is the column.
+                    repeats.append(hits[col])
                     hits[col] = t
                 else:
                     repeats.append(t)
@@ -249,7 +299,11 @@ def extract_schedule(idx: SourceIndex, region: tuple[float, float, float, float]
     for row in rows:
         if row[0].cy <= sched.header_y + 1.0:
             continue
-        joined = _norm(" ".join(t.text for t in row))
+        # Only what stands in the table's columns can make a totals line. The VSC
+        # sheets print a "Totaaltijd:" sign-off stamp far to the left on the same
+        # line as the MERKENPOSLIJST's only row; read as the totals, it ended the
+        # table before its one part was taken.
+        joined = _norm(" ".join(t.text for t in row if assign(t)))
         srow = ScheduleRow(y=row[0].cy)
         for t in row:
             col = assign(t)

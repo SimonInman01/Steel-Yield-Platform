@@ -262,7 +262,10 @@ def write_report(project: FabricationProject, diag: dict, ifc_check: dict,
         a(f"{c.description}")
         a("")
         for cand in c.candidates:
-            a(f"- **{cand['authority']}**: `{cand['value']}` ({cand.get('source')})")
+            if "authority" in cand and "value" in cand:
+                a(f"- **{cand['authority']}**: `{cand['value']}` ({cand.get('source')})")
+            else:                       # readers that record other fields (the US sheets): show them all
+                a("- " + ", ".join(f"{k}: `{v}`" for k, v in cand.items()))
         a("")
         a(f"Rule applied: `{c.rule_applied}`")
         if c.resolved_value is not None:
@@ -756,7 +759,7 @@ def reconcile_features(project, path: str | Path) -> dict:
                            if (p.Name or "").startswith("Pset_FabricationCornerCut")),
         "welds": len(f.by_type("IfcFastener")),
         "part_instances": (len(f.by_type("IfcBeam")) + len(f.by_type("IfcPlate"))
-                           + len(f.by_type("IfcMember"))),
+                           + len(f.by_type("IfcMember")) + len(f.by_type("IfcColumn"))),
     }
 
     rows, errors = [], []
