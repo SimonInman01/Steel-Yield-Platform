@@ -131,10 +131,10 @@ connection nuts are drawn at their ISO 4032 size.
 | An angle drawn at 45° in its end section | 012-5965 | `voortman_sheet.angle_section` |
 | Plan, front and end view | 012-6730 | `voortman_views.solve`: boxes where two views agree, completed from hidden (dashed) or single drawn edges; angles from the plan's long edges |
 | A frame of profiled plates of one thickness (plan, front, end view, view from below) | 012-6873, 012-6741 | `voortman_frames.solve`: every plate as its edge-on band in two views (bands run through plates they cross; open ends run on hidden), or a face-on shape plus a band or tab; hidden end plates hung from the tab through the plate above them; one arrangement chosen for all plates at once, scored by the drawing it explains less the visible edges it predicts that are not drawn; profiles traced from the face-on view, nearest plate first |
+| An open box of two folded U walls on angle feet | 012-6566 | `voortman_box.solve`: walls from the plan's thickness bands and the front's height, angles end-on in plan (posts) and from below (feet), base plate outline, cross plates as angled bands, doublers outside the walls; heights nothing shows (base, posts, cross plates, the second base-size plate closing the top as sheet 2 draws it) inferred and noted |
 | A base plate built up over Step 1..n sheets | 012-6325, 012-6316 | `voortman_plates.solve`: view scale from the base plate's drawn size, outline traced, cut-outs seen from both faces, parts on the face their step is drawn from, balloons for same-sized parts, step ordinates checked |
 
 Positions from these readers are measured off the drawing and checked against
 the printed figures; anything traced (base-plate outlines, holes) is held from
 NC as drawn, not dimensioned. Still laid out, not placed: 5871, 6638 (a plate
-the plan view does not show), 6315, 6566 (folded plates; 6566's lid height is
-not given). A spot-welded nut (6873, 6741) is laid out beside its placed frame.
+the plan view does not show), 6315 (folded plates). A spot-welded nut (6873, 6741) is laid out beside its placed frame.

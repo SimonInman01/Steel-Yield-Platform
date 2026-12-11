@@ -151,3 +151,24 @@ def test_hidden_end_plates_hang_from_their_tabs():
     assert [round(v) for v in box[5]["x"]] == [650, 660] and [round(v) for v in box[5]["z"]] == [216, 408]
     assert [round(v) for v in box[6]["x"]] == [380, 390] and round(box[6]["z"][1]) == 408
     assert [round(v, 1) for v in box[10]["z"]][0] == 295.5            # tab in plate 11's slot
+
+
+def test_open_box_of_folded_walls():
+    """012-6566: base on four angle feet, two plates folded into U's for the
+    walls, corner posts, a cross support and four lifting-eye doublers."""
+    sh, r = run("012-6566.pdf")
+    assert not r["refused"]
+    assert r["scale"]["ratio"] == "1:20"                 # the title block says 1:10
+    assert len(r["placed"]) == sum(p["qty"] for p in sh["parts"]) == 19
+    assert r["folded"][1]["shape"] == "U"
+    by = {}
+    for pl in r["placed"]:
+        by.setdefault(pl["no"], []).append(pl)
+    walls = by[1]
+    assert sorted(round(w["y"][0]) for w in walls) == [0, 500] and all(round(w["z"][1]) == 585 for w in walls)
+    assert all(round(f["z"][0]) == 0 and round(f["z"][1]) == 120 for f in by[5])          # feet
+    base = min(by[2], key=lambda p: p["z"][0])
+    assert round(base["z"][0]) == 120 and [round(v) for v in base["x"]] == [12, 1488]
+    assert len(by[7]) == 2 and len(by[6]) == 1                                        # cross support
+    assert all(round(d["z"][1]) == 585 for d in by[4])                                  # doublers at the top
+    assert any("inferred" in n for n in r["notes"])

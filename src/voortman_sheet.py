@@ -537,6 +537,11 @@ def solve(sheet: dict) -> dict:
         if three and three["placed"]:
             three["notes"] = report["notes"][:1] + three["notes"]
             return three
+    from . import voortman_box
+    box = voortman_box.solve(sheet)
+    if box and box["placed"]:
+        box["notes"] = report["notes"][:1] + box["notes"]
+        return box
     from . import voortman_plates
     steps = voortman_plates.solve(sheet["pdf"], sheet["parts"], sheet["scale"], sheet["box"])
     if steps is None:
@@ -1130,6 +1135,21 @@ def to_project(sheet: dict, report: dict) -> FabricationProject:
                               evidence=SourceEvidence(extraction_method="SCHEDULE_TABLE", raw_value=p["description"]))
             part = Part(part_type="SECONDARY_MEMBER", ifc_class="IfcMember", profile=prof,
                         manufacturing_length_mm=p["L"], **common)
+        elif p["kind"] == "FOLDED" and (report.get("folded") or {}).get(p["no"], {}).get("shape") == "U" \
+                and report.get("placed"):
+            # read off the plan: a long side folded up into two half ends
+            fu = report["folded"][p["no"]]
+            prof = ProfileDef(designation=f"U {_fmt(fu['base'])}x{_fmt(fu['flange'])}x{_fmt(fu['t'])} folded",
+                              raw_text=p["description"], family="U", ifc_profile_class="IfcUShapeProfileDef",
+                              dstv_code="B", resolved=True, depth_mm=fu["base"], width_mm=fu["flange"],
+                              web_thickness_mm=fu["t"], flange_thickness_mm=fu["t"], thickness_mm=fu["t"],
+                              evidence=SourceEvidence(extraction_method="SCHEDULE_TABLE", raw_value=p["description"]))
+            part = Part(part_type="SECONDARY_MEMBER", ifc_class="IfcPlate", profile=prof, thickness_mm=fu["t"],
+                        manufacturing_length_mm=fu["height"], **common)
+            part.validation_messages.append(
+                "FOLD_SHAPE_FROM_PLAN: two folds, a long side and two half ends, read from the plan view; "
+                "the bend radius and the cut-down top edge are not modelled")
+            part.nc_block_reasons = sorted(set(part.nc_block_reasons) | {"FOLDED_PLATE_NO_NC"})
         elif p["kind"] == "FOLDED":
             # The bill gives a folded plate's sizes and its thickness, never its
             # bends. Drawn as one 90 degree bend - the longest figure its length,

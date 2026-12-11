@@ -34,6 +34,7 @@ MODULES = {
     "src.voortman_plates": ("src/voortman_plates.py", False),
     "src.voortman_views": ("src/voortman_views.py", False),
     "src.voortman_frames": ("src/voortman_frames.py", False),
+    "src.voortman_box": ("src/voortman_box.py", False),
     "src.us_column_sheet": ("src/us_column_sheet.py", False),
     "src.drawing_types": ("src/drawing_types.py", False),
     "src.us_welds": ("src/us_welds.py", False),
