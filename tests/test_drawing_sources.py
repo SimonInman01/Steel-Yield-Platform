@@ -96,3 +96,20 @@ def test_angles_folded_plates_and_nuts_all_get_a_section():
         project, _, _ = v.bundle(VT / name)
         for p in project.sheets[0].assemblies[0].parts:
             assert p.profile and p.profile.designation, (name, p.part_mark)
+
+
+@pytest.mark.skipif(not (VT / "012-5965.pdf").exists(), reason="set VOORTMAN_DIR")
+def test_an_angle_drawn_at_45_degrees_in_its_end_section_is_placed():
+    from src import voortman_sheet as v
+    sh = v.read(VT / "012-5965.pdf")
+    r = v.solve(sh)
+    assert not r["refused"]
+    by = {}
+    for pl in r["placed"]:
+        by.setdefault(pl["no"], []).append(pl)
+    assert [pl["x"] for pl in by[3]] == [(0.0, 3000.0)]
+    assert sorted(round(pl["x"][0]) for pl in by[1]) == [150, 1450, 2750]       # closing plates
+    assert [tuple(round(x) for x in pl["x"]) for pl in by[2]] == [(2860, 3150)] * 2   # straps
+    assert all(pl["proved_by"] for pls in by.values() for pl in pls)
+    # the section's printed 141, 130, 50 and 5 all agree with what was drawn
+    assert {c["printed"] for c in r["checks"] if c["ok"]} >= {141.0, 130.0, 50.0, 5.0}

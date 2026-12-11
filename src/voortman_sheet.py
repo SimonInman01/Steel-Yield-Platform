@@ -295,7 +295,7 @@ class Rect:
         return self.y1 - self.y0
 
 
-def outline_segments(page, box):
+def outline_segments(page, box, parts=None, scale=None):
     """Visible steel: the heaviest solid pen on the sheet, outside the bill
     and title block (``box``: their top-left corner)."""
     pens = Counter()
@@ -311,6 +311,27 @@ def outline_segments(page, box):
                 segs.append((w, dashed, a.x, a.y, b.x, b.y))
                 pens[w] += 1
     heavy = max((w for w, n in pens.items() if n > 20), default=None)
+    if parts and scale:
+        # The visible-steel pen is not the same on every sheet (0.96 on 6345,
+        # 0.72 on 6730 and 5965, where 0.96 draws the frame). The pen that
+        # draws rectangles at the bill's own sizes is the steel; with none,
+        # the heaviest stands.
+        def sizes(p):
+            d = list(p.get("dims") or [])
+            if p.get("kind") == "L":
+                d = [p["t"], p["h"], p["b"], p["L"]]
+            return {tuple(sorted((a, b))) for i, a in enumerate(d) for b in d[i + 1:]}
+        want = set().union(*[sizes(p) for p in parts]) if parts else set()
+        best, score = heavy, 0
+        for w, n in pens.items():
+            if n <= 20:
+                continue
+            rs = rectangles([g for g in segs if g[0] == w and not g[1]])
+            hit = sum(1 for r in rs for a, b in want
+                      if abs(min(r.w, r.h) / scale - a) < 1.0 and abs(max(r.w, r.h) / scale - b) < 1.0)
+            if hit > score:
+                best, score = w, hit
+        heavy = best
     return [s for s in segs if s[0] == heavy and not s[1]], segs
 
 
@@ -510,7 +531,7 @@ def solve(sheet: dict) -> dict:
         report["unplaced"] = [p["no"] for p in parts]
         return report
     report["scale"] = {"pt_per_mm": s, "ratio": sheet["title"]["fields"].get("scale")}
-    heavy, allsegs = outline_segments(page, sheet["box"])
+    heavy, allsegs = outline_segments(page, sheet["box"], parts, s)
     breaks = find_breaks(heavy)
     if breaks:
         report["notes"].append(f"{len(breaks)} view break(s) at page x " + ", ".join(f"{b:.1f}" for b in breaks))
@@ -602,6 +623,9 @@ def solve(sheet: dict) -> dict:
     # Keep the view with most of the bill in it: one cluster of rectangles.
     placed_rects = [r for v in found.values() for r, _ in v]
     if not placed_rects:
+        alt = angle_section(page, sheet, report, heavy, rects, stations, station_at, s, parts, figs)
+        if alt:
+            return report
         report["unplaced"] = [p["no"] for p in parts]
         report["refused"].append("ASSEMBLY_GEOMETRY_NOT_READ: no view lays the parts out square "
                                  "to the page; parts are listed, not placed")
@@ -689,6 +713,249 @@ def solve(sheet: dict) -> dict:
             "parts are listed, not placed")
         report["unplaced"] = [p["no"] for p in parts]
     return report
+
+
+def _diag(g, s, min_mm=4.0) -> bool:
+    dx, dy = g[4] - g[2], g[5] - g[3]
+    return math.hypot(dx, dy) / s > min_mm and abs(abs(dx) - abs(dy)) < 0.35
+
+
+def angle_section(page, sheet, report, heavy, rects, stations, station_at, s, parts, figs) -> bool:
+    """A weldment built on one angle that an end section draws at 45 degrees.
+
+    012-5965: the angle stands on its heel's diagonal, a plate closes its toes,
+    and two straps lie inside its legs. No part is square to the page in the
+    section, so the plan-view reading finds nothing. Here the section gives the
+    angle's heel and legs, the closing plate and each strap across the member;
+    the front view gives every part's stations from the printed ordinates; and
+    the printed section figures (toe spread, plate length, strap width) are
+    checked against what was drawn. Every bill item must be accounted for, or
+    nothing is placed.
+    """
+    angles = [p for p in parts if p["kind"] == "L"]
+    if len(angles) != 1 or any(p["kind"] not in ("L", "PLATE") for p in parts):
+        return False
+    ang = angles[0]
+    legs = sorted((ang["h"], ang["b"]))
+    diag = [g for g in heavy if _diag(g, s)]
+
+    def ends(g):
+        return (g[2], g[3]), (g[4], g[5])
+
+    def near(a, b, tol=0.6):
+        return abs(a[0] - b[0]) < tol and abs(a[1] - b[1]) < tol
+
+    def length(g):
+        return math.hypot(g[4] - g[2], g[5] - g[3]) / s
+
+    heel = None
+    for i, g1 in enumerate(diag):
+        for g2 in diag[i + 1:]:
+            e1, e2 = ends(g1), ends(g2)
+            for i1 in (0, 1):
+                for i2 in (0, 1):
+                    p1, p2 = e1[i1], e2[i2]
+                    if not near(p1, p2):
+                        continue
+                    if not all(abs(a - b) < 1.5 for a, b in zip(sorted((length(g1), length(g2))), legs)):
+                        continue
+                    q1, q2 = e1[1 - i1], e2[1 - i2]
+                    v1 = ((q1[0] - p1[0]), (q1[1] - p1[1]))
+                    v2 = ((q2[0] - p2[0]), (q2[1] - p2[1]))
+                    if abs(v1[0] * v2[0] + v1[1] * v2[1]) > 0.05 * math.hypot(*v1) * math.hypot(*v2):
+                        continue
+                    heel = (p1, q1, q2, length(g1), length(g2))
+    if heel is None:
+        return False
+    H, T1, T2, l1, l2 = heel
+    u1 = ((T1[0] - H[0]) / (l1 * s), (T1[1] - H[1]) / (l1 * s))
+    u2 = ((T2[0] - H[0]) / (l2 * s), (T2[1] - H[1]) / (l2 * s))
+    d = (u1[0] + u2[0], u1[1] + u2[1])
+    dn = math.hypot(*d)
+    d = (d[0] / dn, d[1] / dn)                       # heel -> opening
+    Yh = (-d[0], -d[1])                              # opening -> heel
+    Zh = (Yh[1], -Yh[0]) if abs(Yh[0]) >= abs(Yh[1]) else (-Yh[1], Yh[0])
+    if Zh[1] > 0 and abs(Yh[0]) >= abs(Yh[1]):
+        Zh = (-Zh[0], -Zh[1])                        # Z up the page
+    across = (u1[0] - u2[0], u1[1] - u2[1])
+    an = math.hypot(*across)
+    across = (across[0] / an, across[1] / an)
+    toe_d = ((T1[0] - H[0]) * d[0] + (T1[1] - H[1]) * d[1])
+
+    # The closing plate: two segments across the opening, beyond the toes.
+    plates = [p for p in parts if p["kind"] == "PLATE"]
+    par = [g for g in heavy if not _diag(g, s, 0) and
+           abs(((g[4] - g[2]) * d[0] + (g[5] - g[3]) * d[1])) < 0.3 and length(g) > 20]
+    close = None
+    for p in plates:
+        t_, w_, L_ = p["dims"]
+        # Keyed on the far face, which is drawn whole; the face the toes bear
+        # on is broken where they meet it.
+        for g in par:
+            dist = (g[2] - H[0]) * d[0] + (g[3] - H[1]) * d[1]
+            if not (toe_d - 2 + t_ * s < dist < toe_d + (t_ + 12) * s):
+                continue
+            seg_len = length(g)
+            if not any(abs(seg_len - v) < 1.0 for v in (w_, L_)):
+                continue
+            nearer = [h for h in par if length(h) > 0.3 * seg_len and
+                      abs(dist - ((h[2] - H[0]) * d[0] + (h[3] - H[1]) * d[1]) - t_ * s) < 0.6]
+            if nearer:
+                close = (p, max(nearer, key=length), g, seg_len)
+                break
+        if close:
+            break
+    if close is None:
+        return False
+    cp, near_face, far_face, cp_len = close
+    fa, fb = ends(far_face)
+    O = min((fa, fb), key=lambda q: q[0] * Zh[0] + q[1] * Zh[1])
+
+    def YZ(pt):
+        v = (pt[0] - O[0], pt[1] - O[1])
+        return ((v[0] * Yh[0] + v[1] * Yh[1]) / s, (v[0] * Zh[0] + v[1] * Zh[1]) / s)
+
+    def dirYZ(u):
+        return (u[0] * Yh[0] + u[1] * Yh[1], u[0] * Zh[0] + u[1] * Zh[1])
+
+    # Straps: pairs of parallel diagonals a bill plate's width long and its
+    # thickness apart, lying along a leg.
+    straps = []
+    used = set()
+    for p in plates:
+        if p is cp:
+            continue
+        t_, w_, L_ = p["dims"]
+        cand = [g for g in diag if abs(length(g) - w_) < 1.0]
+        for i, g1 in enumerate(cand):
+            for g2 in cand[i + 1:]:
+                if id(g1) in used or id(g2) in used:
+                    continue
+                v = ((g1[4] - g1[2]) / (length(g1) * s), (g1[5] - g1[3]) / (length(g1) * s))
+                w2 = ((g2[4] - g2[2]), (g2[5] - g2[3]))
+                if abs(v[0] * w2[1] - v[1] * w2[0]) > 0.3:
+                    continue
+                off = ((g2[2] - g1[2]) * -v[1] + (g2[3] - g1[3]) * v[0]) / s
+                if abs(abs(off) - t_) > 0.6:
+                    continue
+                pts = list(ends(g1)) + list(ends(g2))
+                cx = sum(q[0] for q in pts) / 4
+                cy = sum(q[1] for q in pts) / 4
+                straps.append((p, (cx, cy), v))
+                used |= {id(g1), id(g2)}
+    # Front view: the same page heights as the section (third-angle, in line).
+    cp_t, cp_w, cp_L = cp["dims"]
+    other = cp_w if abs(cp_len - cp_L) < 1.0 else cp_L
+    front_cp = [r for r in rects if abs(r.w / s - other) < 1.0 and abs(r.h / s - cp_len) < 1.0]
+    if len(front_cp) != cp["qty"]:
+        return False
+    placed = []
+
+    def proof(px):
+        hit = [st for st in stations if abs(st[0] - px) < 0.8]
+        return f"{hit[0][2]} at x {hit[0][1]:g}" if hit else None
+
+    # the angle: from the datum to its bill length, checked at its drawn end
+    hy, hz = YZ(H)
+    g1, g2 = dirYZ(u1), dirYZ(u2)
+    # profile x along one leg, y along the other, with x cross y along +X
+    if abs((-g1[1]) - g2[0]) < 0.05 and abs(g1[0] - g2[1]) < 0.05:
+        uA, uB, W, D = g1, g2, l1, l2
+    else:
+        uA, uB, W, D = g2, g1, l2, l1
+    toe_spread = math.dist(T1, T2) / s
+    # its drawn end: where the front view's outline along the toes stops
+    sec_x0 = min(H[0], T1[0], T2[0], O[0]) - 5
+    rims = [g for g in heavy if abs(g[3] - g[5]) < 0.1 and max(g[2], g[4]) < sec_x0
+            and any(abs(g[3] - q[1]) < 0.8 for q in (T1, T2)) and length(g) > 20]
+    x_end = None
+    if rims:
+        px = max(max(g[2], g[4]) for g in rims)
+        x_end = station_at(px)
+    proofs = [p_ for p_ in (proof(min((st[0] for st in stations if st[1] == 0), default=-1)),) if p_]
+    if x_end is not None and abs(x_end - ang["L"]) < 1.5:
+        proofs.append(f"drawn end at x {x_end:.1f} agrees with L={ang['L']:g}")
+    elif x_end is not None:
+        report["refused"].append(f"PLACEMENT: the angle is drawn {x_end:.1f} long against L={ang['L']:g} in the bill")
+        return False
+    # The toes are drawn rounded, so the drawn heel sits the rounding short of
+    # where square toes bearing on the plate put it. Within a few mm, set the
+    # toes on the plate face and say so; further out, the drawing is believed.
+    tk = ang["t"]
+    inner_y = min(hy + l1 * g1[0], hy + l2 * g2[0]) - tk / math.sqrt(2) * abs(d[0] * Yh[0] + d[1] * Yh[1])
+    clash = cp_t - inner_y
+    shift = 0.0
+    if 0 < clash < 3.0:
+        shift = clash
+        hy += clash
+        report["notes"].append(f"angle toes set on the closing plate's face ({clash:.1f} mm from the drawn, "
+                               "rounded tips)")
+    placed.append({"no": ang["no"], "role": "member", "x": (0.0, ang["L"]),
+                   "y": (round(min(hy, hy + l1 * g1[0], hy + l2 * g2[0]), 1), round(hy, 1)),
+                   "loc": (0.0, round(hy + W / 2 * uA[0] + D / 2 * uB[0], 2),
+                           round(hz + W / 2 * uA[1] + D / 2 * uB[1], 2)),
+                   "axis": (1.0, 0.0, 0.0), "ref": (0.0, uA[0], uA[1]),
+                   "match": "section", "proved_by": proofs})
+    # the closing plate, one per front-view rectangle
+    zc = sum(YZ(q)[1] for q in ends(far_face)) / 2
+    for r in front_cp:
+        x0, x1 = station_at(r.x0), station_at(r.x1)
+        if x0 is None or x1 is None:
+            return False
+        pr = [p_ for p_ in (proof(r.x0), proof(r.x1)) if p_]
+        placed.append({"no": cp["no"], "role": "plate", "x": (round(x0, 1), round(x1, 1)),
+                       "y": (0.0, cp_t), "loc": (round((x0 + x1) / 2, 2), 0.0, round(zc, 2)),
+                       "axis": (0.0, 1.0, 0.0), "ref": (1.0, 0.0, 0.0),
+                       "match": "section", "proved_by": pr})
+    # straps: one front-view rectangle each, matched by height
+    for p, c, v in straps:
+        t_, w_, L_ = p["dims"]
+        cy_, cz_ = YZ(c)
+        cy_ += shift                                  # the straps lie on the legs: they move with them
+        uv = dirYZ(v)
+        half = w_ / 2 * abs(uv[1]) + t_ / 2 * abs(uv[0])
+        fr = [r for r in rects if abs(r.w / s - L_) < 1.0
+              and abs((O[1] - (r.y0 + r.y1) / 2) / s * (1 if Zh[1] < 0 else -1) - cz_) < 1.5
+              and abs(r.h / s - 2 * half) < 1.5]
+        if not fr:
+            return False
+        r = fr[0]
+        x0, x1 = station_at(r.x0), station_at(r.x1)
+        if x0 is None or x1 is None:
+            return False
+        n = (-uv[1], uv[0])
+        pr = [p_ for p_ in (proof(r.x0), proof(r.x1)) if p_]
+        placed.append({"no": p["no"], "role": "plate", "x": (round(x0, 1), round(x1, 1)),
+                       "y": (round(cy_ - half, 1), round(cy_ + half, 1)),
+                       "loc": (round((x0 + x1) / 2, 2), round(cy_ - n[0] * t_ / 2, 2), round(cz_ - n[1] * t_ / 2, 2)),
+                       "axis": (0.0, n[0], n[1]), "ref": (0.0, uv[0], uv[1]),
+                       "match": "section", "proved_by": pr})
+    counts = Counter(pl["no"] for pl in placed)
+    missing = [p for p in parts if counts.get(p["no"], 0) != p["qty"]]
+    if missing:
+        report["notes"].append("end section read, but " + ", ".join(
+            f"item {p['no']} found {counts.get(p['no'], 0)} of {p['qty']}" for p in missing))
+        return False
+    # What the section prints, against what was drawn.
+    have = {"toe spread": toe_spread, f"item {cp['no']} length": cp_len}
+    for p, c, v in straps:
+        have[f"item {p['no']} width"] = p["dims"][1]
+        toe = min((T1, T2), key=lambda q: math.dist(q, c))
+        have[f"item {p['no']} from the toe"] = abs((c[0] - toe[0]) * v[0] + (c[1] - toe[1]) * v[1]) / s - p["dims"][1] / 2
+    xs = [q[0] for q in (H, T1, T2, O)]
+    ys = [q[1] for q in (H, T1, T2, O)]
+    box = (min(xs) - 70 * s, min(ys) - 30 * s, max(xs) + 30 * s, max(ys) + 45 * s)
+    for f in figs:
+        if f.reference or not (box[0] < f.bbox[0] < box[2] and box[1] < f.bbox[1] < box[3]):
+            continue
+        hit = [k for k, v_ in have.items() if abs(v_ - f.value) <= 1.0]
+        report["checks"].append({"what": f"section figure {f.text}", "printed": f.value,
+                                 "found": hit[0] if hit else None, "ok": bool(hit)})
+    report["placed"] = placed
+    report["unplaced"] = []
+    report["notes"].append("placed from the end section (angle at 45 degrees) and the front view's stations")
+    report["section"] = {"angle_heel_yz": (round(hy, 1), round(hz, 1)), "toe_spread_mm": round(toe_spread, 1)}
+    return True
 
 
 def section_heights(page, sheet, heavy, s, parts) -> dict:
@@ -849,6 +1116,11 @@ def to_project(sheet: dict, report: dict) -> FabricationProject:
                               resolved=False,
                               evidence=SourceEvidence(extraction_method="SCHEDULE_TABLE", raw_value=p["description"]))
             part = Part(part_type="UNKNOWN", ifc_class="IfcBuildingElementProxy", profile=prof, **common)
+        if insts and all("loc" in pl for pl in insts):
+            part.instance_placements = [tuple(pl["loc"]) for pl in insts]
+            part.instance_axes = [(tuple(pl["axis"]), tuple(pl["ref"])) for pl in insts]
+            part.placement_status = ("VALIDATED" if all(pl["proved_by"] for pl in insts)
+                                     else "DRAWN_ONLY")
         if not insts:
             part.placement_status = "NOT_PLACED"
         parts.append(part)
