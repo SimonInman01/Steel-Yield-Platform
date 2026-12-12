@@ -36,7 +36,7 @@ from pathlib import Path
 
 import pymupdf
 
-from .fabrication_schema import (Assembly, Conflict, Contour, DrawingSheet, FabricationProject,
+from .fabrication_schema import (Assembly, Conflict, Contour, Cope, DrawingSheet, FabricationProject,
                                  Hole, MaterialDef, Part, ProfileDef, Provenance,
                                  ReleaseState, SourceEvidence)
 from .imperial import ImperialError, MM_PER_INCH, parse_inches
@@ -1427,7 +1427,77 @@ def to_project(sheet: dict, report: dict) -> FabricationProject:
         placement_xyz=(0.0, 0.0, 0.0), placement_status="VALIDATED",
         local_datum_convention="BASE_END_CENTRELINE", profile_rotation_deg=0.0,
         end1_condition="SQUARE (base plate)", end2_condition="SQUARE")
+    for j, mh in enumerate(report.get("member_features", []), 1):
+        if mh.get("view") != "FRONT":
+            continue
+        X = mh["printed"].get("X", mh["drawn"].get("X"))
+        Z = mh["printed"].get("Z", mh["drawn"].get("Z"))
+        sz = mh.get("size")
+        slot = mh.get("kind") == "SLOT"
+        holes.append(Hole(
+            feature_id=f"MW{j:02d}",
+            kind="SLOT" if slot else "ROUND",
+            diameter_mm=round(sz[0] * mm, 3) if sz else round(mh["drawn_size"][0] * mm, 3),
+            slot_length_mm=round((sz[1] - sz[0]) * mm, 3) if (slot and sz) else None,
+            slot_axis=("LENGTH" if mh.get("slot_along") == "X" else "WIDTH") if slot else None,
+            x_mm=round(X * mm, 2) if X is not None else None,
+            y_mm=round(Z * mm + d_mm / 2, 2) if Z is not None else None,
+            face="v",
+            coordinate_status="PRINTED_AND_DRAWN_AGREE" if mh.get("validated") else "DRAWN_ONLY",
+            validation_status=ReleaseState.VALIDATED if mh.get("validated") else ReleaseState.REVIEW_REQUIRED,
+            block_reason="; ".join(mh.get("problems", [])) or None,
+            evidence=SourceEvidence(
+                extraction_method="NATIVE_VECTOR",
+                raw_value=f"x {mh['by'].get('X')} | z {mh['by'].get('Z')} | {sz and sz[2]}",
+            ),
+        ))
     member.features.holes = holes
+    fr = report.get("front")
+    if fr is not None and d_mm and cat.get("tf"):
+        from .sds2_source import find_copes
+        half_pt = (d_mm / mm / 2.0) * fr.scale
+        printed_in = [(d.at, d.figure.inches) for d in sheet.get("dimensions", [])
+                      if getattr(d.figure, "inches", None)]
+        raw_copes = find_copes(
+            sheet["page"],
+            (fr.centre - half_pt, fr.centre + half_pt),
+            fr.scale / mm,
+            length_in * mm,
+            fr.start,
+            fr.end,
+            cat["tf"],
+            printed_in,
+        )
+        y_dims = [d for d in sheet.get("dimensions", []) if d.axis == "Y" and getattr(d.figure, "inches", None)]
+        cope_objs = []
+        for c in raw_copes:
+            x_edge = fr.start if c["end"] == "START" else fr.end
+            y_face = (fr.centre - half_pt) if c["flange"] == "TOP" else (fr.centre + half_pt)
+            depth_mm = c["depth_mm"]
+            for yd in y_dims:
+                if abs(yd.at - x_edge) < 45 and min(abs(yd.a - y_face), abs(yd.b - y_face)) < 2.0:
+                    if abs(yd.figure.inches * mm - depth_mm) <= 2.5:
+                        depth_mm = round(yd.figure.inches * mm, 2)
+                        break
+            cope_objs.append(
+                Cope(
+                    end=c["end"],
+                    flange=c["flange"],
+                    length_mm=c["length_mm"],
+                    depth_mm=depth_mm,
+                    radius_mm=c.get("radius_mm"),
+                    evidence=SourceEvidence(
+                        extraction_method="NATIVE_VECTOR",
+                        raw_value=f"{c['flange']} cope {c['length_mm']:g} x {depth_mm:g} at {c['end']}",
+                    ),
+                )
+            )
+        member.features.cope_features = cope_objs
+        member.features.copes = len(member.features.cope_features)
+        if any(c.end == "START" for c in member.features.cope_features):
+            member.end1_condition = "COPED"
+        if any(c.end == "FINISH" for c in member.features.cope_features):
+            member.end2_condition = "COPED"
 
     parts = [member]
     mismatch_conflicts: list[Conflict] = []

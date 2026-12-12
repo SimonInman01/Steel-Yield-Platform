@@ -103,8 +103,9 @@ const SYNC = (() => {
   /* -- the viewer ---------------------------------------------------------------------------------------------- */
   function mount(el, p) {
     if (!document.getElementById("sync-css")) { const st = document.createElement("style"); st.id = "sync-css"; st.textContent = CSS; document.head.appendChild(st); }
-    const L = +p.length || 0, ang = (a, b) => `${f1(+a || 0)}° / ${f1(+b || 0)}°`;
     const g = p.raw ? ncGeometry(p.raw) : {ak: [], ik: [], bo: []};
+    const akMaxX = g.ak.length ? Math.max(...g.ak.flatMap(a => a.pts.map(q => q[0]))) : 0;
+    const L = +p.length || akMaxX || 0, ang = (a, b) => `${f1(+a || 0)}° / ${f1(+b || 0)}°`;
     const c = shape(p), plate = c === "B";
     const faceW = f => f === "v" || f === "h" ? (+p.faceH || +p.h || 0) : (+p.b || 0);
     const faces = ["v", "o", "u", "h"].filter(f => f === "v" || g.ak.some(a => a.face === f) || g.bo.some(b => b.face === f) || g.ik.some(a => a.face === f)
@@ -195,7 +196,7 @@ const SYNC = (() => {
     const clamp = () => { const span = Math.min(Math.max(x1 - x0, 5), L * 1.5), mid = Math.min(Math.max((x0 + x1) / 2, 0), L); x0 = mid - span / 2; x1 = mid + span / 2; };
     const zoomAt = (fx, k) => { const xm = x0 + (x1 - x0) * fx; x0 = xm - (xm - x0) * k; x1 = xm + (x1 - xm) * k; clamp(); draw(); };
     const frac = (e, svg) => { const r = svg.getBoundingClientRect(), Wpx = width(); return Math.min(1, Math.max(0, ((e.clientX - r.left) * Wpx / r.width - PL) / (Wpx - PL - PR))); };
-    el.querySelector(".bar").addEventListener("click", e => {
+    el.querySelector(".bar")?.addEventListener("click", e => {
       const z = e.target.closest("[data-z]"); if (!z) return; const span = x1 - x0, near = Math.min(L, Math.max(maxW * 3, 400));
       ({fit: () => { x0 = -L * 0.01; x1 = L * 1.01; }, start: () => { x0 = -near * 0.03; x1 = near; }, finish: () => { x0 = L - near; x1 = L + near * 0.03; },
         true: () => { const m = model[0], sy = plotH(m) / m.W, sp = (width() - PL - PR) / sy, mid = (x0 + x1) / 2; x0 = mid - sp / 2; x1 = mid + sp / 2; },
@@ -217,7 +218,7 @@ const SYNC = (() => {
       });
       svg.addEventListener("pointerleave", () => { svgs.forEach(o => { const l = o.querySelector(".cx"); if (l) l.setAttribute("visibility", "hidden"); }); });
     });
-    draw();
+    if (p.raw && L > 0) draw();
     if (window.ResizeObserver) { let w = width(); new ResizeObserver(() => { if (width() !== w) { w = width(); draw(); } }).observe(el); }
   }
   return {mount, section, bands, shape};

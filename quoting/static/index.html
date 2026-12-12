@@ -553,12 +553,12 @@ async function loadFeatures(q, index) {
   const el = $("#feats");
   if (!el || detailState.index !== index) return;
   el.classList.remove("muted");
-  el.innerHTML = parts.length ? featureSummary(parts) + parts.map((p, i) => partBlock(p, parts.length <= 4)).join("")
+  el.innerHTML = parts.length ? featureSummary(parts) + parts.map((p, i) => partBlock(p, parts.length <= 8)).join("")
                               : `<span class="muted">No parts.</span>`;
-  el.querySelectorAll("[data-nc]").forEach(b => b.addEventListener("click", () => showNc(q, index, b.dataset.nc, b)));
+  el.querySelectorAll("[data-nc]").forEach(b => b.addEventListener("click", () => showNc(q, index, b.dataset.nc, b, b.dataset.assembly || "")));
 }
 /* The NC viewer: the part's DSTV NC1, written from the drawing: its section with radii, and each face with where the flanges and web sit (nc_viewer2.js). */
-async function showNc(q, index, mark, opener) {
+async function showNc(q, index, mark, opener, assembly = "") {
   let dlg = $("#ncdlg");
   if (!dlg) {
     dlg = document.createElement("dialog"); dlg.id = "ncdlg"; dlg.setAttribute("aria-labelledby", "ncdlg-h");
@@ -574,7 +574,7 @@ async function showNc(q, index, mark, opener) {
   $("#ncx").addEventListener("click", () => dlg.close());
   dlg.showModal();
   try {
-    const r = await api(`/api/quotes/${q.number}/nc/${index}?mark=${encodeURIComponent(mark)}`);
+    const r = await api(`/api/quotes/${q.number}/nc/${index}?mark=${encodeURIComponent(mark)}&assembly=${encodeURIComponent(assembly)}`);
     const name = `${mark.replace(/[^\w.-]+/g, "_")}.nc1`;
     $("#ncb").className = ""; $("#ncb").innerHTML = (r.error
       ? `<div class="note warn"><b>No NC file can be written for this part yet:</b> ${esc(r.error)}.</div><div id="ncv"></div>`
@@ -615,16 +615,46 @@ function chips(p) {
   return c.length ? c.map(x => `<span class="fchip">${x}</span>`).join("") : `<span class="muted">no features read</span>`;
 }
 function plateSketch(p) {
-  const outer = p.plate && p.contours.find(x => x.outer && x.points.length > 2);
+  if (!p.plate) {
+    const L = +p.length_mm || 0, H = +p.depth_mm || 0;
+    if (!L || !H) return "";
+    const copes = p.copes || [];
+    const getC = (end, fl) => copes.find(c => c.end === end && c.flange === fl);
+    const sb = getC("START", "BOTTOM"), fb = getC("FINISH", "BOTTOM");
+    const ft = getC("FINISH", "TOP"), st = getC("START", "TOP");
+    const pts = [];
+    if (sb) pts.push([0, sb.depth], [sb.length, sb.depth], [sb.length, 0]); else pts.push([0, 0]);
+    if (fb) pts.push([L - fb.length, 0], [L - fb.length, fb.depth], [L, fb.depth]); else pts.push([L, 0]);
+    if (ft) pts.push([L, H - ft.depth], [L - ft.length, H - ft.depth], [L - ft.length, H]); else pts.push([L, H]);
+    if (st) pts.push([st.length, H], [st.length, H - st.depth], [0, H - st.depth]); else pts.push([0, H]);
+    const scaleY = Math.max(1, (L / H) / 6.5);
+    const vh = H * scaleY, padX = L * 0.03, padY = vh * 0.14;
+    const vb = `${-padX} ${-(vh + padY)} ${L + 2 * padX} ${vh + 2 * padY}`;
+    const poly = `<polygon points="${pts.map(q => `${q[0]},${-(q[1] * scaleY)}`).join(" ")}" class="po"/>`;
+    const holes = (p.holes || []).filter(x => x.x != null && x.dia).map(x => {
+      const y = (x.y != null ? x.y : H / 2) * scaleY, rx = Math.max(x.dia / 2, L / 260), ry = Math.max((x.dia / 2) * scaleY, vh / 35);
+      return `<ellipse cx="${x.x}" cy="${-y}" rx="${rx}" ry="${ry}" class="ph"><title>${esc(x.id)} Ø${esc(x.dia)} at x ${esc(x.x)} mm</title></ellipse>`;
+    }).join("");
+    const sw = L / 280;
+    return `<svg class="sketch" viewBox="${vb}" style="--sw:${sw}" role="img" aria-label="Web elevation of ${esc(p.mark)}, ${esc(Math.round(L))} by ${esc(Math.round(H))} mm">
+      ${poly}${holes}</svg>
+      <div class="muted" style="font-size:12px">${esc(Math.round(L))} × ${esc(Math.round(H))} mm web elevation</div>`;
+  }
+  const outer = p.contours.find(x => x.outer && x.points.length > 2);
   if (!outer) return "";
   const pts = p.contours.flatMap(c => c.points);
   const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
   const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 || 1, h = Math.max(...ys) - y0 || 1;
   const pad = Math.max(w, h) * 0.06, vb = `${x0 - pad} ${-(y0 + h) - pad} ${w + 2 * pad} ${h + 2 * pad}`;
   const poly = c => `<polygon points="${c.points.map(q => `${q[0]},${-q[1]}`).join(" ")}" class="${c.outer ? "po" : "pi"}"/>`;
-  const holes = p.holes.filter(x => x.x != null && x.y != null && x.dia).map(x => x.kind === "SLOT" && x.slot
-    ? `<rect x="${x.x - x.slot / 2}" y="${-x.y - x.dia / 2}" width="${x.slot}" height="${x.dia}" rx="${x.dia / 2}" class="ph"><title>${esc(x.id)} slot ${esc(x.dia)}×${esc(x.slot)}</title></rect>`
-    : `<circle cx="${x.x}" cy="${-x.y}" r="${x.dia / 2}" class="ph"><title>${esc(x.id)} Ø${esc(x.dia)} at ${esc(x.x)}, ${esc(x.y)}</title></circle>`).join("");
+  const holes = p.holes.filter(x => x.x != null && x.y != null && x.dia).map(x => {
+    if (x.kind === "SLOT" && x.slot) {
+      const full = +(x.dia + x.slot).toFixed(1), alongW = x.slot_axis === "WIDTH";
+      const sw = alongW ? x.dia : full, sh = alongW ? full : x.dia;
+      return `<rect x="${x.x - sw / 2}" y="${-x.y - sh / 2}" width="${sw}" height="${sh}" rx="${x.dia / 2}" class="ph"><title>${esc(x.id)} slot ${esc(x.dia)}×${esc(full)}</title></rect>`;
+    }
+    return `<circle cx="${x.x}" cy="${-x.y}" r="${x.dia / 2}" class="ph"><title>${esc(x.id)} Ø${esc(x.dia)} at ${esc(x.x)}, ${esc(x.y)}</title></circle>`;
+  }).join("");
   const sw = Math.max(w, h) / 250;
   return `<svg class="sketch" viewBox="${vb}" style="--sw:${sw}" role="img" aria-label="Outline of ${esc(p.mark)}, ${esc(Math.round(w))} by ${esc(Math.round(h))} mm, with ${p.holes.length} holes">
     ${p.contours.map(poly).join("")}${holes}</svg>
@@ -659,7 +689,7 @@ function partBlock(p, open) {
     <div class="pbody">
       <div class="muted" style="font-size:12px;margin-bottom:6px">${esc((p.type||"").toLowerCase().replace(/_/g, " "))}${p.assembly && p.assembly !== p.mark ? " in assembly " + esc(p.assembly) : ""}${extra ? " · " + extra : ""}
         · geometry ${esc((p.geometry||"").toLowerCase().replace(/_/g, " "))} · ${esc(p.release)}</div>
-      <div class="row" style="margin-bottom:6px"><button class="btn" type="button" data-nc="${esc(p.mark)}">View NC part</button></div>
+      <div class="row" style="margin-bottom:6px"><button class="btn" type="button" data-nc="${esc(p.mark)}" data-assembly="${esc(p.assembly || "")}">View NC part</button></div>
       <div class="pgrid"><div>${sec.join("") || `<div class="muted">Nothing is cut into this part beyond its length, as far as the drawing shows.</div>`}</div>
         <div>${plateSketch(p)}</div></div>
       ${p.blocks.length ? `<details style="margin-top:6px"><summary class="muted">Why it is not released for NC (${p.blocks.length})</summary><ul class="issues">${p.blocks.map(b => `<li>${esc(b)}</li>`).join("")}</ul></details>` : ""}

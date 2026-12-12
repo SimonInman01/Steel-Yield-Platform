@@ -371,7 +371,8 @@ def handler_for(reg: Register):
             m = re.fullmatch(rf"/api/quotes/{NUM}/nc/(\d+)", path)
             if m:
                 mark = qs.get("mark", "")
-                return self._guard(lambda: self._json(200, reg.nc_part(m.group(1), int(m.group(2)), mark)))
+                assembly = qs.get("assembly", "")
+                return self._guard(lambda: self._json(200, reg.nc_part(m.group(1), int(m.group(2)), mark, assembly)))
             m = re.fullmatch(rf"/quotes/{NUM}/features\.csv", path)
             if m:
                 return self._guard(lambda: self._send(200, reg.features_csv(m.group(1)), "text/csv",

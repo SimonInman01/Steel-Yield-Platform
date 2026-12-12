@@ -117,24 +117,46 @@ def web_outline(part: Part) -> list[tuple[float, float]] | None:
         return _cut_web(part)
     if not copes:
         return None
-    if any(f == "BOTTOM" for _, f in copes):
-        raise NotImplementedError("bottom-flange copes are not written yet")
-    pts = [(0.0, 0.0), (L, 0.0)]
-    fin = copes.get(("FINISH", "TOP"))
-    if fin:
-        a, c, r = fin.length_mm, fin.depth_mm, fin.radius_mm or 0.0
+    pts = []
+    sb = copes.get(("START", "BOTTOM"))
+    if sb:
+        a, c, r = sb.length_mm, sb.depth_mm, sb.radius_mm or 0.0
+        pts.append((0.0, c))
+        if r:
+            pts += _corner(a - r, c - r, r, 90, 0)
+        else:
+            pts.append((a, c))
+        pts.append((a, 0.0))
+    else:
+        pts.append((0.0, 0.0))
+
+    fb = copes.get(("FINISH", "BOTTOM"))
+    if fb:
+        a, c, r = fb.length_mm, fb.depth_mm, fb.radius_mm or 0.0
+        pts.append((L - a, 0.0))
+        if r:
+            pts += _corner(L - a + r, c - r, r, 180, 90)
+        else:
+            pts.append((L - a, c))
+        pts.append((L, c))
+    else:
+        pts.append((L, 0.0))
+
+    ft = copes.get(("FINISH", "TOP"))
+    if ft:
+        a, c, r = ft.length_mm, ft.depth_mm, ft.radius_mm or 0.0
         pts.append((L, d - c))
         if r:
-            # Floor runs in to the arc, the arc turns up into the back wall.
             pts += _corner(L - a + r, d - c + r, r, 270, 180)
         else:
             pts.append((L - a, d - c))
         pts.append((L - a, d))
     else:
         pts.append((L, d))
-    start = copes.get(("START", "TOP"))
-    if start:
-        a, c, r = start.length_mm, start.depth_mm, start.radius_mm or 0.0
+
+    st = copes.get(("START", "TOP"))
+    if st:
+        a, c, r = st.length_mm, st.depth_mm, st.radius_mm or 0.0
         pts.append((a, d))
         if r:
             pts += _corner(a - r, d - c + r, r, 0, -90)
@@ -143,7 +165,8 @@ def web_outline(part: Part) -> list[tuple[float, float]] | None:
         pts.append((0.0, d - c))
     else:
         pts.append((0.0, d))
-    pts.append((0.0, 0.0))
+
+    pts.append(pts[0])
     return pts
 
 

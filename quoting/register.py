@@ -589,7 +589,7 @@ class Register:
                                   "pt_per_mm": sc.get("pt_per_mm"),
                                   "why": sc.get("block_reason")}
                     d["views"] = [v.get("label") or v.get("kind") for v in
-                                  (e.get("layout") or {}).get("views", [])]
+                                  ((e.get("layout") or {}).get("views") or [])]
                     d["issues"] = list(e.get("blockers") or [])
                     d["conflicts"] = [c.get("description") for c in e.get("conflicts") or []]
                     d["questions"] = [x.get("asks") for x in e.get("open_questions") or []]
@@ -643,7 +643,7 @@ class Register:
                                              if p is main else []))
         return out
 
-    def nc_part(self, number: str, index: int, mark: str) -> dict:
+    def nc_part(self, number: str, index: int, mark: str, assembly: str = "") -> dict:
         """One part's DSTV NC1, written from what was read off the drawing, for the
         NC viewer. The bevel angles go in the ST header (items 17-20, DSTV sign),
         which the plain writer leaves square. Where the writer refuses (a hole with
@@ -663,10 +663,15 @@ class Register:
             raise QuoteError("This file was not read.")
         for f in sorted(rd.rglob("*_Fabrication_Features.json")):
             doc = json.loads(f.read_text(encoding="utf-8"))
+            candidates = []
             for a in doc.get("assemblies") or []:
+                asm_mark = a.get("assembly_mark") or ""
                 for p in a.get("parts") or []:
-                    if p.get("part_mark") != mark:
-                        continue
+                    pm = p.get("part_mark") or asm_mark
+                    if pm == mark:
+                        candidates.append((asm_mark == assembly if assembly else True, a, p))
+            candidates.sort(key=lambda item: not item[0])
+            for _, a, p in candidates[:1]:
                     part = Part.model_validate(p)
                     prof = p.get("profile") or {}
                     ends = _end_cuts(f.parent).get((mark, str(prof.get("designation") or ""))) or {}
@@ -1025,7 +1030,7 @@ def part_features(p: dict, a: dict, welds: list) -> dict:
         "family": prof.get("family"), "profile_resolved": prof.get("resolved"),
         "grade": (p.get("material") or {}).get("grade"),
         "qty": p.get("quantity_in_project"), "length_mm": _r(p.get("manufacturing_length_mm")),
-        "width_mm": _r(p.get("width_mm")), "thickness_mm": _r(p.get("thickness_mm")),
+        "depth_mm": _r(prof.get("depth_mm") or prof.get("width_mm")), "width_mm": _r(p.get("width_mm") or prof.get("width_mm")), "thickness_mm": _r(p.get("thickness_mm")),
         "mass_kg": _r(p.get("mass_kg") if p.get("mass_kg") is not None else p.get("mass_kg_computed"), 2),
         "end1": _end_word(p.get("end1_condition"), end_cuts, "START"),
         "end2": _end_word(p.get("end2_condition"), end_cuts, "FINISH"),
