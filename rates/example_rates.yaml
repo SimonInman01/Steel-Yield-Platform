@@ -9,10 +9,20 @@
 #                                               the most specific key wins
 #   by: thickness_mm  bands: {"0-12": 4.2, "12-25": 6.8, "25+": 11.5}
 #                                               banded: lower bound in, upper out
+#   by: thickness_mm  upto: [[12, 4.2], [25, 6.8], [null, 11.5]]
+#                                               banded: each limit IN its band
+#                                               (12 mm prices at 4.2); bands nest
+#                                               with by: [diameter_mm, thickness_mm]
 #   formula: "0.35 + 0.012 * material_t_mm * diameter_mm / 22"
 #                                               from the part's own figures
 # Optional: min (minimum charge per line), note, markup_percent (this
 # item's profit on cost, overriding the default below).
+#
+# costing: minutes may be a number, a formula, or a rule written like a rate
+# (by + upto/bands/rates). Machine and shop times from the SteelYield
+# dashboard come as such a file: Skills/feature-timings/scripts/
+# export_quote_times.py in that repository writes one, --merge puts this
+# file's items beside them.
 #
 # Rates are COST. Each quote adds markup_percent on top as profit; the
 # operator can change it, per item too, and add a discount, on each quote.
