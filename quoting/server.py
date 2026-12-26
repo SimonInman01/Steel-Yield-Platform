@@ -296,7 +296,7 @@ def handler_for(reg: Register):
                 return self._send(200, (STATIC / "brand" / path.rsplit("/", 1)[1]).read_bytes(), "image/svg+xml")
             qs = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
             if path == "/api/settings":
-                return self._json(200, reg.db.settings())
+                return self._json(200, {**reg.db.settings(), "joined": reg.stock.joined})
             if path == "/api/customers":
                 return self._guard(lambda: self._json(200, reg.sales.customers(qs.get("q", ""), qs.get("status", ""))))
             m = re.fullmatch(r"/api/customers/(\d+)", path)
@@ -310,7 +310,7 @@ def handler_for(reg: Register):
                     qs.get("customer", ""), qs.get("month", ""), qs.get("son", ""), qs.get("status", ""),
                     qs.get("batch", ""))))
             if path == "/api/batches":
-                return self._guard(lambda: self._json(200, reg.sales.batches()))
+                return self._guard(lambda: self._json(200, reg.stock.batches(reg.sales.batches())))
             if path == "/api/stock":
                 return self._guard(lambda: self._json(200, reg.stock.items(
                     qs.get("q", ""), qs.get("kind", ""), qs.get("status", ""), qs.get("son", ""))))
@@ -463,7 +463,7 @@ def handler_for(reg: Register):
                 def setting(f):
                     key = f.get("key")
                     reg.db.set_setting(key, check_setting(reg, key, f.get("value")))
-                    return reg.db.settings()
+                    return {**reg.db.settings(), "joined": reg.stock.joined}
                 return run(setting)
             if path == "/api/rates":
                 return run(lambda f: reg.set_rates(f.get("data"), f.get("operator")))
@@ -500,6 +500,7 @@ def handler_for(reg: Register):
                     o = reg.sales.set_order(m.group(1), f.get("status"), f.get("notes"))
                     if o["status"] not in reg.db.settings()["live_order_statuses"]:
                         reg.stock.release(o["son"])          # a closed order holds no material
+                        reg.stock.withdraw(o["son"])
                     return o
                 return run(setord)
             m = re.fullmatch(r"/api/orders/(SO\d+)/(reserve|release)", path)
@@ -530,7 +531,10 @@ def handler_for(reg: Register):
             m = re.fullmatch(r"/api/stock/buy/(\d+)", path)
             if m:
                 return run(lambda f: reg.stock.set_buy(int(m.group(1)), f.get("status"), f.get("ref", ""),
-                                                       f.get("location", "")))
+                                                       f.get("location", ""), f.get("heat", "")))
+            if path == "/api/nest/send":
+                return run(lambda f: reg.send_to_nesting(
+                    f.get("orders") or None, int(f["batch"]) if f.get("batch") not in ("", None) else None))
             if path == "/api/batches":
                 return run(lambda f: reg.sales.make_batch(f.get("name"), f.get("orders") or []))
             if path == "/api/batches/release":
@@ -561,8 +565,8 @@ class _Server(ThreadingHTTPServer):
         super().handle_error(request, client_address)
 
 
-def serve(home: Path, port: int, https: bool = True):
-    reg = Register(home)
+def serve(home: Path, port: int, https: bool = True, inventory: Path | None = None):
+    reg = Register(home, inventory=inventory)
     last = None
     for p in range(port, port + 20):
         try:
@@ -592,8 +596,10 @@ def main(argv=None) -> int:
                     help="do not offer the certificate to the Windows trusted store")
     ap.add_argument("--http", action="store_true",
                     help="plain HTTP instead of HTTPS (for development on this machine only)")
+    ap.add_argument("--inventory", type=Path, metavar="FILE",
+                    help="set by the Steel Yield suite: use its main Inventory and Nesting instead of this app's own")
     a = ap.parse_args(argv)
-    srv, port, reg = serve(a.home, a.port, https=not a.http)
+    srv, port, reg = serve(a.home, a.port, https=not a.http, inventory=a.inventory)
     url = f"{'https' if srv.https else 'http'}://localhost:{port}/"
     if srv.https:
         from quoting import tls

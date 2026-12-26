@@ -54,7 +54,7 @@ class QuoteError(ValueError):
 
 
 class Register:
-    def __init__(self, home: Path, prefix: str = "Q", digits: int = 5):
+    def __init__(self, home: Path, prefix: str = "Q", digits: int = 5, inventory: Path | None = None):
         self.home = Path(home).expanduser().resolve()
         self.home.mkdir(parents=True, exist_ok=True)
         self.prefix, self.digits = prefix, digits
@@ -72,7 +72,11 @@ class Register:
         self.catalogue = Catalogue(self.db, self.master)
         self.sales = Sales(self.db)
         from .stock import Stock
-        self.stock = Stock(self.db, self.catalogue)
+        if inventory:
+            from .inventory import InventoryStock
+            self.stock = InventoryStock(self.db, self.catalogue, inventory)
+        else:
+            self.stock = Stock(self.db, self.catalogue)
         from .auth import Auth
         self.auth = Auth(self.db)
         if fresh or self.db.migrated:
@@ -880,8 +884,19 @@ class Register:
             pf = f.get((ln.get("assembly"), p["mark"])) or f.get((None, p["mark"]))
             p["features"] = brief(pf) if pf else []
             p["drawing"] = ln.get("drawing")
+            p["assembly"] = "" if ln.get("assembly") in (None, "UNKNOWN") else ln["assembly"]
+            p["holes"] = sum(int(n) for n in re.findall(r"x(\d+)(?:\||$)", str(ln.get("holes") or "")))
         return {"orders": got, "parts": parts, "skipped": skipped,
                 "stock": self.stock.stock_for(parts, got)}
+
+    def send_to_nesting(self, sons: list[str] | None, batch: int | None) -> dict:
+        """Orders or a batch, left as a cut list on the suite's Nesting page."""
+        if not self.stock.joined:
+            raise QuoteError("Nesting is part of this app here.")
+        got = self.order_parts(sons, batch)
+        got["customers"] = {o["son"]: o["customer"] for o in self.sales.orders()}
+        b = next((x for x in self.sales.batches() if x["id"] == batch), None) if batch is not None else None
+        return self.stock.send(got, b)
 
     def set_material(self, number: str, operator: str, mode: str, nest: dict | None) -> dict:
         """Price this quote's material flat or from its nest; a nest sent with
