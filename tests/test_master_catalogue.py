@@ -90,6 +90,41 @@ def test_catalogue_lines_follow_the_master(master):
         cat.save({"designation": "RSA 100*100*8", "grade": "S275"})    # one line per section and grade
 
 
+FLATS = {"Definitions": [["CatalogueItemType", "Name", "Height", "Width"],
+                         ["ProfileB", "SQ100", "100", "100"], ["ProfileB", "FLT100*8", "8", "100"],
+                         ["ProfileB", "BFL1000*4", "1000", "1000"]],
+         "Aliases": [["DefinitionName", "Region", "Alias"], ["SQ100", "DE", "FL100*8"], ["SQ100", "CH", "FLA100*6,5"],
+                     ["SQ100", "DE", "V100"], ["SQ100", "JP", "SQ100*100"], ["SQ100", "AU", "SQ100"],
+                     ["FLT100*8", "UK", "FLT100*8"], ["BFL1000*4", "DE", "BFL1000*4"], ["BFL1000*4", "DE", "BFL1000*10"]]}
+
+
+def _flats_are_flats(m):
+    for name in ("FL 100x8", "FL100*8", "FLT 100x8", "FB 100x8", "FLAT 8x100"):
+        s = m.section(name)
+        assert (s["name"], s["kg_per_m"]) == ("FLT100*8", 6.28), name
+    for name in ("FL100*6,5", "BFL1000*4", "BFL1000*10"):              # no such flat in the master: never guessed
+        assert m.section(name) is None, name
+    for name in ("SQ100", "V100", "SQ 100x100"):
+        assert m.section(name)["kg_per_m"] == 78.5, name
+    assert m.describe("SQ100", "DE")["alias"] == "V100"
+    assert [s["name"] for s in m.search("FL100*8")] == []
+
+
+def test_a_flat_is_never_a_square_bar(tmp_path):
+    m = Master(DB(tmp_path / "t.db"))
+    m.load_sections(_xlsx(FLATS))
+    _flats_are_flats(m)
+
+
+def test_a_master_loaded_with_the_wrong_names_is_put_right(tmp_path):
+    db = DB(tmp_path / "t.db")
+    Master(db).load_sections(_xlsx(FLATS))
+    with db.tx() as c:
+        c.executemany("INSERT INTO master_aliases(norm, alias, region, name, loose) VALUES(?,?,?,?,?)",
+                      [("FL100*8", "FL100*8", "DE", "SQ100", "FL100*8"), ("FLA100*6,5", "FLA100*6,5", "CH", "SQ100", "FLA100*6,5")])
+    _flats_are_flats(Master(db))
+
+
 def test_bad_master_files_are_refused(tmp_path):
     m = Master(DB(tmp_path / "t.db"))
     with pytest.raises(MasterError):
