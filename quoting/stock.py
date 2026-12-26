@@ -61,6 +61,8 @@ def _f(v):
 
 
 class Stock:
+    joined = False                      # True when the stock is the suite's main Inventory (inventory.py)
+
     def __init__(self, db: DB, catalogue):
         self.db, self.catalogue = db, catalogue
         with db.tx() as c:
@@ -191,6 +193,9 @@ class Stock:
             out[key]["held"] = self.held(name, grade, sons)
         return out
 
+    def _sid(self, sid):
+        return int(sid)
+
     def _check(self, nest: dict, parts: list[dict], sons: list[str]) -> list[dict]:
         if not isinstance(nest, dict):
             raise StockError("The nest is not understood; nest again.")
@@ -208,7 +213,7 @@ class Stock:
                 if not L or L <= 0 or any(k not in known for k in keys):
                     raise StockError("The nest does not match the order's parts; nest again.")
                 if sid is not None:
-                    sid = int(sid)
+                    sid = self._sid(sid)
                     h = held.get(sid)
                     if not h or sid in seen:
                         raise StockError(f"Stock piece #{sid} is no longer free; nest again.")
@@ -236,6 +241,12 @@ class Stock:
 
     # -- sales orders ------------------------------------------------------------------------
 
+    def _free_all(self, c, son, now):
+        c.execute("UPDATE stock_items SET status='free', son=NULL, updated=? WHERE son=? AND status='reserved'", (now, son))
+
+    def _take(self, c, son, sid, now):
+        c.execute("UPDATE stock_items SET status='reserved', son=?, updated=? WHERE id=?", (son, now, sid))
+
     def reserve(self, son: str, nest: dict, parts: list[dict]) -> dict:
         o = self.db.one("SELECT * FROM sales_orders WHERE son = ?", (son,))
         if not o:
@@ -243,15 +254,13 @@ class Stock:
         groups = self._check(nest, parts, [son])
         now = _now()
         with self.db.tx() as c:
-            c.execute("UPDATE stock_items SET status='free', son=NULL, updated=? WHERE son=? AND status='reserved'",
-                      (now, son))
+            self._free_all(c, son, now)
             c.execute("DELETE FROM buy_lines WHERE son = ? AND status = 'To order'", (son,))
             need: dict[tuple, int] = {}
             for g in groups:
                 for b in g["bars"]:
                     if b["stock_id"]:
-                        c.execute("UPDATE stock_items SET status='reserved', son=?, updated=? WHERE id=?",
-                                  (son, now, b["stock_id"]))
+                        self._take(c, son, b["stock_id"], now)
                     else:
                         k = (g["designation"], g["catalogue_grade"], b["L"])
                         need[k] = need.get(k, 0) + 1
@@ -273,8 +282,7 @@ class Stock:
     def release(self, son: str) -> dict:
         now = _now()
         with self.db.tx() as c:
-            c.execute("UPDATE stock_items SET status='free', son=NULL, updated=? WHERE son=? AND status='reserved'",
-                      (now, son))
+            self._free_all(c, son, now)
             c.execute("DELETE FROM buy_lines WHERE son = ? AND status = 'To order'", (son,))
             c.execute("UPDATE sales_orders SET nest = NULL, reserved_at = NULL WHERE son = ?", (son,))
         return self.material(son)
@@ -310,7 +318,13 @@ class Stock:
             args.append(status)
         return self.db.rows(sql + " ORDER BY status = 'Received', designation, grade, length_mm, id", args)
 
-    def set_buy(self, bid: int, status: str, ref: str = "", location: str = "") -> dict:
+    def batches(self, rows: list[dict]) -> list[dict]:
+        return rows
+
+    def withdraw(self, son: str) -> None:
+        """A closed order leaves the suite's Nesting page; here there is nothing to do."""
+
+    def set_buy(self, bid: int, status: str, ref: str = "", location: str = "", heat: str = "") -> dict:
         b = self.db.one("SELECT * FROM buy_lines WHERE id = ?", (bid,))
         if not b:
             raise StockError("No such line to buy.")
@@ -321,7 +335,7 @@ class Stock:
         with self.db.tx() as c:
             c.execute("UPDATE buy_lines SET status = ?, ref = ?, updated = ? WHERE id = ?",
                       (status, (ref or b["ref"] or "").strip(), _now(), bid))
-        if status == "Received":
+        if status == "Received" and not self.joined:
             self.book_in({"designation": b["designation"], "grade": b["grade"], "length_mm": b["length_mm"],
                           "qty": b["qty"], "son": b["son"], "location": location,
                           "source": f"delivery {ref or b['ref'] or ''} for {b['son'] or 'stock'}".replace("  ", " ")})

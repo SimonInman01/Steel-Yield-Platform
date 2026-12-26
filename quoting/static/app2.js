@@ -99,7 +99,15 @@ const SY2 = (() => {
         help: () => help(), account: () => AUTH.account()})[b.dataset.view]();
     });
   }
-  async function load() { S = await api("/api/settings"); return S; }
+  async function load() {
+    S = await api("/api/settings");
+    // Inside Steel Yield the stock is the main Inventory and nesting is its Nesting page; this app keeps the orders and what to buy.
+    const n = document.querySelector('.topnav [data-view="nesting"]'), k = document.querySelector('.topnav [data-view="stock"]');
+    if (n) n.hidden = !!S.joined;
+    if (k) k.textContent = S.joined ? "To buy" : "Stock";
+    return S;
+  }
+  const page = (file, text) => `<a class="btn link" href="/${file}" target="_top">${text}</a>`;
 
   /* -- quotes: a full-page search, the way Quotes opens ---------------------------------- */
   const qf = {text: "", customer: "", month: "", work: "", sales: ""};
@@ -195,15 +203,23 @@ const SY2 = (() => {
   }
 
   /* -- sales orders --------------------------------------------------------------------- */
-  let oFilter = {customer: "", month: "", son: "", status: ""};
+  let oFilter = {customer: "", month: "", son: "", status: ""}, sent = "";
+  async function sendToNesting(what) {
+    try { const g = await post("/api/nest/send", what);
+      sent = `<b>${esc(g.name)}</b> sent to Nesting: ${g.pieces} piece${g.pieces === 1 ? "" : "s"}. ${page("nesting.html", "Open Nesting")}`;
+      say(`${g.name} sent to Nesting.`); await orders(); }
+    catch (err) { $("#oerr").textContent = err.message; }
+  }
   async function orders(pre) {
     nav("orders"); stopPoll(); current = null; renderList();
     if (pre) oFilter = {...oFilter, ...pre};
     const [custs, batches, msum] = await Promise.all([api("/api/customers"), api("/api/batches"), api("/api/stock/summary")]);
+    const told = sent; sent = "";
     const qs = new URLSearchParams(Object.entries(oFilter).filter(([, v]) => v)).toString();
     const list = await api("/api/orders" + (qs ? "?" + qs : ""));
     $("#main").innerHTML = `<div class="card" style="max-width:none">
       <div class="row" style="justify-content:space-between"><h1>Sales orders</h1><span class="muted">${list.length} shown</span></div>
+      ${told ? `<div class="note ok" role="status">${told}</div>` : ""}
       <form class="filters" id="ofilter">
         <div><label for="of-c">Customer</label><select id="of-c"><option value="">All customers</option>${custs.map(c => `<option value="${c.id}" ${String(c.id) === String(oFilter.customer) ? "selected" : ""}>${esc(c.name)}</option>`).join("")}</select></div>
         <div><label for="of-m">Month</label><input type="month" id="of-m" value="${esc(oFilter.month)}"></div>
@@ -222,15 +238,16 @@ const SY2 = (() => {
         <td>${o.batch ? `${esc(o.batch)} <button class="btn link" type="button" data-rel="${esc(o.son)}" aria-label="Take ${esc(o.son)} out of its batch">×</button>` : ""}</td>
         <td class="n">${o.steel_t != null ? esc(imperial() ? (o.steel_t * 1.10231).toFixed(3) + " sh tn" : o.steel_t + " t") : ""}</td><td class="n">${esc(o.pieces ?? "")}</td><td class="n">${o.total != null ? esc(money(o.total, o.currency)) : ""}</td>
         <td style="white-space:nowrap">${(() => { const ms = msum[o.son]; const live = S.live_order_statuses.includes(o.status);
+          if (ms && ms.cut_at) return `Cut ${esc(day(ms.cut_at))} <button class="btn link" type="button" data-om="${esc(o.son)}">View</button>`;
           const txt = ms && ms.reserved_at ? `${ms.reserved} reserved${ms.to_buy ? `, ${ms.to_buy} to buy` : ""}${ms.ordered ? `, ${ms.ordered} on order` : ""}` : ms && ms.reserved ? `${ms.reserved} reserved` : `<span class="muted">not reserved</span>`;
-          return `${txt} ${live || (ms && ms.reserved_at) ? `<button class="btn link" type="button" data-om="${esc(o.son)}">${ms && ms.reserved_at ? "View" : "Reserve"}</button>` : ""}`; })()}</td></tr>`).join("")}
+          return `${txt}${ms && ms.nesting ? ", in Nesting" : ""} ${live || (ms && ms.reserved_at) ? `<button class="btn link" type="button" data-om="${esc(o.son)}">${ms && ms.reserved_at ? "View" : "Reserve"}</button>` : ""}`; })()}</td></tr>`).join("")}
       </tbody></table></div>` : `<div class="muted">No sales orders${qs ? " match" : " yet. A quote marked Won becomes one"}.</div>`}
       <div class="err" id="oerr" role="alert"></div></div>
       <div id="omat"></div>
       <div class="card" style="max-width:none"><h2>Production batches</h2>
       ${batches.length ? `<table class="grid"><thead><tr><th>Batch</th><th>Made</th><th>Orders</th><th>Status</th><th></th></tr></thead><tbody>
         ${batches.map(b => `<tr><td><b>${esc(b.name)}</b></td><td>${esc(day(b.created))}</td><td>${esc(b.orders.join(", ") || "–")}</td><td>${b.cut_at ? `Cut ${esc(day(b.cut_at))}` : esc(b.status)}</td>
-        <td>${b.orders.length ? `<button class="btn" type="button" data-nb="${b.id}">Nest batch</button>` : ""}</td></tr>`).join("")}</tbody></table>`
+        <td>${b.orders.length && !(S.joined && b.cut_at) ? `<button class="btn" type="button" data-nb="${b.id}">Nest batch</button>` : ""}</td></tr>`).join("")}</tbody></table>`
       : `<div class="muted">Select live orders above and make a batch to nest them together.</div>`}</div>`;
     const f = $("#ofilter");
     f.addEventListener("submit", e => { e.preventDefault();
@@ -249,8 +266,8 @@ const SY2 = (() => {
     const mk = $("#omake"); if (mk) mk.addEventListener("click", async () => {
       try { const b = await post("/api/batches", {name: $("#bname").value, orders: sel()}); say(`Batch ${b.name} made.`); orders(); }
       catch (err) { $("#oerr").textContent = err.message; } });
-    const ns = $("#onest"); if (ns) ns.addEventListener("click", () => nesting({orders: sel()}));
-    document.querySelectorAll("[data-nb]").forEach(b => b.addEventListener("click", () => nesting({batch: Number(b.dataset.nb)})));
+    const ns = $("#onest"); if (ns) ns.addEventListener("click", () => S.joined ? sendToNesting({orders: sel()}) : nesting({orders: sel()}));
+    document.querySelectorAll("[data-nb]").forEach(b => b.addEventListener("click", () => S.joined ? sendToNesting({batch: Number(b.dataset.nb)}) : nesting({batch: Number(b.dataset.nb)})));
     document.querySelectorAll("[data-om]").forEach(b => b.addEventListener("click", async () => {
       if (b.textContent === "Reserve") { b.disabled = true; b.textContent = "Reserving…";
         try { await reserveOrder(b.dataset.om); say(`${b.dataset.om}: material reserved.`); await orders(); }
@@ -557,11 +574,16 @@ const SY2 = (() => {
     try {
       const got = await api(`/api/orders/${son}/material`);
       const parts = Object.fromEntries(got.parts.map(p => [p.key, p]));
+      const cut = got.material.cut_at, some = got.material.pieces_cut, short = got.material.short, odd = got.material.unknown || [];
       box.innerHTML = `<div class="card" style="max-width:none"><div class="row" style="justify-content:space-between;flex-wrap:wrap"><h2 style="margin:0">Material for ${esc(son)}</h2>
-          <div class="row"><button class="btn primary" type="button" id="om-res">${got.material.nest ? "Reserve again" : "Reserve material"}</button>
+          <div class="row" ${cut ? "hidden" : ""}><button class="btn primary" type="button" id="om-res" ${some ? "hidden" : ""}>${got.material.nest ? "Reserve again" : "Reserve material"}</button>
           ${got.material.nest ? `<button class="btn" type="button" id="om-rel">Release material</button>` : ""}</div></div>
-        <p class="muted" style="font-size:13px">Nested on free remnants first, then bars in stock, then the catalogue's lengths. Reserving again releases what ${esc(son)} holds and nests it afresh.</p>
+        <p class="muted" style="font-size:13px" ${cut || some ? "hidden" : ""}>Nested on free remnants first, then bars in stock, then the catalogue's lengths. Reserving again releases what ${esc(son)} holds and nests it afresh.</p>
         <div class="err" id="om-err" role="alert"></div>
+        ${cut ? `<div class="note ok">Cut ${esc(day(cut))}.</div>` : ""}
+        ${some && !cut ? `<div class="note ok">${some} piece${some === 1 ? "" : "s"} cut so far. What is left is nested on the Nesting page.</div>` : ""}
+        ${short ? `<div class="note warn">${short} bar${short === 1 ? " is" : "s are"} no longer reserved: Inventory changed since. Reserve again.</div>` : ""}
+        ${odd.length && !cut && !some ? `<div class="note warn">Not used, because these section names in Inventory are not recognised: ${esc(odd.join(", "))}.</div>` : ""}
         ${materialHTML(got.material, parts, son)}</div>`;
       $("#om-res").addEventListener("click", async () => { try { $("#om-res").disabled = true; await reserveOrder(son); say(`${son}: material reserved.`); await orders(); showOrderMaterial(son); }
         catch (err) { $("#om-err").textContent = err.message; $("#om-res").disabled = false; } });
@@ -604,8 +626,36 @@ const SY2 = (() => {
 
   /* -- stock: bars and remnants held, and what to buy ------------------------------------- */
   let sf = {q: "", kind: "", status: "free"};
+  async function buyPage() {
+    const buy = await api("/api/stock/buy");
+    $("#main").innerHTML = `<div class="card" style="max-width:none"><div class="row" style="justify-content:space-between"><h1>To buy</h1>${page("inventory.html", "Open Inventory")}</div>
+      <p class="muted" style="margin-top:-4px">Bars that sales orders need and Inventory could not supply. Received bars go into Inventory, reserved to their order.</p>
+      ${buy.length ? `<div style="overflow:auto"><table class="grid" style="min-width:720px;font-size:13px"><thead><tr><th>Order</th><th>Section</th><th>Grade</th><th class="n">Length</th><th class="n">Qty</th><th>Status</th><th>Ref</th><th></th></tr></thead><tbody>
+        ${buy.map(b => `<tr><td>${esc(b.son || "stock")}</td><td><b>${esc(b.designation)}</b></td><td>${esc(b.grade)}</td><td class="n">${esc(len(b.length_mm))}</td><td class="n">${b.qty}</td><td>${esc(b.status)}</td><td>${esc(b.ref)}</td>
+          <td style="white-space:nowrap">${b.status === "To order" ? `<button class="btn link" type="button" data-ord="${b.id}">Ordered</button> ` : ""}${b.status !== "Received" ? `<button class="btn link" type="button" data-rcv="${b.id}">Received</button>` : ""}</td></tr>`).join("")}
+      </tbody></table></div>` : `<div class="muted">Nothing to buy.</div>`}
+      <div class="err" id="serr" role="alert"></div></div>
+      <dialog id="rcv" style="border:1px solid var(--line);border-radius:10px;padding:18px;width:360px;max-width:90vw"><form method="dialog" id="rcvf">
+        <h2 style="margin-top:0" id="rcvt"></h2>
+        <label for="rcv-heat">Heat number</label><input type="text" id="rcv-heat" autocomplete="off" style="width:100%">
+        <label for="rcv-loc" style="margin-top:8px;display:block">Location</label><input type="text" id="rcv-loc" autocomplete="off" style="width:100%">
+        <p class="muted" style="font-size:13px">One heat number for all of them. Leave it blank if the certificate has not come yet.</p>
+        <div class="err" id="rcve" role="alert"></div>
+        <div class="row"><button class="btn primary" type="submit">Book in</button><button class="btn" type="button" id="rcvx">Cancel</button></div></form></dialog>`;
+    document.querySelectorAll("[data-ord]").forEach(b => b.addEventListener("click", async () => { const ref = prompt("Purchase order or supplier ref?"); if (ref == null) return;
+      try { await post(`/api/stock/buy/${b.dataset.ord}`, {status: "Ordered", ref}); say("Marked ordered."); stockPage(); } catch (err) { $("#serr").textContent = err.message; } }));
+    const dlg = $("#rcv"); let line = null;
+    document.querySelectorAll("[data-rcv]").forEach(b => b.addEventListener("click", () => {
+      line = buy.find(x => String(x.id) === b.dataset.rcv); $("#rcve").textContent = "";
+      $("#rcvt").textContent = `Received: ${line.qty} × ${line.designation} ${line.grade}, ${len(line.length_mm)}`; dlg.showModal(); }));
+    $("#rcvx").addEventListener("click", () => dlg.close());
+    $("#rcvf").addEventListener("submit", async e => { e.preventDefault(); const go = e.submitter; if (go) go.disabled = true;
+      try { await post(`/api/stock/buy/${line.id}`, {status: "Received", ref: line.ref, heat: $("#rcv-heat").value, location: $("#rcv-loc").value}); dlg.close(); say("Received into Inventory."); stockPage(); }
+      catch (err) { $("#rcve").textContent = err.message; if (go) go.disabled = false; } });
+  }
   async function stockPage() {
     nav("stock"); stopPoll(); current = null; renderList(); await load();
+    if (S.joined) return buyPage();
     const qs = new URLSearchParams(Object.entries(sf).filter(([, v]) => v)).toString();
     const [items, buy, cat] = await Promise.all([api("/api/stock" + (qs ? "?" + qs : "")), api("/api/stock/buy"), api("/api/catalogue")]);
     const lines = cat.items || cat;
@@ -1448,7 +1498,7 @@ const SY2 = (() => {
   }
 
   /* -- help ----------------------------------------------------------------------------- */
-  const HELP = [
+  const HELP_ALL = [
     ["Quotes", `<p>Make a quote with <b>+ New quote</b>, load the drawings (PDF, a combined PDF of many sheets, DXF, DWG, NC1, IFC or a zip of them) and choose <b>Price quote</b>. Each file and sheet is read on its own; <b>Details &amp; BOM</b> shows what was read from it, its parts and every hole, cut and weld.</p>
       <p>Check the price, adjust the bill of materials, markup or discount, add notes, then <b>Approve</b> and <b>Send</b>. Once approved, the price is fixed.</p>`],
     ["Sales status and orders", `<p>Every quote has a sales status: Open, Awaiting approval, Won or Closed, plus any you add under Settings, Statuses. Setting <b>Won</b> raises a sales order (SO00001 …) carrying the quote's bill.</p>
@@ -1464,7 +1514,13 @@ const SY2 = (() => {
     ["Customers", `<p>Settings, Customers keeps each customer's contact, address and delivery locations, and whether they are Open or Closed. A customer is added when you first quote them; a closed customer cannot be quoted until reopened.</p>`],
     ["Units", `<p>Settings, Units switches between ISO (mm, kg) and imperial (feet-inches rounded to the fraction you choose, pounds). Drawings are read in millimetres either way.</p>`],
   ];
+  // What differs when this runs inside Steel Yield, topic for topic.
+  const HELP_JOINED = {
+    "Nesting": `<p>Sales orders and production batches are nested on Steel Yield's Nesting page. Under Sales orders, tick live orders and choose <b>Nest selected</b>, or choose <b>Nest batch</b>. They then wait on the Nesting page under <b>Sales orders from Quoting</b>. Sending an order again replaces what was waiting. The settings under Settings, Nesting are for pricing a quote and reserving its material.</p>`,
+    "Stock and reserving material": `<p>Stock is the main <b>Inventory</b>. When a quote is marked Won, its order reserves bars there unless you untick <i>Reserve material from stock when the order is raised</i>; any live order can reserve, reserve again or release under Sales orders, Material. Offcuts are used first, then full bars. What Inventory cannot supply goes on the <b>To buy</b> list; bars marked Received are booked into Inventory, reserved to their order, with their heat number. Closing an order releases what it holds.</p>
+      <p>On the Nesting page, <b>Mark cut</b> takes the bars out of Inventory and books the offcuts in with their heat numbers. When all of an order is cut, anything else reserved to it is released.</p>`};
   function help(topic) {
+    const HELP = HELP_ALL.map(([t, b]) => [t, (S.joined && HELP_JOINED[t]) || b]);
     nav("help"); stopPoll(); current = null; renderList();
     $("#main").innerHTML = `<div class="card help" style="max-width:820px"><h1>Help</h1>
       <nav aria-label="Help topics" class="row" style="flex-wrap:wrap">${HELP.map(([t], i) => `<a class="btn link" href="#h${i}">${esc(t)}</a>`).join("")}</nav>
