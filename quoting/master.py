@@ -76,6 +76,25 @@ def loose(s) -> str:
     return re.sub(r"(?<=\d)[X*/](?=\d)", "*", norm(s))
 
 
+_SIZE = r"(\d+(?:[.,]\d+)?)"
+_TWO_SIZES = re.compile(rf"[A-Z]+{_SIZE}[X*]{_SIZE}")          # FL100*8, FLA100*18
+_FLAT = re.compile(rf"(?:FL|FLA|FLAT|FLB|BFL|FB|FLT){_SIZE}[X*]{_SIZE}")
+
+
+def _two_sizes(pattern, name) -> tuple[float, float] | None:
+    m = pattern.fullmatch(norm(name))
+    return tuple(float(x.replace(",", ".")) for x in m.groups()) if m else None
+
+
+def misnamed(alias, kind: str, dims: dict) -> bool:
+    """A flat's name on a square bar. The master workbook lists FL100*8 as a name
+    of the 100 square bar, which would weigh the flat at 78.5 kg/m, not 6.28."""
+    if kind != "ProfileB" or not dims.get("h") or dims.get("h") != dims.get("b"):
+        return False
+    two = _two_sizes(_TWO_SIZES, alias)
+    return bool(two) and two[0] != two[1]
+
+
 def _f(v):
     try:
         return float(v) if v not in (None, "") else None
@@ -122,6 +141,11 @@ class Master:
             if stale:                                   # aliases loaded before loose names were kept
                 c.executemany("UPDATE master_aliases SET loose = ? WHERE rowid = ?",
                               [(loose(r[1]), r[0]) for r in stale])
+            wrong = [(r["rowid"],) for r in c.execute(      # loaded before flats' names were kept off square bars
+                "SELECT a.rowid AS rowid, a.alias, s.type, s.dims FROM master_sections s "
+                "JOIN master_aliases a ON a.name = s.name WHERE s.type = 'ProfileB'").fetchall()
+                if misnamed(r["alias"], r["type"], json.loads(r["dims"]))]
+            c.executemany("DELETE FROM master_aliases WHERE rowid = ?", wrong)
 
     # -- loading ------------------------------------------------------------------
 
@@ -154,12 +178,12 @@ class Master:
         for need in ("DefinitionName", "Region", "Alias"):
             if need not in acol:
                 raise MasterError(f"The Aliases sheet has no {need} column.")
-        known = {s[0] for s in secs}
+        known = {s[0]: (s[1], json.loads(s[3])) for s in secs}
         aliases, seen = [], set()
         for r in arows:
             g = lambda k: (r[acol[k]] if acol[k] < len(r) else None) or ""
             name, region, alias = g("DefinitionName").strip(), g("Region").strip(), g("Alias").strip()
-            if name in known and alias and (norm(alias), region, name) not in seen:
+            if name in known and alias and (norm(alias), region, name) not in seen and not misnamed(alias, *known[name]):
                 seen.add((norm(alias), region, name))
                 aliases.append((norm(alias), alias, region, name, loose(alias)))
         if not secs:
@@ -218,7 +242,8 @@ class Master:
 
     def section(self, designation, region: str | None = None) -> dict | None:
         """The master section a name means: the user's region's names first, then
-        any region's, then the master's own name."""
+        any region's, then the master's own name. A flat goes by FL, FB, FLAT ...
+        as well as the master's FLT, width x thickness or the other way round."""
         n = norm(designation)
         if not n:
             return None
@@ -228,8 +253,12 @@ class Master:
         pick = next((h for h in hits if h["region"] == region), None) or (hits[0] if hits else None)
         name = pick["name"] if pick else None
         if not name:
-            own = self.db.one("SELECT name FROM master_sections WHERE upper(replace(name, ' ', '')) = ?", (n,))
-            name = own and own["name"]
+            own = self.db.one("SELECT name, type, dims FROM master_sections WHERE upper(replace(name, ' ', '')) = ?", (n,))
+            if own and not misnamed(n, own["type"], json.loads(own["dims"])):     # BFL1000*4 is listed 1000 square
+                name = own["name"]
+        if not name and (two := _two_sizes(_FLAT, n)):
+            flat = f"FLT{max(two):g}*{min(two):g}"
+            name = flat if self.db.one("SELECT 1 AS x FROM master_sections WHERE name = ?", (flat,)) else None
         return self.describe(name, region) if name else None
 
     def describe(self, name: str, region: str | None = None) -> dict | None:
