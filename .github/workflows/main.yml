@@ -14,12 +14,13 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.14'
 
       - name: Install Windows dependencies and PyInstaller
         run: |
           python -m pip install --upgrade pip
           if (Test-Path requirements-windows.txt) { pip install -r requirements-windows.txt } elseif (Test-Path requirements.txt) { pip install -r requirements.txt }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           pip install pyinstaller
 
       - name: Build Windows Executable
@@ -36,7 +37,7 @@ jobs:
           credential_id: ${{ secrets.CREDENTIAL_ID }}
           totp_secret: ${{ secrets.ES_TOTP_SECRET }}
           file_path: build_dist\SteelYieldQuotes.exe
-          output_path: signed\
+          output_path: signed
 
       - name: Upload Signed Windows EXE
         uses: actions/upload-artifact@v4
