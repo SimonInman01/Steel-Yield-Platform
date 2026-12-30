@@ -17,7 +17,7 @@ jobs:
           Write-Host "Password length: $($env:ES_PASSWORD.Length)"
           Write-Host "Credential ID length: $($env:CREDENTIAL_ID.Length)"
           $api = @("https:", "", "github.com", "repos", "SSLcom", "CodeSignTool", "releases", "latest") -join "/"
-          $release = Invoke-RestMethod -Uri $api
+          $release = Invoke-RestMethod -Uri $api -Headers @{ "User-Agent" = "GitHub-Actions" }
           $asset = $release.assets | Where-Object { $_.name -like "*windows*.zip" -or $_.name -like "CodeSignTool-v*.zip" } | Select-Object -First 1
           Write-Host "Downloading: $($asset.name)"
           curl.exe -fL -o CodeSignTool.zip $asset.browser_download_url
