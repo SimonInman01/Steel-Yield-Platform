@@ -16,8 +16,11 @@ jobs:
           Write-Host "Username length: $($env:ES_USERNAME.Length)"
           Write-Host "Password length: $($env:ES_PASSWORD.Length)"
           Write-Host "Credential ID length: $($env:CREDENTIAL_ID.Length)"
-          $url = @("https:", "", "github.com", "SSLcom", "CodeSignTool", "releases", "download", "v1.3.3", "CodeSignTool-v1.3.3-windows.zip") -join "/"
-          curl.exe -fL -o CodeSignTool.zip $url
+          $api = @("https:", "", "github.com", "repos", "SSLcom", "CodeSignTool", "releases", "latest") -join "/"
+          $release = Invoke-RestMethod -Uri $api
+          $asset = $release.assets | Where-Object { $_.name -like "*windows*.zip" -or $_.name -like "CodeSignTool-v*.zip" } | Select-Object -First 1
+          Write-Host "Downloading: $($asset.name)"
+          curl.exe -fL -o CodeSignTool.zip $asset.browser_download_url
           Expand-Archive -Path "CodeSignTool.zip" -DestinationPath "CodeSignTool" -Force
           $toolDir = Get-ChildItem -Path "CodeSignTool" -Directory | Select-Object -First 1
           $env:CODE_SIGN_TOOL_PATH = $toolDir.FullName
