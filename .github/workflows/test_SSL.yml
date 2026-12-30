@@ -1,0 +1,27 @@
+name: Test SSL.com Auth
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test-auth:
+    runs-on: windows-latest
+    steps:
+      - name: Verify SSL.com Username and Password
+        env:
+          ES_USERNAME: ${{ secrets.ES_USERNAME }}
+          ES_PASSWORD: ${{ secrets.ES_PASSWORD }}
+          CREDENTIAL_ID: ${{ secrets.CREDENTIAL_ID }}
+        run: |
+          Write-Host "Username length: $($env:ES_USERNAME.Length)"
+          Write-Host "Password length: $($env:ES_PASSWORD.Length)"
+          Write-Host "Credential ID length: $($env:CREDENTIAL_ID.Length)"
+          $url = @("https:", "", "github.com", "SSLcom", "CodeSignTool", "releases", "download", "v1.3.3", "CodeSignTool-v1.3.3-windows.zip") -join "/"
+          curl.exe -fL -o CodeSignTool.zip $url
+          Expand-Archive -Path "CodeSignTool.zip" -DestinationPath "CodeSignTool" -Force
+          $toolDir = Get-ChildItem -Path "CodeSignTool" -Directory | Select-Object -First 1
+          $env:CODE_SIGN_TOOL_PATH = $toolDir.FullName
+          $jarFile = Get-ChildItem -Path "$($toolDir.FullName)\jar" -Filter "code_sign_tool-*.jar" | Select-Object -First 1
+          java -Xmx1024M -jar $jarFile.FullName get_credential_ids `
+            -username="$env:ES_USERNAME" `
+            -password="$env:ES_PASSWORD"
