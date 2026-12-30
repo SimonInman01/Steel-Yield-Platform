@@ -34,7 +34,7 @@ jobs:
           CREDENTIAL_ID: ${{ secrets.CREDENTIAL_ID }}
           ES_TOTP_SECRET: ${{ secrets.ES_TOTP_SECRET }}
         run: |
-          $url = "https://github.com"
+           - name: Sign EXE with SSL.com CodeSignTool
           curl.exe -L -o CodeSignTool.zip $url
           Expand-Archive -Path "CodeSignTool.zip" -DestinationPath "CodeSignTool" -Force
           $toolDir = Get-ChildItem -Path "CodeSignTool" -Directory | Select-Object -First 1
