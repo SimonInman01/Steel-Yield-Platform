@@ -1,17 +1,50 @@
-      - name: Sign EXE with SSL.com CodeSignTool
-        env:
-          ES_USERNAME: ${{ secrets.ES_USERNAME }}
-          ES_PASSWORD: ${{ secrets.ES_PASSWORD }}
-          CREDENTIAL_ID: ${{ secrets.CREDENTIAL_ID }}
-          ES_TOTP_SECRET: ${{ secrets.ES_TOTP_SECRET }}
+name: Build and Sign Windows EXE
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-sign:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Install Windows dependencies and PyInstaller
         run: |
-          Invoke-WebRequest -Uri "https://ssl.com" -OutFile "CodeSignTool.zip"
-          Expand-Archive -Path "CodeSignTool.zip" -DestinationPath "CodeSignTool" -Force
-          $toolDir = Get-ChildItem -Path "CodeSignTool" -Directory | Select-Object -First 1
-          & "$($toolDir.FullName)\CodeSignTool.bat" sign `
-            -username="$env:ES_USERNAME" `
-            -password="$env:ES_PASSWORD" `
-            -credential_id="$env:CREDENTIAL_ID" `
-            -totp_secret="$env:ES_TOTP_SECRET" `
-            -input_file_path="$env:GITHUB_WORKSPACE\build_dist\SteelYieldQuotes.exe" `
-            -output_dir_path="$env:GITHUB_WORKSPACE\signed"
+          python -m pip install --upgrade pip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip install -r requirements-windows.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build Windows Executable
+        run: |
+          New-Item -ItemType Directory -Force -Path build_dist, signed
+          pyinstaller --onefile --distpath build_dist --name "SteelYieldQuotes" app.py
+
+      - name: Sign EXE with SSL.com EV Certificate
+        uses: sslcom/esigner-codesign@develop
+        with:
+          command: sign
+          username: ${{ secrets.ES_USERNAME }}
+          password: ${{ secrets.ES_PASSWORD }}
+          credential_id: ${{ secrets.CREDENTIAL_ID }}
+          totp_secret: ${{ secrets.ES_TOTP_SECRET }}
+          file_path: build_dist\SteelYieldQuotes.exe
+          output_path: signed
+
+      - name: Upload Signed Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: SteelYieldQuotes-Signed-Windows
+          path: signed\SteelYieldQuotes.exe
+          if-no-files-found: error
