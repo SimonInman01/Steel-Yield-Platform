@@ -56,3 +56,6 @@ jobs:
           name: SteelYieldQuotes-Signed-Windows
           path: signed\SteelYieldQuotes.exe
 
+        if (-not (Test-Path "$env:GITHUB_WORKSPACE\signed\SteelYieldQuotes.exe")) {
+            throw "CodeSignTool did not produce signed\SteelYieldQuotes.exe"
+
