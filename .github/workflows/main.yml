@@ -34,12 +34,12 @@ jobs:
           CREDENTIAL_ID: ${{ secrets.CREDENTIAL_ID }}
           ES_TOTP_SECRET: ${{ secrets.ES_TOTP_SECRET }}
         run: |
-          $url = @("https:", "", "github.com", "SSLcom", "CodeSignTool", "releases", "download", "v1.3.3", "CodeSignTool-v1.3.3-windows.zip") -join "/"
+          $url = @("https:", "", "github.com", "SSLcom", "CodeSignTool", "releases", "download", "v1.3.2", "CodeSignTool-v1.3.2-windows.zip") -join "/"
           curl.exe -fL -o CodeSignTool.zip $url
           Expand-Archive -Path "CodeSignTool.zip" -DestinationPath "CodeSignTool" -Force
-          $toolDir = Get-ChildItem -Path "CodeSignTool" -Directory | Select-Object -First 1
-          $env:CODE_SIGN_TOOL_PATH = $toolDir.FullName
-          $jarFile = Get-ChildItem -Path "$($toolDir.FullName)\jar" -Filter "code_sign_tool-*.jar" | Select-Object -First 1
+          $toolDir = (Resolve-Path "CodeSignTool").Path
+          $env:CODE_SIGN_TOOL_PATH = $toolDir
+          $jarFile = Get-ChildItem -Path "$toolDir\jar" -Filter "code_sign_tool-*.jar" | Select-Object -First 1
           java -Xmx1024M -jar $jarFile.FullName sign `
             -username="$env:ES_USERNAME" `
             -password="$env:ES_PASSWORD" `
@@ -47,6 +47,8 @@ jobs:
             -totp_secret="$env:ES_TOTP_SECRET" `
             -input_file_path="$env:GITHUB_WORKSPACE\build_dist\SteelYieldQuotes.exe" `
             -output_dir_path="$env:GITHUB_WORKSPACE\signed"
+          # CodeSignTool can exit 0 after an error, so check that it wrote the file
+          if (-not (Test-Path "$env:GITHUB_WORKSPACE\signed\SteelYieldQuotes.exe")) { throw "CodeSignTool did not produce a signed EXE; see its output above" }
 
       - name: Upload Signed Windows EXE
         uses: actions/upload-artifact@v4
