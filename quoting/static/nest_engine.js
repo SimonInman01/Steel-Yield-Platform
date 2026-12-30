@@ -30,7 +30,7 @@ const NC_GROUP_ = NC_GROUP;
 // ---------------------------------------------------------------------------------------------------------------------
 const DEFAULTS = () => ({
   machine: { feed: 'L2R', measuring: 'gripper_truck', cut_width: 3, clear_cut: 45, clamp_distance: 80, max_cw: 45, max_ccw: 60,
-    min_angle: 0, max_clamp_open: 1270, roller_dia: 56, clamp_width: 220, clamp_axis: 200, roller_y: [150, 400], wheel_to_blade: 0,
+    min_angle: 0, max_clamp_open: 1270, roller_dia: 56, clamp_width: 220, clamp_axis: 200, roller_y: 'unknown', wheel_to_blade: 0,
     xlimit_form: 'explicit', min_piece_override: null },
   supply: { mode: 'stock',                       // 'stock' = stockist standard lengths, 'mill' = order to length
     stock: { hollow: [7500, 15300], angle: [6000, 12000], flat: [6000, 12000], open: [6000, 8500, 12200, 15300, 18500], bar: [6000, 12000] },
@@ -54,18 +54,29 @@ function minPiece(m) {
   if (m.min_piece_override != null && m.min_piece_override !== '') return +m.min_piece_override;
   return m.measuring === 'measuring_wheels' ? m.wheel_to_blade : (m.clamp_distance + m.cut_width);
 }
-// X-limit of the horizontal clamp (method s3). beta machine-view deg, w collision width
+// Lowest Y of the two horizontal-clamp rollers when the saw is turned by b (radians, + = toward the truck). The clamp turns
+// with the saw, so the heights follow the angle and the clamp axis position; they are not fixed numbers. Same order as the
+// X positions in xLimit: [x1's roller, x2's roller]. The roller that swings furthest toward the truck is the lower one.
+function rollerHeights(b, m) {
+  const r = m.roller_dia / 2, c1 = m.clamp_width / 2 - r, c2 = m.clamp_axis + r;
+  return [c2 * Math.cos(b) + c1 * Math.sin(b) - r, c2 * Math.cos(b) - c1 * Math.sin(b) - r];
+}
+// Highest a roller can ever be at this clamp position, at any saw angle. A typed-in height above it cannot be right.
+const rollerReach = m => { const r = m.roller_dia / 2; return Math.hypot(m.clamp_width / 2 - r, m.clamp_axis + r) - r; };
+const rollerYKnown = m => Array.isArray(m.roller_y) && m.roller_y.length === 2 && m.roller_y.every(y => typeof y === 'number' && y >= 0 && y <= rollerReach(m));
 // Horizontal-clamp X-limit (method s3): how far an angled cut must stay from the clamp so the rollers do not collide.
-// betaMachine = angle as the machine sees it (sign flips with feed direction), w = width the blade crosses. Roller heights
-// unknown => the larger of the two clearances is used (safe side).
+// betaMachine = angle as the machine sees it (sign flips with feed direction), w = width the blade crosses.
+// Roller heights unknown, or typed in but impossible => the larger of the two clearances is used (safe side). Known heights
+// can only let a section pass under a roller when the calculated height at this angle allows it too. Every roller the
+// section reaches counts, and the larger clearance wins.
 function xLimit(betaMachine, w, m) {
   const sgn = m.feed === 'R2L' ? -1 : 1, b = rad(betaMachine * sgn), r = m.roller_dia / 2, c1 = m.clamp_width / 2 - r, c2 = m.clamp_axis + r, d = m.roller_dia;
   const x1 = m.xlimit_form === 'geometric' ? c2 * Math.sin(b) - c1 * Math.cos(b) - 2 * r : c2 * Math.sin(b) + r - c1 * Math.cos(b) - d;
   const x2 = m.xlimit_form === 'geometric' ? c2 * Math.sin(b) + c1 * Math.cos(b) : c2 * Math.sin(b) + r + c1 * Math.cos(b) - d;
-  const [y1, y2] = m.roller_y === 'unknown' ? ['u', 'u'] : m.roller_y;
-  let x;
-  if (y1 === 'u') x = Math.max(x1, x2); else if (w > y1) x = x1; else if (w > y2) x = x2; else x = 0;
-  return Math.max(0, x);
+  if (!rollerYKnown(m)) return Math.max(0, x1, x2);
+  const [h1, h2] = rollerHeights(b, m), lo = Math.min(...m.roller_y), hi = Math.max(...m.roller_y);
+  const y1 = Math.min(h1, h1 <= h2 ? lo : hi), y2 = Math.min(h2, h1 <= h2 ? hi : lo);
+  return Math.max(0, w > y1 ? x1 : 0, w > y2 ? x2 : 0);
 }
 const machAngle = (drawn, m) => m.feed === 'R2L' ? -drawn : drawn;
 // Which end of a placed part leads (meets the previous cut) and which trails, taking the end-for-end flip into account.

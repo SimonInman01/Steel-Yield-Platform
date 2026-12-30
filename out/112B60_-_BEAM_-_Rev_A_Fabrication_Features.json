@@ -1,0 +1,164 @@
+{
+  "exchange_view": "LogicSteel Fabrication Manufacturing View v0.1",
+  "ifc_schema": "IFC2X3",
+  "source_status": "DRAWING_DERIVED_DRAFT",
+  "coordinate_system": "Local fabrication coordinates in millimetres",
+  "generated_utc": "2026-12-11T13:10:16+00:00",
+  "assemblies": [
+    {
+      "assembly_mark": "UNKNOWN",
+      "quantity": null,
+      "overall_length_mm": null,
+      "total_mass_kg": null,
+      "total_mass_kg_computed": 1044.9523487499998,
+      "finish": null,
+      "release_state": "BLOCKED_RFI",
+      "parts": [
+        {
+          "part_mark": "112B60",
+          "assembly_mark": "UNKNOWN",
+          "parent_mark": null,
+          "mark_kind": null,
+          "part_type": "MAIN_MEMBER",
+          "ifc_class": "IfcMember",
+          "profile": {
+            "designation": "W18X55",
+            "raw_text": "W18X55",
+            "catalogue_id": "EN10365:W18X55",
+            "family": "W",
+            "ifc_profile_class": "IfcIShapeProfileDef",
+            "dstv_code": null,
+            "resolved": true,
+            "depth_mm": 459.74,
+            "width_mm": 191.26,
+            "web_thickness_mm": 9.91,
+            "flange_thickness_mm": 16.0,
+            "fillet_radius_mm": 10.16,
+            "thickness_mm": null,
+            "mass_per_m": 81.85,
+            "block_reason": null,
+            "evidence": {
+              "source_object_ids": [
+                "text_0061",
+                "text_0063",
+                "text_0064",
+                "text_0066",
+                "text_0067",
+                "text_0060"
+              ],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "qty=1 | profile=W18X55 | length=41'-10 5/8\" | weight=2309 | material=A992 | pos=112B60",
+              "confidence": 1.0,
+              "note": null,
+              "ink": null
+            }
+          },
+          "material": {
+            "grade": "A992",
+            "raw_text": "A992",
+            "standard": null,
+            "density_kg_m3": 7850.0,
+            "resolved": false,
+            "evidence": {
+              "source_object_ids": [
+                "text_0061",
+                "text_0063",
+                "text_0064",
+                "text_0066",
+                "text_0067",
+                "text_0060"
+              ],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "qty=1 | profile=W18X55 | length=41'-10 5/8\" | weight=2309 | material=A992 | pos=112B60",
+              "confidence": 1.0,
+              "note": null,
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 1,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 12766.675,
+          "width_mm": 191.26,
+          "height_mm": 459.74,
+          "thickness_mm": null,
+          "mass_kg": 2309.0,
+          "mass_kg_computed": 1044.9523487499998,
+          "placement_xyz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "placement_status": "VALIDATED",
+          "instance_placements": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "instance_labels": [
+            "112B60"
+          ],
+          "instance_notes": [
+            ""
+          ],
+          "instance_axes": [],
+          "local_datum_convention": "MEMBER_LOCAL_END1_ORIGIN_X_ALONG_AXIS",
+          "profile_rotation_deg": 0.0,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [],
+            "contours": [],
+            "end_cuts": [],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 0,
+            "scribes": 0,
+            "weld_instruction": "3. FIELD WELD 1/4\" MIN FILLET",
+            "validation_status": "EXTRACTED"
+          },
+          "geometry_status": "BASE_SOLID_ONLY",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_REVISION_UNKNOWN (112B60 - BEAM - Rev A.pdf): no revision identified in the title block.",
+            "DRAWING_STATUS_UNKNOWN (112B60 - BEAM - Rev A.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": null,
+          "evidence": {
+            "source_object_ids": [
+              "text_0061",
+              "text_0063",
+              "text_0064",
+              "text_0066",
+              "text_0067",
+              "text_0060"
+            ],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "qty=1 | profile=W18X55 | length=41'-10 5/8\" | weight=2309 | material=A992 | pos=112B60",
+            "confidence": 1.0,
+            "note": null,
+            "ink": null
+          },
+          "validation_messages": [
+            "MASS_MISMATCH schedule=2309 computed=1044.95"
+          ]
+        }
+      ]
+    }
+  ]
+}

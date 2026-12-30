@@ -139,3 +139,23 @@ console.log(JSON.stringify({ex: prep.exceptions.length, bars: r.scen.std.sum.bar
 """.replace("PARTS", json.dumps(parts)))
     out = json.loads(subprocess.run([node, str(script)], capture_output=True, text=True, check=True).stdout)
     assert out == {"ex": 0, "bars": 1, "shared": 1}
+
+
+def test_angled_cuts_keep_the_safe_clamp_roller_clearance(tmp_path):
+    """Old saved roller heights (150/400 at clamp axis 200) are impossible: the engine must use the larger clearance."""
+    import json
+    import shutil
+    import subprocess
+    from pathlib import Path
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    engine = Path(__file__).resolve().parent.parent / "quoting" / "static" / "nest_engine.js"
+    script = tmp_path / "clamp.js"
+    script.write_text(engine.read_text() + """
+const m = DEFAULTS().machine, old = Object.assign({}, m, {roller_y: [150, 400]});
+console.log(JSON.stringify([m, old].map(x => [30, 45].map(a => Math.round(xLimit(a, 300, x))))));
+""")
+    out = json.loads(subprocess.run([node, str(script)], capture_output=True, text=True, check=True).stdout)
+    assert out == [[157, 191], [157, 191]]

@@ -1,0 +1,124 @@
+{
+ "format": "LogicSteel fabrication feature evidence",
+ "version": "0.1",
+ "sheets": [
+  {
+   "sheet_id": "UB-UC-PFC - DRIOUN p28.pdf",
+   "source_file": "UB-UC-PFC - DRIOUN p28.pdf",
+   "source_path": "/Users/simoninman/Documents/Project Work/pdf_fabrication_interpreter/out/UB-UC-PFC - DRIOUN/_sheets/UB-UC-PFC - DRIOUN p28.pdf",
+   "sha256": "ce22a98177801e228edefb06899580419ca96da5bf4dd4374f82c78e1a28bc6f",
+   "plate_details": [],
+   "assemblies": [
+    {
+     "assembly_mark": "UNKNOWN",
+     "parts": [
+      {
+       "part_mark": "RB11/10",
+       "parent_mark": null,
+       "mark_kind": null,
+       "assembly_mark": "UNKNOWN",
+       "part_type": "MAIN_MEMBER",
+       "designation": "UB150*18",
+       "grade": "300PLUS",
+       "profile_width_mm": 75.0,
+       "profile_depth_mm": 155.0,
+       "profile_family": "UB",
+       "web_thickness_mm": 6.0,
+       "flange_thickness_mm": 9.5,
+       "fillet_radius_mm": 8.0,
+       "length_mm": 2392.0,
+       "thickness_mm": null,
+       "width_mm": 75.0,
+       "quantity": 1,
+       "placement_status": "VALIDATED",
+       "validation_messages": [],
+       "evidence": {
+        "raw_value": "pos=RB11/10 | profile=UB150*18 | material=300PLUS | qty=1 | length=2392 | weight=43.05",
+        "ink": null
+       },
+       "holes": [
+        {
+         "feature_id": "H001",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": 35.0,
+         "y_mm": 103.0,
+         "face": "v",
+         "coordinate_status": "PRINTED_STATION_CORROBORATED",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22 by callout; station 35.0 (RUNNING_ORDINATE); 103.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 1.0,
+          "ink": null
+         }
+        },
+        {
+         "feature_id": "H002",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": 2306.0,
+         "y_mm": 102.0,
+         "face": "v",
+         "coordinate_status": "PRINTED_STATION_CORROBORATED",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22 by callout; station 2306.0 (CHAIN_CLOSING_ON_THE_LENGTH); 102.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 1.0,
+          "ink": null
+         }
+        },
+        {
+         "feature_id": "H003",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": 2302.0,
+         "y_mm": 52.0,
+         "face": "v",
+         "coordinate_status": "PRINTED_STATION_CORROBORATED",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22 by callout; station 2302.0 (RUNNING_ORDINATE); 52.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 1.0,
+          "ink": null
+         }
+        },
+        {
+         "feature_id": "H004",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": 35.0,
+         "y_mm": 53.0,
+         "face": "v",
+         "coordinate_status": "PRINTED_STATION_CORROBORATED",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22 by callout; station 35.0 (RUNNING_ORDINATE); 53.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 1.0,
+          "ink": null
+         }
+        }
+       ],
+       "end_cuts": [],
+       "notches": [],
+       "corner_cuts": [],
+       "bends": [],
+       "contours": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

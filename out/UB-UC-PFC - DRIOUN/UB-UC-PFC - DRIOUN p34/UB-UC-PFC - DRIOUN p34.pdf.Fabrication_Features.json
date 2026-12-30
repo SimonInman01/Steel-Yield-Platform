@@ -1,0 +1,125 @@
+{
+ "format": "LogicSteel fabrication feature evidence",
+ "version": "0.1",
+ "sheets": [
+  {
+   "sheet_id": "UB-UC-PFC - DRIOUN p34.pdf",
+   "source_file": "UB-UC-PFC - DRIOUN p34.pdf",
+   "source_path": "/Users/simoninman/Documents/Project Work/pdf_fabrication_interpreter/out/UB-UC-PFC - DRIOUN/_sheets/UB-UC-PFC - DRIOUN p34.pdf",
+   "sha256": "48b9e46060e173e5f015d1e8b780a578aa246d248fed482d115f8e853336e462",
+   "plate_details": [],
+   "assemblies": [
+    {
+     "assembly_mark": "UNKNOWN",
+     "parts": [
+      {
+       "part_mark": "RB16/3",
+       "parent_mark": null,
+       "mark_kind": null,
+       "assembly_mark": "UNKNOWN",
+       "part_type": "MAIN_MEMBER",
+       "designation": "UB360*45",
+       "grade": "300PLUS",
+       "profile_width_mm": 171.0,
+       "profile_depth_mm": 352.0,
+       "profile_family": "UB",
+       "web_thickness_mm": 6.9,
+       "flange_thickness_mm": 9.7,
+       "fillet_radius_mm": 11.4,
+       "length_mm": 4731.0,
+       "thickness_mm": null,
+       "width_mm": 171.0,
+       "quantity": 1,
+       "placement_status": "VALIDATED",
+       "validation_messages": [],
+       "evidence": {
+        "raw_value": "pos=RB16/3 | profile=UB360*45 | material=300PLUS | qty=1 | length=4731 | weight=211.48",
+        "ink": null
+       },
+       "holes": [
+        {
+         "feature_id": "H001",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": 4696.0,
+         "y_mm": 286.0,
+         "face": "v",
+         "coordinate_status": "PRINTED_DIMENSIONS",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22 by callout; station 4696.0 (RUNNING_ORDINATE); 286.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 1.0,
+          "ink": null
+         }
+        },
+        {
+         "feature_id": "H002",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": 4696.0,
+         "y_mm": 176.0,
+         "face": "v",
+         "coordinate_status": "PRINTED_DIMENSIONS",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22 by callout; station 4696.0 (RUNNING_ORDINATE_SAME_COLUMN); 176.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 1.0,
+          "ink": null
+         }
+        },
+        {
+         "feature_id": "H003",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": 4696.0,
+         "y_mm": 66.0,
+         "face": "v",
+         "coordinate_status": "PRINTED_DIMENSIONS",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22 by callout; station 4696.0 (RUNNING_ORDINATE_SAME_COLUMN); 66.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 1.0,
+          "ink": null
+         }
+        }
+       ],
+       "end_cuts": [
+        {
+         "end": "START",
+         "angle_deg": 2.44,
+         "x_at_centre": 7.5,
+         "normal": [
+          -0.999048,
+          -0.04362,
+          0.0
+         ],
+         "source": "DRAWING",
+         "direction_read": false,
+         "evidence": {
+          "raw_value": "START end leans 2.44 deg over the 352 mm depth; offset 15 printed",
+          "note": null,
+          "extraction_method": "NATIVE_VECTOR",
+          "ink": null
+         }
+        }
+       ],
+       "notches": [],
+       "corner_cuts": [],
+       "bends": [],
+       "contours": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

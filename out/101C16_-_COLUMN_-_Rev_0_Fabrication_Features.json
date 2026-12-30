@@ -1,0 +1,1151 @@
+{
+  "exchange_view": "LogicSteel Fabrication Manufacturing View v0.1",
+  "ifc_schema": "IFC2X3",
+  "source_status": "DRAWING_DERIVED_DRAFT",
+  "coordinate_system": "Local fabrication coordinates in millimetres",
+  "generated_utc": "2026-12-11T13:10:17+00:00",
+  "assemblies": [
+    {
+      "assembly_mark": "UNKNOWN",
+      "quantity": null,
+      "overall_length_mm": null,
+      "total_mass_kg": null,
+      "total_mass_kg_computed": 926.464111,
+      "finish": null,
+      "release_state": "BLOCKED_RFI",
+      "parts": [
+        {
+          "part_mark": "101C16",
+          "assembly_mark": "UNKNOWN",
+          "parent_mark": null,
+          "mark_kind": null,
+          "part_type": "MAIN_MEMBER",
+          "ifc_class": "IfcMember",
+          "profile": {
+            "designation": "W14X120",
+            "raw_text": "W14X120",
+            "catalogue_id": "EN10365:W14X120",
+            "family": "W",
+            "ifc_profile_class": "IfcIShapeProfileDef",
+            "dstv_code": null,
+            "resolved": true,
+            "depth_mm": 368.3,
+            "width_mm": 373.38,
+            "web_thickness_mm": 14.99,
+            "flange_thickness_mm": 23.88,
+            "fillet_radius_mm": 15.24,
+            "thickness_mm": null,
+            "mass_per_m": 178.58,
+            "block_reason": null,
+            "evidence": {
+              "source_object_ids": [
+                "text_0065",
+                "text_0067",
+                "text_0068",
+                "text_0070",
+                "text_0071",
+                "text_0064"
+              ],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "qty=1 | profile=W14X120 | length=17'-0 1/4\" | weight=2045 | material=A992 | pos=101C16",
+              "confidence": 1.0,
+              "note": null,
+              "ink": null
+            }
+          },
+          "material": {
+            "grade": "A992",
+            "raw_text": "A992",
+            "standard": null,
+            "density_kg_m3": 7850.0,
+            "resolved": false,
+            "evidence": {
+              "source_object_ids": [
+                "text_0065",
+                "text_0067",
+                "text_0068",
+                "text_0070",
+                "text_0071",
+                "text_0064"
+              ],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "qty=1 | profile=W14X120 | length=17'-0 1/4\" | weight=2045 | material=A992 | pos=101C16",
+              "confidence": 1.0,
+              "note": null,
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 1,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 5187.95,
+          "width_mm": 373.38,
+          "height_mm": 368.3,
+          "thickness_mm": null,
+          "mass_kg": 2045.0,
+          "mass_kg_computed": 926.464111,
+          "placement_xyz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "placement_status": "VALIDATED",
+          "instance_placements": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "instance_labels": [
+            "101C16"
+          ],
+          "instance_notes": [
+            ""
+          ],
+          "instance_axes": [],
+          "local_datum_convention": "MEMBER_LOCAL_END1_ORIGIN_X_ALONG_AXIS",
+          "profile_rotation_deg": 0.0,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [],
+            "contours": [],
+            "end_cuts": [],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 0,
+            "scribes": 0,
+            "weld_instruction": "3. FIELD WELD 1/4\" MIN FILLET",
+            "validation_status": "EXTRACTED"
+          },
+          "geometry_status": "BASE_SOLID_ONLY",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_REVISION_UNKNOWN (101C16 - COLUMN - Rev 0.pdf): no revision identified in the title block.",
+            "DRAWING_STATUS_UNKNOWN (101C16 - COLUMN - Rev 0.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": null,
+          "evidence": {
+            "source_object_ids": [
+              "text_0065",
+              "text_0067",
+              "text_0068",
+              "text_0070",
+              "text_0071",
+              "text_0064"
+            ],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "qty=1 | profile=W14X120 | length=17'-0 1/4\" | weight=2045 | material=A992 | pos=101C16",
+            "confidence": 1.0,
+            "note": null,
+            "ink": null
+          },
+          "validation_messages": [
+            "MASS_MISMATCH schedule=2045 computed=926.46"
+          ]
+        },
+        {
+          "part_mark": "BP2",
+          "assembly_mark": "UNKNOWN",
+          "parent_mark": null,
+          "mark_kind": null,
+          "part_type": "SECONDARY_MEMBER",
+          "ifc_class": "IfcMember",
+          "profile": {
+            "designation": "PL11/2\"X20\"",
+            "raw_text": "PL1 1/2\"X20\"",
+            "catalogue_id": null,
+            "family": null,
+            "ifc_profile_class": null,
+            "dstv_code": null,
+            "resolved": false,
+            "depth_mm": null,
+            "width_mm": null,
+            "web_thickness_mm": null,
+            "flange_thickness_mm": null,
+            "fillet_radius_mm": null,
+            "thickness_mm": null,
+            "mass_per_m": null,
+            "block_reason": "PROFILE_NOT_IN_CATALOGUE",
+            "evidence": {
+              "source_object_ids": [
+                "text_0075",
+                "text_0074",
+                "text_0079",
+                "text_0078",
+                "text_0077",
+                "text_0076"
+              ],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "qty=1 | pos=BP2 | profile=PL1 1/2\"X20\" | length=2'-0\" | weight=204 | material=A36",
+              "confidence": 1.0,
+              "note": null,
+              "ink": null
+            }
+          },
+          "material": {
+            "grade": "A36",
+            "raw_text": "A36",
+            "standard": null,
+            "density_kg_m3": 7850.0,
+            "resolved": false,
+            "evidence": {
+              "source_object_ids": [
+                "text_0075",
+                "text_0074",
+                "text_0079",
+                "text_0078",
+                "text_0077",
+                "text_0076"
+              ],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "qty=1 | pos=BP2 | profile=PL1 1/2\"X20\" | length=2'-0\" | weight=204 | material=A36",
+              "confidence": 1.0,
+              "note": null,
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 1,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 609.6,
+          "width_mm": null,
+          "height_mm": null,
+          "thickness_mm": null,
+          "mass_kg": 204.0,
+          "mass_kg_computed": null,
+          "placement_xyz": null,
+          "placement_status": "UNRESOLVED_ALONG_MEMBER",
+          "instance_placements": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "instance_labels": [
+            "BP2-01"
+          ],
+          "instance_notes": [
+            "along-member position UNRESOLVED: the schedule counts this piece and no view places it"
+          ],
+          "instance_axes": [
+            [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ]
+            ]
+          ],
+          "local_datum_convention": "UNRESOLVED",
+          "profile_rotation_deg": null,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [],
+            "contours": [],
+            "end_cuts": [],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 0,
+            "scribes": 0,
+            "weld_instruction": "3. FIELD WELD 1/4\" MIN FILLET",
+            "validation_status": "EXTRACTED"
+          },
+          "geometry_status": "BASE_SOLID_ONLY",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_REVISION_UNKNOWN (101C16 - COLUMN - Rev 0.pdf): no revision identified in the title block.",
+            "DRAWING_STATUS_UNKNOWN (101C16 - COLUMN - Rev 0.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "MEMBER_DATUM_CONVENTION_UNRESOLVED",
+            "PART_PLACEMENT_UNRESOLVED_ALONG_MEMBER",
+            "PROFILE_NOT_RESOLVED_AGAINST_CATALOGUE",
+            "PROFILE_ROTATION_UNRESOLVED",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": null,
+          "evidence": {
+            "source_object_ids": [
+              "text_0075",
+              "text_0074",
+              "text_0079",
+              "text_0078",
+              "text_0077",
+              "text_0076"
+            ],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "qty=1 | pos=BP2 | profile=PL1 1/2\"X20\" | length=2'-0\" | weight=204 | material=A36",
+            "confidence": 1.0,
+            "note": null,
+            "ink": null
+          },
+          "validation_messages": []
+        },
+        {
+          "part_mark": "p13",
+          "assembly_mark": "UNKNOWN",
+          "parent_mark": null,
+          "mark_kind": null,
+          "part_type": "SECONDARY_MEMBER",
+          "ifc_class": "IfcMember",
+          "profile": {
+            "designation": "PL1/2\"X51/2\"",
+            "raw_text": "PL1/2\"X5 1/2\"",
+            "catalogue_id": null,
+            "family": null,
+            "ifc_profile_class": null,
+            "dstv_code": null,
+            "resolved": false,
+            "depth_mm": null,
+            "width_mm": null,
+            "web_thickness_mm": null,
+            "flange_thickness_mm": null,
+            "fillet_radius_mm": null,
+            "thickness_mm": null,
+            "mass_per_m": null,
+            "block_reason": "PROFILE_NOT_IN_CATALOGUE",
+            "evidence": {
+              "source_object_ids": [
+                "text_0082",
+                "text_0081",
+                "text_0086",
+                "text_0085",
+                "text_0084",
+                "text_0083"
+              ],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "qty=1 | pos=p13 | profile=PL1/2\"X5 1/2\" | length=1'-8 1/2\" | weight=16 | material=A36",
+              "confidence": 1.0,
+              "note": null,
+              "ink": null
+            }
+          },
+          "material": {
+            "grade": "A36",
+            "raw_text": "A36",
+            "standard": null,
+            "density_kg_m3": 7850.0,
+            "resolved": false,
+            "evidence": {
+              "source_object_ids": [
+                "text_0082",
+                "text_0081",
+                "text_0086",
+                "text_0085",
+                "text_0084",
+                "text_0083"
+              ],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "qty=1 | pos=p13 | profile=PL1/2\"X5 1/2\" | length=1'-8 1/2\" | weight=16 | material=A36",
+              "confidence": 1.0,
+              "note": null,
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 1,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 520.7,
+          "width_mm": null,
+          "height_mm": null,
+          "thickness_mm": null,
+          "mass_kg": 16.0,
+          "mass_kg_computed": null,
+          "placement_xyz": null,
+          "placement_status": "UNRESOLVED_ALONG_MEMBER",
+          "instance_placements": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "instance_labels": [
+            "p13-01"
+          ],
+          "instance_notes": [
+            "along-member position UNRESOLVED: the schedule counts this piece and no view places it"
+          ],
+          "instance_axes": [
+            [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ]
+            ]
+          ],
+          "local_datum_convention": "UNRESOLVED",
+          "profile_rotation_deg": null,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [],
+            "contours": [],
+            "end_cuts": [],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 0,
+            "scribes": 0,
+            "weld_instruction": "3. FIELD WELD 1/4\" MIN FILLET",
+            "validation_status": "EXTRACTED"
+          },
+          "geometry_status": "BASE_SOLID_ONLY",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_REVISION_UNKNOWN (101C16 - COLUMN - Rev 0.pdf): no revision identified in the title block.",
+            "DRAWING_STATUS_UNKNOWN (101C16 - COLUMN - Rev 0.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "MEMBER_DATUM_CONVENTION_UNRESOLVED",
+            "PART_PLACEMENT_UNRESOLVED_ALONG_MEMBER",
+            "PROFILE_NOT_RESOLVED_AGAINST_CATALOGUE",
+            "PROFILE_ROTATION_UNRESOLVED",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": null,
+          "evidence": {
+            "source_object_ids": [
+              "text_0082",
+              "text_0081",
+              "text_0086",
+              "text_0085",
+              "text_0084",
+              "text_0083"
+            ],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "qty=1 | pos=p13 | profile=PL1/2\"X5 1/2\" | length=1'-8 1/2\" | weight=16 | material=A36",
+            "confidence": 1.0,
+            "note": null,
+            "ink": null
+          },
+          "validation_messages": []
+        },
+        {
+          "part_mark": "p20",
+          "assembly_mark": "UNKNOWN",
+          "parent_mark": null,
+          "mark_kind": null,
+          "part_type": "SECONDARY_MEMBER",
+          "ifc_class": "IfcMember",
+          "profile": {
+            "designation": "PL5/8\"X141/8\"",
+            "raw_text": "PL5/8\"X14 1/8\"",
+            "catalogue_id": null,
+            "family": null,
+            "ifc_profile_class": null,
+            "dstv_code": null,
+            "resolved": false,
+            "depth_mm": null,
+            "width_mm": null,
+            "web_thickness_mm": null,
+            "flange_thickness_mm": null,
+            "fillet_radius_mm": null,
+            "thickness_mm": null,
+            "mass_per_m": null,
+            "block_reason": "PROFILE_NOT_IN_CATALOGUE",
+            "evidence": {
+              "source_object_ids": [
+                "text_0089",
+                "text_0088",
+                "text_0093",
+                "text_0092",
+                "text_0091",
+                "text_0090"
+              ],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "qty=2 | pos=p20 | profile=PL5/8\"X14 1/8\" | length=1'-8 1/2\" | weight=103 | material=A36",
+              "confidence": 1.0,
+              "note": null,
+              "ink": null
+            }
+          },
+          "material": {
+            "grade": "A36",
+            "raw_text": "A36",
+            "standard": null,
+            "density_kg_m3": 7850.0,
+            "resolved": false,
+            "evidence": {
+              "source_object_ids": [
+                "text_0089",
+                "text_0088",
+                "text_0093",
+                "text_0092",
+                "text_0091",
+                "text_0090"
+              ],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "qty=2 | pos=p20 | profile=PL5/8\"X14 1/8\" | length=1'-8 1/2\" | weight=103 | material=A36",
+              "confidence": 1.0,
+              "note": null,
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 2,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 520.7,
+          "width_mm": null,
+          "height_mm": null,
+          "thickness_mm": null,
+          "mass_kg": 103.0,
+          "mass_kg_computed": null,
+          "placement_xyz": null,
+          "placement_status": "UNRESOLVED_ALONG_MEMBER",
+          "instance_placements": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "instance_labels": [
+            "p20-01",
+            "p20-02"
+          ],
+          "instance_notes": [
+            "along-member position UNRESOLVED: the schedule counts this piece and no view places it",
+            "along-member position UNRESOLVED: the schedule counts this piece and no view places it"
+          ],
+          "instance_axes": [
+            [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ]
+            ],
+            [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ]
+            ]
+          ],
+          "local_datum_convention": "UNRESOLVED",
+          "profile_rotation_deg": null,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [],
+            "contours": [],
+            "end_cuts": [],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 0,
+            "scribes": 0,
+            "weld_instruction": "3. FIELD WELD 1/4\" MIN FILLET",
+            "validation_status": "EXTRACTED"
+          },
+          "geometry_status": "BASE_SOLID_ONLY",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_REVISION_UNKNOWN (101C16 - COLUMN - Rev 0.pdf): no revision identified in the title block.",
+            "DRAWING_STATUS_UNKNOWN (101C16 - COLUMN - Rev 0.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "MEMBER_DATUM_CONVENTION_UNRESOLVED",
+            "PART_PLACEMENT_UNRESOLVED_ALONG_MEMBER",
+            "PROFILE_NOT_RESOLVED_AGAINST_CATALOGUE",
+            "PROFILE_ROTATION_UNRESOLVED",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": null,
+          "evidence": {
+            "source_object_ids": [
+              "text_0089",
+              "text_0088",
+              "text_0093",
+              "text_0092",
+              "text_0091",
+              "text_0090"
+            ],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "qty=2 | pos=p20 | profile=PL5/8\"X14 1/8\" | length=1'-8 1/2\" | weight=103 | material=A36",
+            "confidence": 1.0,
+            "note": null,
+            "ink": null
+          },
+          "validation_messages": []
+        },
+        {
+          "part_mark": "p23",
+          "assembly_mark": "UNKNOWN",
+          "parent_mark": null,
+          "mark_kind": null,
+          "part_type": "SECONDARY_MEMBER",
+          "ifc_class": "IfcMember",
+          "profile": {
+            "designation": "PL11/4\"X145/8\"",
+            "raw_text": "PL1 1/4\"X14 5/8\"",
+            "catalogue_id": null,
+            "family": null,
+            "ifc_profile_class": null,
+            "dstv_code": null,
+            "resolved": false,
+            "depth_mm": null,
+            "width_mm": null,
+            "web_thickness_mm": null,
+            "flange_thickness_mm": null,
+            "fillet_radius_mm": null,
+            "thickness_mm": null,
+            "mass_per_m": null,
+            "block_reason": "PROFILE_NOT_IN_CATALOGUE",
+            "evidence": {
+              "source_object_ids": [
+                "text_0096",
+                "text_0095",
+                "text_0100",
+                "text_0099",
+                "text_0098",
+                "text_0097"
+              ],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "qty=1 | pos=p23 | profile=PL1 1/4\"X14 5/8\" | length=1'-4 1/2\" | weight=86 | material=A572-GR.50",
+              "confidence": 1.0,
+              "note": null,
+              "ink": null
+            }
+          },
+          "material": {
+            "grade": "A572-GR.50",
+            "raw_text": "A572-GR.50",
+            "standard": null,
+            "density_kg_m3": 7850.0,
+            "resolved": false,
+            "evidence": {
+              "source_object_ids": [
+                "text_0096",
+                "text_0095",
+                "text_0100",
+                "text_0099",
+                "text_0098",
+                "text_0097"
+              ],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "qty=1 | pos=p23 | profile=PL1 1/4\"X14 5/8\" | length=1'-4 1/2\" | weight=86 | material=A572-GR.50",
+              "confidence": 1.0,
+              "note": null,
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 1,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 419.1,
+          "width_mm": null,
+          "height_mm": null,
+          "thickness_mm": null,
+          "mass_kg": 86.0,
+          "mass_kg_computed": null,
+          "placement_xyz": null,
+          "placement_status": "UNRESOLVED_ALONG_MEMBER",
+          "instance_placements": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "instance_labels": [
+            "p23-01"
+          ],
+          "instance_notes": [
+            "along-member position UNRESOLVED: the schedule counts this piece and no view places it"
+          ],
+          "instance_axes": [
+            [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ]
+            ]
+          ],
+          "local_datum_convention": "UNRESOLVED",
+          "profile_rotation_deg": null,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [],
+            "contours": [],
+            "end_cuts": [],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 0,
+            "scribes": 0,
+            "weld_instruction": "3. FIELD WELD 1/4\" MIN FILLET",
+            "validation_status": "EXTRACTED"
+          },
+          "geometry_status": "BASE_SOLID_ONLY",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_REVISION_UNKNOWN (101C16 - COLUMN - Rev 0.pdf): no revision identified in the title block.",
+            "DRAWING_STATUS_UNKNOWN (101C16 - COLUMN - Rev 0.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "MEMBER_DATUM_CONVENTION_UNRESOLVED",
+            "PART_PLACEMENT_UNRESOLVED_ALONG_MEMBER",
+            "PROFILE_NOT_RESOLVED_AGAINST_CATALOGUE",
+            "PROFILE_ROTATION_UNRESOLVED",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": null,
+          "evidence": {
+            "source_object_ids": [
+              "text_0096",
+              "text_0095",
+              "text_0100",
+              "text_0099",
+              "text_0098",
+              "text_0097"
+            ],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "qty=1 | pos=p23 | profile=PL1 1/4\"X14 5/8\" | length=1'-4 1/2\" | weight=86 | material=A572-GR.50",
+            "confidence": 1.0,
+            "note": null,
+            "ink": null
+          },
+          "validation_messages": []
+        },
+        {
+          "part_mark": "p24",
+          "assembly_mark": "UNKNOWN",
+          "parent_mark": null,
+          "mark_kind": null,
+          "part_type": "SECONDARY_MEMBER",
+          "ifc_class": "IfcMember",
+          "profile": {
+            "designation": "PL7/8\"X611/16\"",
+            "raw_text": "PL7/8\"X6 11/16\"",
+            "catalogue_id": null,
+            "family": null,
+            "ifc_profile_class": null,
+            "dstv_code": null,
+            "resolved": false,
+            "depth_mm": null,
+            "width_mm": null,
+            "web_thickness_mm": null,
+            "flange_thickness_mm": null,
+            "fillet_radius_mm": null,
+            "thickness_mm": null,
+            "mass_per_m": null,
+            "block_reason": "PROFILE_NOT_IN_CATALOGUE",
+            "evidence": {
+              "source_object_ids": [
+                "text_0103",
+                "text_0102",
+                "text_0107",
+                "text_0106",
+                "text_0105",
+                "text_0104"
+              ],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "qty=2 | pos=p24 | profile=PL7/8\"X6 11/16\" | length=1'-0 5/8\" | weight=41 | material=A572-GR.50",
+              "confidence": 1.0,
+              "note": null,
+              "ink": null
+            }
+          },
+          "material": {
+            "grade": "A572-GR.50",
+            "raw_text": "A572-GR.50",
+            "standard": null,
+            "density_kg_m3": 7850.0,
+            "resolved": false,
+            "evidence": {
+              "source_object_ids": [
+                "text_0103",
+                "text_0102",
+                "text_0107",
+                "text_0106",
+                "text_0105",
+                "text_0104"
+              ],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "qty=2 | pos=p24 | profile=PL7/8\"X6 11/16\" | length=1'-0 5/8\" | weight=41 | material=A572-GR.50",
+              "confidence": 1.0,
+              "note": null,
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 2,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 320.675,
+          "width_mm": null,
+          "height_mm": null,
+          "thickness_mm": null,
+          "mass_kg": 41.0,
+          "mass_kg_computed": null,
+          "placement_xyz": null,
+          "placement_status": "UNRESOLVED_ALONG_MEMBER",
+          "instance_placements": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "instance_labels": [
+            "p24-01",
+            "p24-02"
+          ],
+          "instance_notes": [
+            "along-member position UNRESOLVED: the schedule counts this piece and no view places it",
+            "along-member position UNRESOLVED: the schedule counts this piece and no view places it"
+          ],
+          "instance_axes": [
+            [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ]
+            ],
+            [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ]
+            ]
+          ],
+          "local_datum_convention": "UNRESOLVED",
+          "profile_rotation_deg": null,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [],
+            "contours": [],
+            "end_cuts": [],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 0,
+            "scribes": 0,
+            "weld_instruction": "3. FIELD WELD 1/4\" MIN FILLET",
+            "validation_status": "EXTRACTED"
+          },
+          "geometry_status": "BASE_SOLID_ONLY",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_REVISION_UNKNOWN (101C16 - COLUMN - Rev 0.pdf): no revision identified in the title block.",
+            "DRAWING_STATUS_UNKNOWN (101C16 - COLUMN - Rev 0.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "MEMBER_DATUM_CONVENTION_UNRESOLVED",
+            "PART_PLACEMENT_UNRESOLVED_ALONG_MEMBER",
+            "PROFILE_NOT_RESOLVED_AGAINST_CATALOGUE",
+            "PROFILE_ROTATION_UNRESOLVED",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": null,
+          "evidence": {
+            "source_object_ids": [
+              "text_0103",
+              "text_0102",
+              "text_0107",
+              "text_0106",
+              "text_0105",
+              "text_0104"
+            ],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "qty=2 | pos=p24 | profile=PL7/8\"X6 11/16\" | length=1'-0 5/8\" | weight=41 | material=A572-GR.50",
+            "confidence": 1.0,
+            "note": null,
+            "ink": null
+          },
+          "validation_messages": []
+        },
+        {
+          "part_mark": "p61",
+          "assembly_mark": "UNKNOWN",
+          "parent_mark": null,
+          "mark_kind": null,
+          "part_type": "SECONDARY_MEMBER",
+          "ifc_class": "IfcMember",
+          "profile": {
+            "designation": "PL3/8\"X10\"",
+            "raw_text": "PL3/8\"X10\"",
+            "catalogue_id": null,
+            "family": null,
+            "ifc_profile_class": null,
+            "dstv_code": null,
+            "resolved": false,
+            "depth_mm": null,
+            "width_mm": null,
+            "web_thickness_mm": null,
+            "flange_thickness_mm": null,
+            "fillet_radius_mm": null,
+            "thickness_mm": null,
+            "mass_per_m": null,
+            "block_reason": "PROFILE_NOT_IN_CATALOGUE",
+            "evidence": {
+              "source_object_ids": [
+                "text_0110",
+                "text_0109",
+                "text_0114",
+                "text_0113",
+                "text_0112",
+                "text_0111"
+              ],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "qty=2 | pos=p61 | profile=PL3/8\"X10\" | length=2'-11 7/8\" | weight=76 | material=A572-GR.50",
+              "confidence": 1.0,
+              "note": null,
+              "ink": null
+            }
+          },
+          "material": {
+            "grade": "A572-GR.50",
+            "raw_text": "A572-GR.50",
+            "standard": null,
+            "density_kg_m3": 7850.0,
+            "resolved": false,
+            "evidence": {
+              "source_object_ids": [
+                "text_0110",
+                "text_0109",
+                "text_0114",
+                "text_0113",
+                "text_0112",
+                "text_0111"
+              ],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "qty=2 | pos=p61 | profile=PL3/8\"X10\" | length=2'-11 7/8\" | weight=76 | material=A572-GR.50",
+              "confidence": 1.0,
+              "note": null,
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 2,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 911.225,
+          "width_mm": null,
+          "height_mm": null,
+          "thickness_mm": null,
+          "mass_kg": 76.0,
+          "mass_kg_computed": null,
+          "placement_xyz": null,
+          "placement_status": "UNRESOLVED_ALONG_MEMBER",
+          "instance_placements": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "instance_labels": [
+            "p61-01",
+            "p61-02"
+          ],
+          "instance_notes": [
+            "along-member position UNRESOLVED: the schedule counts this piece and no view places it",
+            "along-member position UNRESOLVED: the schedule counts this piece and no view places it"
+          ],
+          "instance_axes": [
+            [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ]
+            ],
+            [
+              [
+                1.0,
+                0.0,
+                0.0
+              ],
+              [
+                0.0,
+                1.0,
+                0.0
+              ]
+            ]
+          ],
+          "local_datum_convention": "UNRESOLVED",
+          "profile_rotation_deg": null,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [],
+            "contours": [],
+            "end_cuts": [],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 0,
+            "scribes": 0,
+            "weld_instruction": "3. FIELD WELD 1/4\" MIN FILLET",
+            "validation_status": "EXTRACTED"
+          },
+          "geometry_status": "BASE_SOLID_ONLY",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_REVISION_UNKNOWN (101C16 - COLUMN - Rev 0.pdf): no revision identified in the title block.",
+            "DRAWING_STATUS_UNKNOWN (101C16 - COLUMN - Rev 0.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "MEMBER_DATUM_CONVENTION_UNRESOLVED",
+            "PART_PLACEMENT_UNRESOLVED_ALONG_MEMBER",
+            "PROFILE_NOT_RESOLVED_AGAINST_CATALOGUE",
+            "PROFILE_ROTATION_UNRESOLVED",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": null,
+          "evidence": {
+            "source_object_ids": [
+              "text_0110",
+              "text_0109",
+              "text_0114",
+              "text_0113",
+              "text_0112",
+              "text_0111"
+            ],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "qty=2 | pos=p61 | profile=PL3/8\"X10\" | length=2'-11 7/8\" | weight=76 | material=A572-GR.50",
+            "confidence": 1.0,
+            "note": null,
+            "ink": null
+          },
+          "validation_messages": []
+        }
+      ]
+    }
+  ]
+}
