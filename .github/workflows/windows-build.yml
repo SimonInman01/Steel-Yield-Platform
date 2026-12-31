@@ -6,7 +6,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -69,9 +69,6 @@ jobs:
           Expand-Archive -Path "CodeSignTool.zip" -DestinationPath "CodeSignTool" -Force
           $jarFile = Get-ChildItem -Path "CodeSignTool" -Recurse -Filter "code_sign_tool-*.jar" | Select-Object -First 1
           $env:CODE_SIGN_TOOL_PATH = $jarFile.Directory.Parent.FullName
-          Write-Host "1. Testing login credentials..."
-          java -Xmx1024M -jar $jarFile.FullName get_credential_ids -username="$env:ES_USERNAME" -password="$env:ES_PASSWORD"
-          Write-Host "2. Signing Steel Yield.exe..."
           "" | java -Xmx1024M -jar $jarFile.FullName sign `
             -username="$env:ES_USERNAME" `
             -password="$env:ES_PASSWORD" `
@@ -93,3 +90,10 @@ jobs:
           name: Steel-Yield-Windows
           path: Steel-Yield-Windows.zip
           retention-days: 14
+
+      - name: Publish GitHub Release (on v* tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: Steel-Yield-Windows.zip
+          generate_release_notes: true
