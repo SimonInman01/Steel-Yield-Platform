@@ -32,6 +32,12 @@ class Hole:
     datum: str | None = None
     raw_value: str | None = None
     ink: tuple[float, float, float, float] | None = None
+    #: ROUND or SLOT, and how far a slot travels. Appended rather than
+    #: slotted in beside the diameter: these are built positionally in
+    #: places, and inserting a field in the middle silently moved every
+    #: argument after it along by one.
+    kind: str = "ROUND"
+    slot_length_mm: float | None = None
 
 
 @dataclass
@@ -124,6 +130,53 @@ class EndCut:
 
 
 @dataclass
+class Notch:
+    """A bite out of an edge, with full-width material either side of it.
+
+    Not a corner cut: a corner relief leaves one edge and arrives at the
+    adjacent one, a notch leaves an edge and comes back to it. On a member
+    that is the web cut back against the flange so the beam fits past another.
+    Everything is measured along the edge that is bitten.
+    """
+
+    notch_id: str
+    edge: str
+    start_mm: float
+    length_mm: float
+    depth_mm: float
+    radius_mm: float | None = None
+    face: str | None = None
+    source: str = "DRAWING"
+    raw_value: str | None = None
+    note: str | None = None
+    ink: tuple[float, float, float, float] | None = None
+
+    @property
+    def label(self) -> str:
+        size = f"{self.length_mm:g} x {self.depth_mm:g}"
+        return f"{size} notch in the {self.edge.lower()} edge at {self.start_mm:g}"
+
+
+@dataclass
+class Bend:
+    """A fold. Nothing is cut here - the blank is the full developed length
+    and the plate is formed after it leaves the cutting machine."""
+
+    bend_id: str
+    at_mm: float
+    angle_deg: float
+    along: str = "UNKNOWN"
+    leg_mm: list = field(default_factory=list)
+    developed_mm: float | None = None
+    evidence: str | None = None
+
+    @property
+    def label(self) -> str:
+        return (f"{self.angle_deg:g}° fold at {self.at_mm:g} along the "
+                f"{self.along.lower()}")
+
+
+@dataclass
 class Part:
     part_mark: str
     assembly_mark: str
@@ -141,9 +194,17 @@ class Part:
     profile_width_mm: float | None = None
     profile_depth_mm: float | None = None
     profile_family: str | None = None
+    #: The grade as the sheet states it, confirmed against EN 10025-2 rather
+    #: than taken on trust - see src/materials.py.
+    grade: str | None = None
+    web_thickness_mm: float | None = None
+    flange_thickness_mm: float | None = None
+    fillet_radius_mm: float | None = None
     holes: list[Hole] = field(default_factory=list)
     corner_cuts: list[CornerCut] = field(default_factory=list)
     end_cuts: list[EndCut] = field(default_factory=list)
+    notches: list[Notch] = field(default_factory=list)
+    bends: list[Bend] = field(default_factory=list)
     contours: list[dict] = field(default_factory=list)
     messages: list[str] = field(default_factory=list)
     ink: tuple[float, float, float, float] | None = None
@@ -205,6 +266,8 @@ class Part:
                         "OUTLINE_FROM_A_REGION_A_REVIEWER_POINTED_AT",
                         "HOLE_MOVED_BY_REVIEWER",
                         "HOLE_ADDED_BY_REVIEWER",
+                        "MATERIAL_SET_BY_REVIEWER",
+                        "THICKNESS_SET_BY_REVIEWER",
                         "CORNER_CUT_REMOVED_BY_REVIEWER",
                         "CORNER_CUT_RESIZED_BY_REVIEWER",
                         "END_CUT_DIRECTION_SET_BY_REVIEWER",
@@ -234,6 +297,11 @@ class Sheet:
     #: plate whose detail did not match cannot be resolved without seeing what
     #: *is* drawn, so the unmatched ones have to travel with the model.
     plate_details: list[dict] = field(default_factory=list)
+    #: The IFC this sheet was loaded from, where it came from one. The flat
+    #: views are rebuilt from the evidence file, but the solid has to come
+    #: from the model the writer actually built - that is the whole point of
+    #: showing it: it is what gets handed over, not what we think we read.
+    ifc_path: str | None = None
 
     def by_mark(self, mark: str) -> Part | None:
         return next((p for p in self.parts if p.part_mark == mark), None)
@@ -243,6 +311,8 @@ def _hole(d: dict) -> Hole:
     ev = d.get("evidence") or {}
     ink = ev.get("ink")
     return Hole(feature_id=d.get("feature_id") or "?",
+                kind=(d.get("kind") or "ROUND"),
+                slot_length_mm=d.get("slot_length_mm"),
                 diameter_mm=d.get("diameter_mm"),
                 x_mm=d.get("x_mm"), y_mm=d.get("y_mm"),
                 face=d.get("face") or "v",
@@ -291,6 +361,21 @@ def _end_cut(d: dict, mark: str, n: int) -> EndCut:
                   ink=tuple(ink) if ink else None)
 
 
+def _notch(d: dict, mark: str, n: int) -> Notch:
+    ev = d.get("evidence") or {}
+    ink = ev.get("ink")
+    return Notch(notch_id=f"{mark}-NOTCH-{d.get('edge', '?')}-{n}",
+                 edge=d.get("edge") or "TOP",
+                 start_mm=float(d.get("start_mm") or 0.0),
+                 length_mm=float(d.get("length_mm") or 0.0),
+                 depth_mm=float(d.get("depth_mm") or 0.0),
+                 radius_mm=d.get("radius_mm"),
+                 face=d.get("face"),
+                 source=d.get("source") or "DRAWING",
+                 raw_value=ev.get("raw_value"), note=ev.get("note"),
+                 ink=tuple(ink) if ink else None)
+
+
 def _part(d: dict) -> Part:
     ev = d.get("evidence") or {}
     ink = ev.get("ink")
@@ -299,6 +384,7 @@ def _part(d: dict) -> Part:
                 mark_kind=d.get("mark_kind"),
                 part_type=d.get("part_type") or "",
                 designation=d.get("designation"),
+                grade=d.get("grade"),
                 length_mm=d.get("length_mm"),
                 thickness_mm=d.get("thickness_mm"),
                 width_mm=d.get("width_mm"),
@@ -306,11 +392,24 @@ def _part(d: dict) -> Part:
                 profile_width_mm=d.get("profile_width_mm"),
                 profile_depth_mm=d.get("profile_depth_mm"),
                 profile_family=d.get("profile_family"),
+                web_thickness_mm=d.get("web_thickness_mm"),
+                flange_thickness_mm=d.get("flange_thickness_mm"),
+                fillet_radius_mm=d.get("fillet_radius_mm"),
                 holes=[_hole(h) for h in d.get("holes") or []],
                 corner_cuts=[_corner_cut(c, d["part_mark"], n)
                              for n, c in enumerate(d.get("corner_cuts") or [], 1)],
                 end_cuts=[_end_cut(c, d["part_mark"], n)
                           for n, c in enumerate(d.get("end_cuts") or [], 1)],
+                bends=[Bend(bend_id=b.get("bend_id") or "",
+                            at_mm=float(b.get("at_mm") or 0),
+                            angle_deg=float(b.get("angle_deg") or 0),
+                            along=b.get("along") or "UNKNOWN",
+                            leg_mm=list(b.get("leg_mm") or []),
+                            developed_mm=b.get("developed_mm"),
+                            evidence=b.get("evidence"))
+                       for b in (d.get("bends") or [])],
+                notches=[_notch(c, d["part_mark"], n)
+                         for n, c in enumerate(d.get("notches") or [], 1)],
                 contours=list(d.get("contours") or []),
                 messages=list(d.get("validation_messages") or []),
                 ink=tuple(ink) if ink else None)
@@ -358,4 +457,6 @@ def load(ifc_path: str | Path) -> Sheet:
         raise FileNotFoundError(
             f"{ifc_path} names no feature-evidence file that exists beside it; "
             f"the part model cannot be loaded from the IFC alone")
-    return load_sidecar(side)
+    sheet = load_sidecar(side)
+    sheet.ifc_path = str(ifc_path)
+    return sheet

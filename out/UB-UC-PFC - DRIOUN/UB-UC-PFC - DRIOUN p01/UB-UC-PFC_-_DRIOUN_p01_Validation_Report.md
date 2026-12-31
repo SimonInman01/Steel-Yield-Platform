@@ -1,0 +1,123 @@
+# Fabrication Manufacturing View - Validation Report
+
+Generated 2026-12-11T12:23:58+00:00
+
+## 1. Source and document control
+
+| Field | Value |
+|---|---|
+| Source file | UB-UC-PFC - DRIOUN p01.pdf |
+| SHA-256 | 2a009cd54608acb07f696498c285693ed48055808ce0e3a15f79d255c8e0fb1f |
+| File size | 51,107 bytes |
+| Pages | 1 |
+| Source system | UNRESOLVED |
+| Producer | UNRESOLVED |
+| Drawing title | UNRESOLVED |
+| Drawing number | UNRESOLVED |
+| Drawing revision | UNRESOLVED |
+| Drawing status | UNKNOWN |
+| Drawing date | UNRESOLVED |
+| Drawn by | B.Z |
+| Printed scale | UNRESOLVED |
+| Sheet format | UNRESOLVED |
+| Project | None / None |
+| Geometry mode | VECTOR |
+| Language | en |
+| Calibrated scale | UNRESOLVED |
+
+## 2. Extraction
+
+- Source objects indexed: 52 text, 203 line, 4 circle, 1 image
+- Views segmented: 0
+- Dimensions modelled: 17
+
+## 3. Scale calibration
+
+- Result: **UNRESOLVED**
+- Independent anchor kinds: none
+- Corroborating measurements kept: 0
+- Outliers rejected: 0
+- Worst residual across kept anchors: 0.0 mm
+- Block reason: `NO_SCALE_ANCHORS_FOUND`
+
+The printed scale note is never used to resolve geometry. Evidence used:
+
+
+## 4. Schedule reconciliation
+
+Columns bound: `pos, profile, material, qty, length, weight`
+
+| pos | profile | material | qty | length | weight |
+|---|---|---|---|---|---|
+| 1B1/1 | PFC250*90 | 300PLUS | 1 | 5559 | 197.33 |
+|  | MATERIAL LIST FOR WORKSHOP |  |  | TOTAL | 197.33 |
+
+- Mass check 1B1/1: schedule 197.33 kg vs computed 197.34 kg (0.01% delta) -> PASS
+- Mass check UNKNOWN total: schedule 197.33 kg vs computed 197.34 kg (0.01% delta) -> PASS
+
+## 5. Geometry reconstruction
+
+## 6. Conflicts
+
+No semantic conflicts detected.
+## 7. Release state
+
+| Assembly | Part | Geometry status | Release state | Route | Block reasons |
+|---|---|---|---|---|---|
+| UNKNOWN | 1B1/1 | VALIDATED_FEATURE_GEOMETRY | BLOCKED_RFI | V-632 | DRAWING_REVISION_UNKNOWN (UB-UC-PFC - DRIOUN p01.pdf): no revision identified in the title block.<br>DRAWING_STATUS_UNKNOWN (UB-UC-PFC - DRIOUN p01.pdf): the title block status field is empty or unresolved; approval state cannot be established.<br>REVIEWER_APPROVAL_NOT_RECORDED |
+
+### Project blockers
+
+- DRAWING_REVISION_UNKNOWN (UB-UC-PFC - DRIOUN p01.pdf): no revision identified in the title block.
+- DRAWING_STATUS_UNKNOWN (UB-UC-PFC - DRIOUN p01.pdf): the title block status field is empty or unresolved; approval state cannot be established.
+- EXECUTION_CLASS_UNRESOLVED: title block states '(empty)' - a placeholder is not valid production information (EN 1090-2).
+- SCALE_UNRESOLVED: no view resolved a scale from independent anchors (NO_SCALE_ANCHORS_FOUND)
+
+### Warnings and RFI candidates
+
+- LOOSE_PARTS_UNGROUPED: 1 standalone part(s) are written in their own right, but the title block gives no project number to group them by
+
+## 7b. Features bound in the shape
+
+Every hole, cope and cut lies in the steel it is cut into.
+
+## 8. IFC validation
+
+- Schema: **IFC2X3**
+- Total entities: 303
+
+| Entity | Count |
+|---|---|
+| IfcProject | 1 |
+| IfcSite | 1 |
+| IfcBuilding | 1 |
+| IfcBuildingStorey | 1 |
+| IfcElementAssembly | 0 |
+| IfcBeam | 0 |
+| IfcPlate | 0 |
+| IfcMember | 1 |
+| IfcExtrudedAreaSolid | 5 |
+| IfcIShapeProfileDef | 0 |
+| IfcArbitraryClosedProfileDef | 0 |
+| IfcArbitraryProfileDefWithVoids | 0 |
+| IfcPropertySet | 11 |
+| IfcRelAggregates | 3 |
+| IfcRelAssociatesMaterial | 1 |
+
+- Structural issues: 0
+
+## 9. Output bundle
+
+- `IFC draft`: UB-UC-PFC_-_DRIOUN_p01_Fabrication_Manufacturing_View_Draft.ifc
+- `Features JSON`: UB-UC-PFC_-_DRIOUN_p01_Fabrication_Features.json
+- `Feature evidence`: UB-UC-PFC - DRIOUN p01.pdf.Fabrication_Features.json
+- `Evidence JSON`: UB-UC-PFC_-_DRIOUN_p01_Evidence_and_Validation.json
+- `Evidence overlay`: UB-UC-PFC_-_DRIOUN_p01_Source_Evidence_Overlay.pdf
+- `NC release register`: UB-UC-PFC_-_DRIOUN_p01_NC_Release_Register.csv
+- `Bill of work`: UB-UC-PFC_-_DRIOUN_p01_Bill_of_Work.csv
+
+## 10. Declaration
+
+This file is a **DRAWING_DERIVED_DRAFT**. It is a controlled custom exchange profile (`LogicSteel Fabrication Manufacturing View v0.1`) built from standard IFC entities and documented property sets. It is not a tested buildingSMART Reference View.
+
+NC release: **BLOCKED** - 0 of 1 parts approved for NC. No reviewer approval is recorded by the automated pipeline.

@@ -1,0 +1,5 @@
+# The Windows build: the app's own requirements, plus what makes the .exe and
+# its HTTPS certificate. Used by .github/workflows/windows-build.yml.
+-r requirements.txt
+pyinstaller>=6.10      # bundles Python and the app into "Steel Yield.exe"
+cryptography>=43       # makes each install's own HTTPS certificate on first start

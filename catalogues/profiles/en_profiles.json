@@ -1,516 +1,707 @@
 {
- "_meta": {
-  "source": "EN 10365:2017 nominal dimensions (hot rolled I sections)",
-  "units": "mm; mass_per_m in kg/m",
-  "note": "Trusted catalogue. A profile string that does not resolve here must not be emitted as a parametric IFC profile.",
-  "profile_codes": {
-   "note": "The DSTV/NC1 profile code is what a machine reads, so it is the backbone of the family rather than the designation a drawing happens to print. Stated by the fabricator: B, I, U, RO, M, RU.",
-   "B": "plate (Blech)",
-   "I": "I section",
-   "U": "U / channel section",
-   "RO": "round tube",
-   "M": "rectangular or square hollow section",
-   "RU": "round bar",
-   "L": "angle. Not in the six the fabricator listed, but L70/7 and L90/9 are on this drawing set and were confirmed as RSA 70x70x7 and 90x90x9 - flagged for confirmation of which code they are released under."
+  "_meta": {
+    "source": "EN 10365:2017 nominal dimensions (hot rolled I sections)",
+    "units": "mm; mass_per_m in kg/m",
+    "note": "Trusted catalogue. A profile string that does not resolve here must not be emitted as a parametric IFC profile.",
+    "profile_codes": {
+      "note": "The DSTV/NC1 profile code is what a machine reads, so it is the backbone of the family rather than the designation a drawing happens to print. Stated by the fabricator: B, I, U, RO, M, RU.",
+      "B": "plate (Blech)",
+      "I": "I section",
+      "U": "U / channel section",
+      "RO": "round tube",
+      "M": "rectangular or square hollow section",
+      "RU": "round bar",
+      "L": "angle. Not in the six the fabricator listed, but L70/7 and L90/9 are on this drawing set and were confirmed as RSA 70x70x7 and 90x90x9 - flagged for confirmation of which code they are released under."
+    }
+  },
+  "IPE": {
+    "ifc_profile_class": "IfcIShapeProfileDef",
+    "sections": {
+      "IPE80": {
+        "h": 80,
+        "b": 46,
+        "tw": 3.8,
+        "tf": 5.2,
+        "r": 5,
+        "mass_per_m": 6.0
+      },
+      "IPE100": {
+        "h": 100,
+        "b": 55,
+        "tw": 4.1,
+        "tf": 5.7,
+        "r": 7,
+        "mass_per_m": 8.1
+      },
+      "IPE120": {
+        "h": 120,
+        "b": 64,
+        "tw": 4.4,
+        "tf": 6.3,
+        "r": 7,
+        "mass_per_m": 10.4
+      },
+      "IPE140": {
+        "h": 140,
+        "b": 73,
+        "tw": 4.7,
+        "tf": 6.9,
+        "r": 7,
+        "mass_per_m": 12.9
+      },
+      "IPE160": {
+        "h": 160,
+        "b": 82,
+        "tw": 5.0,
+        "tf": 7.4,
+        "r": 9,
+        "mass_per_m": 15.8
+      },
+      "IPE180": {
+        "h": 180,
+        "b": 91,
+        "tw": 5.3,
+        "tf": 8.0,
+        "r": 9,
+        "mass_per_m": 18.8
+      },
+      "IPE200": {
+        "h": 200,
+        "b": 100,
+        "tw": 5.6,
+        "tf": 8.5,
+        "r": 12,
+        "mass_per_m": 22.4
+      },
+      "IPE220": {
+        "h": 220,
+        "b": 110,
+        "tw": 5.9,
+        "tf": 9.2,
+        "r": 12,
+        "mass_per_m": 26.2
+      },
+      "IPE240": {
+        "h": 240,
+        "b": 120,
+        "tw": 6.2,
+        "tf": 9.8,
+        "r": 15,
+        "mass_per_m": 30.7
+      },
+      "IPE270": {
+        "h": 270,
+        "b": 135,
+        "tw": 6.6,
+        "tf": 10.2,
+        "r": 15,
+        "mass_per_m": 36.1
+      },
+      "IPE300": {
+        "h": 300,
+        "b": 150,
+        "tw": 7.1,
+        "tf": 10.7,
+        "r": 15,
+        "mass_per_m": 42.2
+      },
+      "IPE330": {
+        "h": 330,
+        "b": 160,
+        "tw": 7.5,
+        "tf": 11.5,
+        "r": 18,
+        "mass_per_m": 49.1
+      },
+      "IPE360": {
+        "h": 360,
+        "b": 170,
+        "tw": 8.0,
+        "tf": 12.7,
+        "r": 18,
+        "mass_per_m": 57.1
+      },
+      "IPE400": {
+        "h": 400,
+        "b": 180,
+        "tw": 8.6,
+        "tf": 13.5,
+        "r": 21,
+        "mass_per_m": 66.3
+      },
+      "IPE450": {
+        "h": 450,
+        "b": 190,
+        "tw": 9.4,
+        "tf": 14.6,
+        "r": 21,
+        "mass_per_m": 77.6
+      },
+      "IPE500": {
+        "h": 500,
+        "b": 200,
+        "tw": 10.2,
+        "tf": 16.0,
+        "r": 21,
+        "mass_per_m": 90.7
+      },
+      "IPE550": {
+        "h": 550,
+        "b": 210,
+        "tw": 11.1,
+        "tf": 17.2,
+        "r": 24,
+        "mass_per_m": 105.5
+      },
+      "IPE600": {
+        "h": 600,
+        "b": 220,
+        "tw": 12.0,
+        "tf": 19.0,
+        "r": 24,
+        "mass_per_m": 122.4
+      }
+    },
+    "dstv_code": "I"
+  },
+  "HEA": {
+    "ifc_profile_class": "IfcIShapeProfileDef",
+    "sections": {
+      "HEA100": {
+        "h": 96,
+        "b": 100,
+        "tw": 5.0,
+        "tf": 8.0,
+        "r": 12,
+        "mass_per_m": 16.7
+      },
+      "HEA120": {
+        "h": 114,
+        "b": 120,
+        "tw": 5.0,
+        "tf": 8.0,
+        "r": 12,
+        "mass_per_m": 19.9
+      },
+      "HEA140": {
+        "h": 133,
+        "b": 140,
+        "tw": 5.5,
+        "tf": 8.5,
+        "r": 12,
+        "mass_per_m": 24.7
+      },
+      "HEA160": {
+        "h": 152,
+        "b": 160,
+        "tw": 6.0,
+        "tf": 9.0,
+        "r": 15,
+        "mass_per_m": 30.4
+      },
+      "HEA180": {
+        "h": 171,
+        "b": 180,
+        "tw": 6.0,
+        "tf": 9.5,
+        "r": 15,
+        "mass_per_m": 35.5
+      },
+      "HEA200": {
+        "h": 190,
+        "b": 200,
+        "tw": 6.5,
+        "tf": 10.0,
+        "r": 18,
+        "mass_per_m": 42.3
+      },
+      "HEA220": {
+        "h": 210,
+        "b": 220,
+        "tw": 7.0,
+        "tf": 11.0,
+        "r": 18,
+        "mass_per_m": 50.5
+      },
+      "HEA240": {
+        "h": 230,
+        "b": 240,
+        "tw": 7.5,
+        "tf": 12.0,
+        "r": 21,
+        "mass_per_m": 60.3
+      },
+      "HEA260": {
+        "h": 250,
+        "b": 260,
+        "tw": 7.5,
+        "tf": 12.5,
+        "r": 24,
+        "mass_per_m": 68.2
+      },
+      "HEA280": {
+        "h": 270,
+        "b": 280,
+        "tw": 8.0,
+        "tf": 13.0,
+        "r": 24,
+        "mass_per_m": 76.4
+      },
+      "HEA300": {
+        "h": 290,
+        "b": 300,
+        "tw": 8.5,
+        "tf": 14.0,
+        "r": 27,
+        "mass_per_m": 88.3
+      }
+    },
+    "dstv_code": "I"
+  },
+  "HEB": {
+    "ifc_profile_class": "IfcIShapeProfileDef",
+    "sections": {
+      "HEB100": {
+        "h": 100,
+        "b": 100,
+        "tw": 6.0,
+        "tf": 10.0,
+        "r": 12,
+        "mass_per_m": 20.4
+      },
+      "HEB120": {
+        "h": 120,
+        "b": 120,
+        "tw": 6.5,
+        "tf": 11.0,
+        "r": 12,
+        "mass_per_m": 26.7
+      },
+      "HEB140": {
+        "h": 140,
+        "b": 140,
+        "tw": 7.0,
+        "tf": 12.0,
+        "r": 12,
+        "mass_per_m": 33.7
+      },
+      "HEB160": {
+        "h": 160,
+        "b": 160,
+        "tw": 8.0,
+        "tf": 13.0,
+        "r": 15,
+        "mass_per_m": 42.6
+      },
+      "HEB180": {
+        "h": 180,
+        "b": 180,
+        "tw": 8.5,
+        "tf": 14.0,
+        "r": 15,
+        "mass_per_m": 51.2
+      },
+      "HEB200": {
+        "h": 200,
+        "b": 200,
+        "tw": 9.0,
+        "tf": 15.0,
+        "r": 18,
+        "mass_per_m": 61.3
+      },
+      "HEB220": {
+        "h": 220,
+        "b": 220,
+        "tw": 9.5,
+        "tf": 16.0,
+        "r": 18,
+        "mass_per_m": 71.5
+      },
+      "HEB240": {
+        "h": 240,
+        "b": 240,
+        "tw": 10.0,
+        "tf": 17.0,
+        "r": 21,
+        "mass_per_m": 83.2
+      },
+      "HEB260": {
+        "h": 260,
+        "b": 260,
+        "tw": 10.0,
+        "tf": 17.5,
+        "r": 24,
+        "mass_per_m": 93.0
+      },
+      "HEB300": {
+        "h": 300,
+        "b": 300,
+        "tw": 11.0,
+        "tf": 19.0,
+        "r": 27,
+        "mass_per_m": 117.0
+      }
+    },
+    "dstv_code": "I"
+  },
+  "HEM": {
+    "ifc_profile_class": "IfcIShapeProfileDef",
+    "note": "EN 10365:2017 nominal dimensions. HEM 160 only, added for the Voortman 012- weldment sheets (012-6345, 012-6355). Cross-checked against those sheets: the end plate welded to it is 180 x 166, which is h x b.",
+    "sections": {
+      "HEM160": {
+        "h": 180,
+        "b": 166,
+        "tw": 14.0,
+        "tf": 23.0,
+        "r": 15,
+        "mass_per_m": 76.2
+      }
+    },
+    "dstv_code": "I"
+  },
+    "UNP": {
+      "ifc_profile_class": "IfcUShapeProfileDef",
+      "standard": "DIN 1026-1 hot rolled tapered flange channels (UNP/UPN)",
+      "note": "DIN 1026-1 tapered-flange channel, the section a Dutch sheet writes 'UNP'. The family was already named in rules/authority_policy.yaml and already mapped to DSTV code U in src/dstv_nc1.py; only the dimensions were missing, so every UNP on this drawing set resolved to nothing and its stubs were carried with no section, no mass and no geometry. 'r' repeats the root radius r1 so this block reads the same way as the I-section blocks; r2 is the toe radius, which IfcUShapeProfileDef carries as EdgeRadius. Cross-checked against this drawing set's own schedule, which states two of these sizes independently: K323 and K354 print Pr1909 UNP240 x 700 at 71.1 kg for 3 off (33.86 kg/m against 33.2 here) and K345 prints Pr1904 UNP220 x 700 at 125.8 kg for 6 off (29.95 against 29.4). Both sheets run 2.0 % over the standard mass, in the same direction and to within 0.1 % of each other - a systematic difference, not a misread, and NOT absorbed into these figures. The standard value is what is stored, so the 2 % surfaces as a MASS_MISMATCH for a reviewer rather than being quietly reconciled. Only 220 and 240 are corroborated by this drawing set; the rest of the range is the standard alone.",
+      "sections": {
+        "UNP80": {
+          "h": 80,
+          "b": 45,
+          "tw": 6.0,
+          "tf": 8.0,
+          "r": 8.0,
+          "r1": 8.0,
+          "r2": 4.0,
+          "mass_per_m": 8.64
+        },
+        "UNP100": {
+          "h": 100,
+          "b": 50,
+          "tw": 6.0,
+          "tf": 8.5,
+          "r": 8.5,
+          "r1": 8.5,
+          "r2": 4.5,
+          "mass_per_m": 10.6
+        },
+        "UNP120": {
+          "h": 120,
+          "b": 55,
+          "tw": 7.0,
+          "tf": 9.0,
+          "r": 9.0,
+          "r1": 9.0,
+          "r2": 4.5,
+          "mass_per_m": 13.4
+        },
+        "UNP140": {
+          "h": 140,
+          "b": 60,
+          "tw": 7.0,
+          "tf": 10.0,
+          "r": 10.0,
+          "r1": 10.0,
+          "r2": 5.0,
+          "mass_per_m": 16.0
+        },
+        "UNP160": {
+          "h": 160,
+          "b": 65,
+          "tw": 7.5,
+          "tf": 10.5,
+          "r": 10.5,
+          "r1": 10.5,
+          "r2": 5.5,
+          "mass_per_m": 18.8
+        },
+        "UNP180": {
+          "h": 180,
+          "b": 70,
+          "tw": 8.0,
+          "tf": 11.0,
+          "r": 11.0,
+          "r1": 11.0,
+          "r2": 5.5,
+          "mass_per_m": 22.0
+        },
+        "UNP200": {
+          "h": 200,
+          "b": 75,
+          "tw": 8.5,
+          "tf": 11.5,
+          "r": 11.5,
+          "r1": 11.5,
+          "r2": 6.0,
+          "mass_per_m": 25.3
+        },
+        "UNP220": {
+          "h": 220,
+          "b": 80,
+          "tw": 9.0,
+          "tf": 12.5,
+          "r": 12.5,
+          "r1": 12.5,
+          "r2": 6.5,
+          "mass_per_m": 29.4
+        },
+        "UNP240": {
+          "h": 240,
+          "b": 85,
+          "tw": 9.5,
+          "tf": 13.0,
+          "r": 13.0,
+          "r1": 13.0,
+          "r2": 6.5,
+          "mass_per_m": 33.2
+        },
+        "UNP260": {
+          "h": 260,
+          "b": 90,
+          "tw": 10.0,
+          "tf": 14.0,
+          "r": 14.0,
+          "r1": 14.0,
+          "r2": 7.0,
+          "mass_per_m": 37.9
+        },
+        "UNP280": {
+          "h": 280,
+          "b": 95,
+          "tw": 10.0,
+          "tf": 15.0,
+          "r": 15.0,
+          "r1": 15.0,
+          "r2": 7.5,
+          "mass_per_m": 41.8
+        },
+        "UNP300": {
+          "h": 300,
+          "b": 100,
+          "tw": 10.0,
+          "tf": 16.0,
+          "r": 16.0,
+          "r1": 16.0,
+          "r2": 8.0,
+          "mass_per_m": 46.2
+        },
+        "UNP320": {
+          "h": 320,
+          "b": 100,
+          "tw": 14.0,
+          "tf": 17.5,
+          "r": 17.5,
+          "r1": 17.5,
+          "r2": 8.75,
+          "mass_per_m": 59.5
+        },
+        "UNP350": {
+          "h": 350,
+          "b": 100,
+          "tw": 14.0,
+          "tf": 16.0,
+          "r": 16.0,
+          "r1": 16.0,
+          "r2": 8.0,
+          "mass_per_m": 60.6
+        },
+        "UNP380": {
+          "h": 380,
+          "b": 102,
+          "tw": 13.5,
+          "tf": 16.0,
+          "r": 16.0,
+          "r1": 16.0,
+          "r2": 8.0,
+          "mass_per_m": 63.1
+        },
+        "UNP400": {
+          "h": 400,
+          "b": 110,
+          "tw": 14.0,
+          "tf": 18.0,
+          "r": 18.0,
+          "r1": 18.0,
+          "r2": 9.0,
+          "mass_per_m": 71.8
+        }
+      },
+      "dstv_code": "U"
+    },
+  "L": {
+    "ifc_profile_class": "IfcLShapeProfileDef",
+    "standard": "EN 10056-1 equal angles (RSA)",
+    "note": "Keyed by the notation the drawings use. L70/7 is a rolled steel angle 70 x 70 x 7; the leg is repeated, not halved. Each mass is cross-checked against this drawing set's own schedule.",
+    "sections": {
+      "L70/7": {
+        "a": 70,
+        "b": 70,
+        "t": 7,
+        "r1": 9,
+        "r2": 4.5,
+        "mass_per_m": 7.38,
+        "equivalent": "RSA 70x70x7",
+        "schedule_check_kg_per_m": 7.38
+      },
+      "L90/9": {
+        "a": 90,
+        "b": 90,
+        "t": 9,
+        "r1": 11,
+        "r2": 5.5,
+        "mass_per_m": 12.2,
+        "equivalent": "RSA 90x90x9",
+        "schedule_check_kg_per_m": 12.18
+      },
+      "L50/4": {
+        "a": 50,
+        "b": 50,
+        "t": 4,
+        "r1": 7,
+        "r2": 3.5,
+        "mass_per_m": 3.06,
+        "equivalent": "RSA 50x50x4",
+        "source": "EN 10056-1"
+      },
+      "L60/4": {
+        "a": 60,
+        "b": 60,
+        "t": 4,
+        "r1": 8,
+        "r2": 4.0,
+        "mass_per_m": 3.7,
+        "equivalent": "RSA 60x60x4",
+        "source": "EN 10056-1"
+      },
+      "L60/5": {
+        "a": 60,
+        "b": 60,
+        "t": 5,
+        "r1": 8,
+        "r2": 4.0,
+        "mass_per_m": 4.57,
+        "equivalent": "RSA 60x60x5",
+        "source": "EN 10056-1"
+      },
+      "L65/5": {
+        "a": 65,
+        "b": 65,
+        "t": 5,
+        "r1": 9,
+        "r2": 4.5,
+        "mass_per_m": 4.97,
+        "equivalent": "RSA 65x65x5",
+        "source": "EN 10056-1"
+      },
+      "L90/6": {
+        "a": 90,
+        "b": 90,
+        "t": 6,
+        "r1": 11,
+        "r2": 5.5,
+        "mass_per_m": 8.3,
+        "equivalent": "RSA 90x90x6",
+        "source": "EN 10056-1"
+      },
+      "L90/7": {
+        "a": 90,
+        "b": 90,
+        "t": 7,
+        "r1": 11,
+        "r2": 5.5,
+        "mass_per_m": 9.61,
+        "equivalent": "RSA 90x90x7",
+        "source": "EN 10056-1"
+      },
+      "L100/7": {
+        "a": 100,
+        "b": 100,
+        "t": 7,
+        "r1": 12,
+        "r2": 6.0,
+        "mass_per_m": 10.6,
+        "equivalent": "RSA 100x100x7",
+        "source": "EN 10056-1"
+      },
+      "L100/8": {
+        "a": 100,
+        "b": 100,
+        "t": 8,
+        "r1": 12,
+        "r2": 6.0,
+        "mass_per_m": 12.2,
+        "equivalent": "RSA 100x100x8",
+        "source": "EN 10056-1"
+      },
+      "L200/20": {
+        "a": 200,
+        "b": 200,
+        "t": 20,
+        "r1": 18,
+        "r2": 9.0,
+        "mass_per_m": 59.9,
+        "equivalent": "RSA 200x200x20",
+        "source": "EN 10056-1"
+      },
+      "L75/5": {
+        "a": 75,
+        "b": 75,
+        "t": 5,
+        "r1": 7,
+        "r2": 3.5,
+        "mass_per_m": 5.82,
+        "equivalent": "RSA 75x75x5",
+        "source": "EN 10056-1",
+        "note": "section formula gives 5.82, agreeing with the published value"
+      },
+      "L90/8": {
+        "a": 90,
+        "b": 90,
+        "t": 8,
+        "r1": 11,
+        "r2": 5.5,
+        "mass_per_m": 10.9,
+        "equivalent": "RSA 90x90x8",
+        "source": "EN 10056-1",
+        "note": "section formula gives 11.11; the formula runs 2.24% high across this catalogue, which corrects to 10.86 against the published 10.9"
+      },
+      "L250/18": {
+        "a": 250,
+        "b": 250,
+        "t": 18,
+        "r1": 26,
+        "r2": 8.7,
+        "mass_per_m": 68.9,
+        "equivalent": "GOST 8509 No.25 t=18",
+        "source": "GOST 8509-93",
+        "confirm": true,
+        "note": "NOT AN EN 10056-1 SIZE. EN stops at 200x200; 250x250x18 is a GOST 8509 section, which fits a Polish lattice tower. The section formula gives 70.13 and corrects to 68.59 against the 68.9 recalled for GOST - close enough to corroborate, not close enough to cut steel on. Confirm against the supplier's own figure before any weight from it is used for loading."
+      }
+    },
+    "dstv_code": "L"
+  },
+  "KW": {
+    "ifc_profile_class": "IfcRectangleHollowProfileDef",
+    "standard": "EN 10219-2 cold formed square hollow sections",
+    "note": "'KW' is koker - a square hollow section, DSTV code M. KW80/4 is 80 x 80 x 4, cross-checked against this drawing set's own schedule at 9.42 kg/m.",
+    "sections": {
+      "KW80/4": {
+        "a": 80,
+        "b": 80,
+        "t": 4,
+        "r": 6.0,
+        "mass_per_m": 9.41,
+        "equivalent": "SHS 80x80x4",
+        "schedule_check_kg_per_m": 9.42
+      }
+    },
+    "dstv_code": "M"
+  },
+  "KK": {
+    "ifc_profile_class": "IfcRectangleHollowProfileDef",
+    "standard": "EN 10219-2 cold formed square hollow sections",
+    "note": "'KK' is koker kwadraat - a square hollow section, DSTV code M, the same family as 'KW'. Sizes are NOT enumerated here and 'sections' is empty on purpose: the designation states every parameter the profile needs, so KK250/8 is read as 250 x 250 with an 8 mm wall straight off the string. That is a reading, not a guess - unlike IPE300, which states a depth and nothing about its web, flange or root. What the string does NOT say is the corner radius and the mass per metre, and both are left unread rather than derived. Cross-checked on VS21-0097: the K323 sheet's own schedule prints Pr2136 KK250/8 x 11650 at 701.3 kg, which is 60.20 kg/m against 60.79 for the same section with sharp corners. The 1 % between them is the corner radius - the one thing the notation withholds.",
+    "sections": {},
+    "dstv_code": "M",
+    "read_from_notation": "KK<across flats>/<wall thickness>"
   }
- },
- "IPE": {
-  "ifc_profile_class": "IfcIShapeProfileDef",
-  "sections": {
-   "IPE80": {
-    "h": 80,
-    "b": 46,
-    "tw": 3.8,
-    "tf": 5.2,
-    "r": 5,
-    "mass_per_m": 6.0
-   },
-   "IPE100": {
-    "h": 100,
-    "b": 55,
-    "tw": 4.1,
-    "tf": 5.7,
-    "r": 7,
-    "mass_per_m": 8.1
-   },
-   "IPE120": {
-    "h": 120,
-    "b": 64,
-    "tw": 4.4,
-    "tf": 6.3,
-    "r": 7,
-    "mass_per_m": 10.4
-   },
-   "IPE140": {
-    "h": 140,
-    "b": 73,
-    "tw": 4.7,
-    "tf": 6.9,
-    "r": 7,
-    "mass_per_m": 12.9
-   },
-   "IPE160": {
-    "h": 160,
-    "b": 82,
-    "tw": 5.0,
-    "tf": 7.4,
-    "r": 9,
-    "mass_per_m": 15.8
-   },
-   "IPE180": {
-    "h": 180,
-    "b": 91,
-    "tw": 5.3,
-    "tf": 8.0,
-    "r": 9,
-    "mass_per_m": 18.8
-   },
-   "IPE200": {
-    "h": 200,
-    "b": 100,
-    "tw": 5.6,
-    "tf": 8.5,
-    "r": 12,
-    "mass_per_m": 22.4
-   },
-   "IPE220": {
-    "h": 220,
-    "b": 110,
-    "tw": 5.9,
-    "tf": 9.2,
-    "r": 12,
-    "mass_per_m": 26.2
-   },
-   "IPE240": {
-    "h": 240,
-    "b": 120,
-    "tw": 6.2,
-    "tf": 9.8,
-    "r": 15,
-    "mass_per_m": 30.7
-   },
-   "IPE270": {
-    "h": 270,
-    "b": 135,
-    "tw": 6.6,
-    "tf": 10.2,
-    "r": 15,
-    "mass_per_m": 36.1
-   },
-   "IPE300": {
-    "h": 300,
-    "b": 150,
-    "tw": 7.1,
-    "tf": 10.7,
-    "r": 15,
-    "mass_per_m": 42.2
-   },
-   "IPE330": {
-    "h": 330,
-    "b": 160,
-    "tw": 7.5,
-    "tf": 11.5,
-    "r": 18,
-    "mass_per_m": 49.1
-   },
-   "IPE360": {
-    "h": 360,
-    "b": 170,
-    "tw": 8.0,
-    "tf": 12.7,
-    "r": 18,
-    "mass_per_m": 57.1
-   },
-   "IPE400": {
-    "h": 400,
-    "b": 180,
-    "tw": 8.6,
-    "tf": 13.5,
-    "r": 21,
-    "mass_per_m": 66.3
-   },
-   "IPE450": {
-    "h": 450,
-    "b": 190,
-    "tw": 9.4,
-    "tf": 14.6,
-    "r": 21,
-    "mass_per_m": 77.6
-   },
-   "IPE500": {
-    "h": 500,
-    "b": 200,
-    "tw": 10.2,
-    "tf": 16.0,
-    "r": 21,
-    "mass_per_m": 90.7
-   },
-   "IPE550": {
-    "h": 550,
-    "b": 210,
-    "tw": 11.1,
-    "tf": 17.2,
-    "r": 24,
-    "mass_per_m": 105.5
-   },
-   "IPE600": {
-    "h": 600,
-    "b": 220,
-    "tw": 12.0,
-    "tf": 19.0,
-    "r": 24,
-    "mass_per_m": 122.4
-   }
-  },
-  "dstv_code": "I"
- },
- "HEA": {
-  "ifc_profile_class": "IfcIShapeProfileDef",
-  "sections": {
-   "HEA100": {
-    "h": 96,
-    "b": 100,
-    "tw": 5.0,
-    "tf": 8.0,
-    "r": 12,
-    "mass_per_m": 16.7
-   },
-   "HEA120": {
-    "h": 114,
-    "b": 120,
-    "tw": 5.0,
-    "tf": 8.0,
-    "r": 12,
-    "mass_per_m": 19.9
-   },
-   "HEA140": {
-    "h": 133,
-    "b": 140,
-    "tw": 5.5,
-    "tf": 8.5,
-    "r": 12,
-    "mass_per_m": 24.7
-   },
-   "HEA160": {
-    "h": 152,
-    "b": 160,
-    "tw": 6.0,
-    "tf": 9.0,
-    "r": 15,
-    "mass_per_m": 30.4
-   },
-   "HEA180": {
-    "h": 171,
-    "b": 180,
-    "tw": 6.0,
-    "tf": 9.5,
-    "r": 15,
-    "mass_per_m": 35.5
-   },
-   "HEA200": {
-    "h": 190,
-    "b": 200,
-    "tw": 6.5,
-    "tf": 10.0,
-    "r": 18,
-    "mass_per_m": 42.3
-   },
-   "HEA220": {
-    "h": 210,
-    "b": 220,
-    "tw": 7.0,
-    "tf": 11.0,
-    "r": 18,
-    "mass_per_m": 50.5
-   },
-   "HEA240": {
-    "h": 230,
-    "b": 240,
-    "tw": 7.5,
-    "tf": 12.0,
-    "r": 21,
-    "mass_per_m": 60.3
-   },
-   "HEA260": {
-    "h": 250,
-    "b": 260,
-    "tw": 7.5,
-    "tf": 12.5,
-    "r": 24,
-    "mass_per_m": 68.2
-   },
-   "HEA280": {
-    "h": 270,
-    "b": 280,
-    "tw": 8.0,
-    "tf": 13.0,
-    "r": 24,
-    "mass_per_m": 76.4
-   },
-   "HEA300": {
-    "h": 290,
-    "b": 300,
-    "tw": 8.5,
-    "tf": 14.0,
-    "r": 27,
-    "mass_per_m": 88.3
-   }
-  },
-  "dstv_code": "I"
- },
- "HEB": {
-  "ifc_profile_class": "IfcIShapeProfileDef",
-  "sections": {
-   "HEB100": {
-    "h": 100,
-    "b": 100,
-    "tw": 6.0,
-    "tf": 10.0,
-    "r": 12,
-    "mass_per_m": 20.4
-   },
-   "HEB120": {
-    "h": 120,
-    "b": 120,
-    "tw": 6.5,
-    "tf": 11.0,
-    "r": 12,
-    "mass_per_m": 26.7
-   },
-   "HEB140": {
-    "h": 140,
-    "b": 140,
-    "tw": 7.0,
-    "tf": 12.0,
-    "r": 12,
-    "mass_per_m": 33.7
-   },
-   "HEB160": {
-    "h": 160,
-    "b": 160,
-    "tw": 8.0,
-    "tf": 13.0,
-    "r": 15,
-    "mass_per_m": 42.6
-   },
-   "HEB180": {
-    "h": 180,
-    "b": 180,
-    "tw": 8.5,
-    "tf": 14.0,
-    "r": 15,
-    "mass_per_m": 51.2
-   },
-   "HEB200": {
-    "h": 200,
-    "b": 200,
-    "tw": 9.0,
-    "tf": 15.0,
-    "r": 18,
-    "mass_per_m": 61.3
-   },
-   "HEB220": {
-    "h": 220,
-    "b": 220,
-    "tw": 9.5,
-    "tf": 16.0,
-    "r": 18,
-    "mass_per_m": 71.5
-   },
-   "HEB240": {
-    "h": 240,
-    "b": 240,
-    "tw": 10.0,
-    "tf": 17.0,
-    "r": 21,
-    "mass_per_m": 83.2
-   },
-   "HEB260": {
-    "h": 260,
-    "b": 260,
-    "tw": 10.0,
-    "tf": 17.5,
-    "r": 24,
-    "mass_per_m": 93.0
-   },
-   "HEB300": {
-    "h": 300,
-    "b": 300,
-    "tw": 11.0,
-    "tf": 19.0,
-    "r": 27,
-    "mass_per_m": 117.0
-   }
-  },
-  "dstv_code": "I"
- },
- "L": {
-  "ifc_profile_class": "IfcLShapeProfileDef",
-  "standard": "EN 10056-1 equal angles (RSA)",
-  "note": "Keyed by the notation the drawings use. L70/7 is a rolled steel angle 70 x 70 x 7; the leg is repeated, not halved. Each mass is cross-checked against this drawing set's own schedule.",
-  "sections": {
-   "L70/7": {
-    "a": 70,
-    "b": 70,
-    "t": 7,
-    "r1": 9,
-    "r2": 4.5,
-    "mass_per_m": 7.38,
-    "equivalent": "RSA 70x70x7",
-    "schedule_check_kg_per_m": 7.38
-   },
-   "L90/9": {
-    "a": 90,
-    "b": 90,
-    "t": 9,
-    "r1": 11,
-    "r2": 5.5,
-    "mass_per_m": 12.2,
-    "equivalent": "RSA 90x90x9",
-    "schedule_check_kg_per_m": 12.18
-   },
-   "L50/4": {
-    "a": 50,
-    "b": 50,
-    "t": 4,
-    "r1": 7,
-    "r2": 3.5,
-    "mass_per_m": 3.06,
-    "equivalent": "RSA 50x50x4",
-    "source": "EN 10056-1"
-   },
-   "L60/4": {
-    "a": 60,
-    "b": 60,
-    "t": 4,
-    "r1": 8,
-    "r2": 4.0,
-    "mass_per_m": 3.7,
-    "equivalent": "RSA 60x60x4",
-    "source": "EN 10056-1"
-   },
-   "L60/5": {
-    "a": 60,
-    "b": 60,
-    "t": 5,
-    "r1": 8,
-    "r2": 4.0,
-    "mass_per_m": 4.57,
-    "equivalent": "RSA 60x60x5",
-    "source": "EN 10056-1"
-   },
-   "L65/5": {
-    "a": 65,
-    "b": 65,
-    "t": 5,
-    "r1": 9,
-    "r2": 4.5,
-    "mass_per_m": 4.97,
-    "equivalent": "RSA 65x65x5",
-    "source": "EN 10056-1"
-   },
-   "L90/6": {
-    "a": 90,
-    "b": 90,
-    "t": 6,
-    "r1": 11,
-    "r2": 5.5,
-    "mass_per_m": 8.3,
-    "equivalent": "RSA 90x90x6",
-    "source": "EN 10056-1"
-   },
-   "L90/7": {
-    "a": 90,
-    "b": 90,
-    "t": 7,
-    "r1": 11,
-    "r2": 5.5,
-    "mass_per_m": 9.61,
-    "equivalent": "RSA 90x90x7",
-    "source": "EN 10056-1"
-   },
-   "L100/7": {
-    "a": 100,
-    "b": 100,
-    "t": 7,
-    "r1": 12,
-    "r2": 6.0,
-    "mass_per_m": 10.6,
-    "equivalent": "RSA 100x100x7",
-    "source": "EN 10056-1"
-   },
-   "L100/8": {
-    "a": 100,
-    "b": 100,
-    "t": 8,
-    "r1": 12,
-    "r2": 6.0,
-    "mass_per_m": 12.2,
-    "equivalent": "RSA 100x100x8",
-    "source": "EN 10056-1"
-   },
-   "L200/20": {
-    "a": 200,
-    "b": 200,
-    "t": 20,
-    "r1": 18,
-    "r2": 9.0,
-    "mass_per_m": 59.9,
-    "equivalent": "RSA 200x200x20",
-    "source": "EN 10056-1"
-   },
-   "L75/5": {
-    "a": 75,
-    "b": 75,
-    "t": 5,
-    "r1": 7,
-    "r2": 3.5,
-    "mass_per_m": 5.82,
-    "equivalent": "RSA 75x75x5",
-    "source": "EN 10056-1",
-    "note": "section formula gives 5.82, agreeing with the published value"
-   },
-   "L90/8": {
-    "a": 90,
-    "b": 90,
-    "t": 8,
-    "r1": 11,
-    "r2": 5.5,
-    "mass_per_m": 10.9,
-    "equivalent": "RSA 90x90x8",
-    "source": "EN 10056-1",
-    "note": "section formula gives 11.11; the formula runs 2.24% high across this catalogue, which corrects to 10.86 against the published 10.9"
-   },
-   "L250/18": {
-    "a": 250,
-    "b": 250,
-    "t": 18,
-    "r1": 26,
-    "r2": 8.7,
-    "mass_per_m": 68.9,
-    "equivalent": "GOST 8509 No.25 t=18",
-    "source": "GOST 8509-93",
-    "confirm": true,
-    "note": "NOT AN EN 10056-1 SIZE. EN stops at 200x200; 250x250x18 is a GOST 8509 section, which fits a Polish lattice tower. The section formula gives 70.13 and corrects to 68.59 against the 68.9 recalled for GOST - close enough to corroborate, not close enough to cut steel on. Confirm against the supplier's own figure before any weight from it is used for loading."
-   }
-  },
-  "dstv_code": "L"
- },
- "KW": {
-  "ifc_profile_class": "IfcRectangleHollowProfileDef",
-  "standard": "EN 10219-2 cold formed square hollow sections",
-  "note": "'KW' is koker - a square hollow section, DSTV code M. KW80/4 is 80 x 80 x 4, cross-checked against this drawing set's own schedule at 9.42 kg/m.",
-  "sections": {
-   "KW80/4": {
-    "a": 80,
-    "b": 80,
-    "t": 4,
-    "r": 6.0,
-    "mass_per_m": 9.41,
-    "equivalent": "SHS 80x80x4",
-    "schedule_check_kg_per_m": 9.42
-   }
-  },
-  "dstv_code": "M"
- }
 }

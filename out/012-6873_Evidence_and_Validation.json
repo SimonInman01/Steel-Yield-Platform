@@ -1,0 +1,105 @@
+{
+  "generated_utc": "2026-12-11T12:23:58+00:00",
+  "provenance": [
+    {
+      "source_file": "012-6873.pdf",
+      "source_path": "/Users/simoninman/PDF Skills/PDF Mech/012-6873.pdf",
+      "sha256": "9ae8f0680091fd1c1ddd4c50eb2de0d040d6e755fb129e79f0e15a946ff4a68e",
+      "file_size": 248823,
+      "page_count": 1,
+      "page": 1,
+      "source_system": "Voortman weldment (CIDEON)",
+      "producer": "CIDEON PdfEditor (x64) V 5.0.35.0",
+      "drawing_title": "Weldment frame marking unit 1270",
+      "drawing_number": "012-6873",
+      "drawing_revision": "00",
+      "drawing_status": "UNKNOWN",
+      "drawing_date": "11/06/2025",
+      "project_name": null,
+      "project_number": null,
+      "drawn_by": "m.veldman",
+      "sheet_format": "A0",
+      "drawing_scale": "2:1",
+      "source_status": "ORIGINAL_PDF",
+      "geometry_mode": "VECTOR",
+      "language": "en",
+      "units": "mm"
+    }
+  ],
+  "source_index": null,
+  "layout": {
+    "frame": null,
+    "title_block": {
+      "Description": "Weldment frame marking unit 1270",
+      "Material": "012-6873",
+      "Papersize": "A0",
+      "Sheet": "1 / 1",
+      "Document Id": "10147490",
+      "Version": "00",
+      "Material (2)": null,
+      "Surface area": null,
+      "Weight": "30,9 kg",
+      "Scale": "2:1",
+      "Colour": null,
+      "Drawn by": "m.veldman",
+      "Treatment": null,
+      "Date": "11/06/2025"
+    },
+    "views": null
+  },
+  "title_block_keys": null,
+  "general_notes": [
+    "Geometric tolerances according NEN-EN-ISO 1101",
+    "Welding tolerances according EN ISO 13920-BF"
+  ],
+  "scoped_note_grades": null,
+  "schedule": null,
+  "scale_calibration": null,
+  "scale_per_view": null,
+  "scale_is_uniform_across_views": null,
+  "geometry_reconstruction": null,
+  "member_holes": null,
+  "notation": null,
+  "view_breaks": null,
+  "printed_holes": null,
+  "printed_stations": null,
+  "drawn_hole_ledger": null,
+  "copes": null,
+  "end_plate_pair": null,
+  "nc1_audit": null,
+  "nc1_adoption": null,
+  "tekla_model": null,
+  "weld_rules": {
+    "012-6873": {
+      "welds": 24,
+      "source": "ISO 2553 callouts",
+      "total_length_mm": 1180.0
+    }
+  },
+  "welds_skipped": null,
+  "decisions": {
+    "store": null,
+    "decisions_in_store": 0,
+    "applied": [],
+    "stale": [],
+    "not_relevant_to_this_drawing": [],
+    "title_block_answers_used": 0,
+    "conflicts_settled": 0
+  },
+  "open_questions": [
+    {
+      "subject": "TITLE_BLOCK",
+      "key": "drawing_status",
+      "asks": "DRAWING_STATUS_UNKNOWN (012-6873.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+      "scope_hint": "*",
+      "sheet_says": "UNKNOWN"
+    }
+  ],
+  "dimensions": [],
+  "conflicts": [],
+  "blockers": [
+    "DRAWING_STATUS_UNKNOWN (012-6873.pdf): the title block status field is empty or unresolved; approval state cannot be established."
+  ],
+  "reviewer_answers": {},
+  "warnings": []
+}

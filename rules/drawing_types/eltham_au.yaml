@@ -1,0 +1,24 @@
+name: eltham_au
+title: Eltham Steel member sheet (Australian, metric)
+description: >
+  One beam, column or channel per page, often issued as a many-page set, with
+  a MATERIAL LIST FOR WORKSHOP table, AS sections (UB, UC, PFC) and holes
+  called up as "2 - 22ø". Views are not drawn in register, so every view is
+  solved on its own stations.
+reader: eltham_au
+identify:
+  text_must:
+    - MATERIAL LIST FOR WORKSHOP
+  text_any:
+    - DRAWING No.
+    - REVISION No
+    - In Assembly
+sheet:
+  units: mm
+reading:
+  note: >
+    src/au_beam_sheet.py. Single-part sheets only; an assembly of several parts
+    is refused, not guessed.
+learned:
+  sheets: []
+  parameters: {}

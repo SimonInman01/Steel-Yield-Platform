@@ -1,0 +1,186 @@
+name: kolom_nl
+title: Column sheet, Dutch Tekla (KOLOM)
+description: 'A single column drawn in three long views down the sheet - elevation,
+  plan and underside - with the connections repeated at intervals up it and each one
+  cut by a lettered section. The elevation is broken wherever the column is longer
+  than the paper, so nothing along it may be measured; the printed running chain is
+  the only sound reading of a station.
+
+  '
+reader: pipeline
+notation: default
+identify:
+  view_labels:
+  - Vooraanzicht
+  - Bovenaanzicht
+  - Onderaanzicht
+  mark_pattern: ^K\d{2,4}$
+  must:
+    Onderwerp: KOLOM
+  sheet_mm:
+  - 1189.0
+  - 841.0
+sheet:
+  drawn_page: A0
+  printed_page: A1
+  printed_scale_in_title_block: '1:15'
+  scale:
+    note: 'The title block scale is the scale of the print, not of the page. Every
+      sheet in this family is an A0 page issued at A1, so everything on it divides
+      by root two: a geometrically solved 1:10.6 is the 1:15 the title block states,
+      and 1:17.7 is 1:25. Solve the scale from the member''s own section and treat
+      the printed figure as corroboration.
+
+      '
+    solve_from: member_section
+reading:
+  ruler: member_section
+  station_chain:
+    numerals: ^\d{2,5}$
+    label_offset:
+      note: 'A running-ordinate numeral is set beside its extension line, never through
+        it. Take the offset as the one value just clear of the text that most labels
+        agree on; taking the nearest line instead puts every fitting on the sheet
+        tens of millimetres out, because some part edge always sits a fraction of
+        a point from every label on one chain.
+
+        '
+    breaks:
+      note: 'Two consecutive numerals whose page separation matches their difference
+        at the sheet scale are on the same unbroken piece of the view, and two that
+        do not have a break between them. The chain states where the breaks are; nothing
+        has to detect them.
+
+        '
+  views:
+    Vooraanzicht:
+      kind: FRONT
+      page_up: the member's depth
+    Bovenaanzicht:
+      kind: TOP
+      page_up: the member's width
+    Onderaanzicht:
+      kind: BOTTOM
+      page_up: the member's width
+      mirrored: true
+  ink:
+    note: 'Steel is drawn without colour - solid black on the viewed side, grey chain
+      dot behind - and everything that talks about the steel in a saturated colour.
+      Colour, not darkness, is the test: a grey chain-dot edge is part of the steel
+      and a mid-blue dimension line is not.
+
+      '
+    steel_chroma_max: 0.1
+    part_mark_leader:
+    - 0.0
+    - 0.502
+    - 0.502
+    dimension:
+    - 0.2
+    - 0.2
+    - 0.6
+    section_flag: magenta
+  part_marks:
+    pattern: ^(P|Pr|PT)\d{1,5}$
+    note: 'Each part''s mark is written in a rounded box beside the view with a leader
+      from the box to the part. The far end of that leader is a point on the part
+      and is the surest thing on the sheet about which piece is which. The leader
+      starts on the mark''s own box: find the box first, as the smallest run of one
+      ink that encloses the text, or a dimension line passing nearby is read as the
+      leader.
+
+      '
+  outlines:
+    note: 'A drawn edge is broken wherever something crosses in front of it, so collinear
+      touching strokes are one edge. Only one of a pair of edges need measure the
+      part: the far edge is drawn short where the piece welded to it covers its corners,
+      and a fitting sitting on a member face shares that face''s line, which runs
+      the whole view.
+
+      '
+  callouts:
+    service_hole:
+    - zinkuitloop
+    tapped:
+    - tapgat
+    slot:
+    - sleufgat
+    note: 'A slot prints as "1*sleufgat O14(30x14)": the bracketed figure equal to
+      the stated diameter is the width and the other is the overall length, not the
+      centres.
+
+      '
+  cuts:
+    through_the_member:
+      note: 'A plate threaded through the hollow section does not sit on its face;
+        it goes in through a slot cut 2 mm clear of the plate all round, and that
+        slot belongs to the member. It has to come out the other side - a fitting
+        that merely overlaps the member is bearing on it, not passing through it.
+
+        '
+  bores:
+    note: 'A bore is drawn face-on only by the view looking along it. A hole through
+      a plate on a column face is a circle in the elevation; a hole whose axis runs
+      down the member is a circle in no long view at all and is drawn once, in the
+      section - which is where P1463''s two slots are and why the angles came out
+      bare from every reader that stayed in the elevation and the two plans.
+
+      '
+    behind:
+      note: 'A piece drawn as a chain dot is behind the steel and so are its bores.
+        Where two pieces on opposite faces are drawn over each other - P1317 and
+        P1320 are 580 mm apart and overlap exactly in the elevation - a bore drawn
+        solid inside a chain dot outline belongs to whatever is drawn in front of
+        it, however much the smaller outline surrounds it.
+
+        '
+  pairs:
+    note: 'One piece mark is one piece, made once, so a pair of it either side of
+      the member goes in mirrored. Two instances framed differently are not two ways
+      of saying the same thing: K324''s P1463 angles were framed a quarter turn
+      apart and the slots read from the section landed in the end leg of one and
+      the side leg of the other.
+
+      '
+  channels:
+    note: 'A channel is not symmetric and its bounding box is. The web is drawn as
+      one line the full length of the piece and the open side as two short marks at
+      the flange tips, so the sheet says which way each one faces; a pair either side
+      of a column is fitted with both webs out.
+
+      '
+  frame:
+    note: 'Confirmed against the steel, 23 September 2026. Looking along the member,
+      the channels stand off to the left and right and the fin plates lie on the top
+      and bottom faces - which is what section B-B draws and what the fabricator confirms.
+      The plates sit at the bottom: of the pair on each face, the taller one is the
+      lower. A Tekla export of the same assembly may be a quarter turn about the member
+      axis from this, because the column is square and neither the drawing nor the
+      model states which transverse axis is the depth; that is a frame convention
+      and not a misplacement, and every part turns together or none does.'
+learned:
+  sheets:
+  - K323
+  - K324
+  - K335
+  - K345
+  - K352
+  - K354
+  parameters:
+    label_offset_pt:
+      value: 8.6
+      agreed: 4
+      from: K324
+    steel_chroma_max:
+      value: 0.1
+      agreed: 1
+      from: K324
+    scale_pt_per_mm:
+      value: 0.267173
+      agreed: 2
+      from: K345
+    printed_scale:
+      value: '1:15'
+      agreed: 2
+      from: K345
+  last_seen: '2026-09-26'

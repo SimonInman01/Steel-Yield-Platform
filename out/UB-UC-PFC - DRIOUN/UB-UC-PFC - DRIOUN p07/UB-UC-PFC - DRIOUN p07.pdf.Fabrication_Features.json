@@ -1,0 +1,143 @@
+{
+ "format": "LogicSteel fabrication feature evidence",
+ "version": "0.1",
+ "sheets": [
+  {
+   "sheet_id": "UB-UC-PFC - DRIOUN p07.pdf",
+   "source_file": "UB-UC-PFC - DRIOUN p07.pdf",
+   "source_path": "/Users/simoninman/Documents/Project Work/pdf_fabrication_interpreter/out/UB-UC-PFC - DRIOUN/_sheets/UB-UC-PFC - DRIOUN p07.pdf",
+   "sha256": "0aa0386ebd34ef022a239a5d1558b48c51e11477f9065752ef26d0065c30840b",
+   "plate_details": [],
+   "assemblies": [
+    {
+     "assembly_mark": "UNKNOWN",
+     "parts": [
+      {
+       "part_mark": "M/179",
+       "parent_mark": null,
+       "mark_kind": null,
+       "assembly_mark": "UNKNOWN",
+       "part_type": "MAIN_MEMBER",
+       "designation": "UB310*32",
+       "grade": "300PLUS",
+       "profile_width_mm": 149.0,
+       "profile_depth_mm": 298.0,
+       "profile_family": "UB",
+       "web_thickness_mm": 5.5,
+       "flange_thickness_mm": 8.0,
+       "fillet_radius_mm": 13.0,
+       "length_mm": 486.0,
+       "thickness_mm": null,
+       "width_mm": 149.0,
+       "quantity": 1,
+       "placement_status": "VALIDATED",
+       "validation_messages": [],
+       "evidence": {
+        "raw_value": "pos=M/179 | profile=UB310*32 | material=300PLUS | qty=1 | length=486 | weight=15.55",
+        "ink": null
+       },
+       "holes": [
+        {
+         "feature_id": "H001",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": 430.0,
+         "y_mm": 239.0,
+         "face": "v",
+         "coordinate_status": "PRINTED_STATION_CORROBORATED",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22 by callout; station 430.0 (RUNNING_ORDINATE); 239.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 1.0,
+          "ink": null
+         }
+        },
+        {
+         "feature_id": "H002",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": 438.0,
+         "y_mm": 149.0,
+         "face": "v",
+         "coordinate_status": "BETWEEN_PRINTED_HOLES",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22 by callout; station 438.0 (BETWEEN_TWO_PRINTED_HOLES_ON_ONE_LINE); 149.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 1.0,
+          "ink": null
+         }
+        },
+        {
+         "feature_id": "H003",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": 446.0,
+         "y_mm": 59.0,
+         "face": "v",
+         "coordinate_status": "PRINTED_DIMENSIONS",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22 by callout; station 446.0 (RUNNING_ORDINATE); 59.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 1.0,
+          "ink": null
+         }
+        }
+       ],
+       "end_cuts": [
+        {
+         "end": "START",
+         "angle_deg": 4.99,
+         "x_at_centre": 13.0,
+         "normal": [
+          -0.996195,
+          -0.087157,
+          0.0
+         ],
+         "source": "DRAWING",
+         "direction_read": false,
+         "evidence": {
+          "raw_value": "START end leans 4.99 deg over the 298 mm depth; offset 26 printed",
+          "note": null,
+          "extraction_method": "NATIVE_VECTOR",
+          "ink": null
+         }
+        },
+        {
+         "end": "FINISH",
+         "angle_deg": 4.99,
+         "x_at_centre": 473.0,
+         "normal": [
+          0.996195,
+          0.087151,
+          0.0
+         ],
+         "source": "DRAWING",
+         "direction_read": false,
+         "evidence": {
+          "raw_value": "FINISH end leans 4.99 deg over the 298 mm depth; offset 26 printed",
+          "note": null,
+          "extraction_method": "NATIVE_VECTOR",
+          "ink": null
+         }
+        }
+       ],
+       "notches": [],
+       "corner_cuts": [],
+       "bends": [],
+       "contours": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

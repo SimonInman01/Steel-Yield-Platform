@@ -45,6 +45,10 @@ BASELINE = ROOT / "tests" / "expectations" / "corpus_baseline.json"
 TOL_MM = 2.0
 
 NUM = re.compile(r"-?\d+\.\d+")
+
+#: The marker that makes a BO line a slot rather than a round hole: the
+#: letter l straight after a number, as in "0.00l     30.00".
+SLOTTED = re.compile(r"\d\.\d+\s*l(?![A-Za-z])")
 BLOCKS = ("ST", "BO", "AK", "IK", "SC", "SI", "EN")
 
 
@@ -83,9 +87,19 @@ def read_nc1(path: Path) -> dict:
                 # said - and a flange hole scored against a web hole is a
                 # hole drilled through the wrong side of the member.
                 carried = holes[-1]["face"] if holes else "v"
+                # A slotted hole carries two more fields - "0.00l  30.00" -
+                # and its x is the centre of the hole the slot *starts*
+                # from, not the slot's middle. The model stores the middle,
+                # which is where the drawing dimensions it, so the check is
+                # brought to the same convention here rather than the model
+                # being bent to DSTV's.
+                travel = 0.0
+                if SLOTTED.search(ln) and len(v) >= 5:
+                    travel = float(v[4])
                 holes.append({"face": face or carried,
-                              "x": float(v[0]), "y": float(v[1]),
-                              "d": float(v[2])})
+                              "x": float(v[0]) + travel / 2.0,
+                              "y": float(v[1]),
+                              "d": float(v[2]), "travel": travel})
         elif cur == "AK" and s:
             if contours[-1]["face"] is None:
                 contours[-1]["face"] = ln[2:3].strip() or "?"
@@ -111,7 +125,18 @@ def read_nc1(path: Path) -> dict:
             return float((field(offset) or "").split(",")[0])
         except (TypeError, ValueError):
             return None
+    # The ST header's last four numbers are the bevels: the start and finish
+    # angles on the web, then the same on the flange. Checked rather than
+    # assumed - F4101's drawing prints 1 degree and its header reads 0.98,
+    # and 128 files in this corpus carry a non-zero one.
+    def angle(offset):
+        value = num(offset)
+        return abs(value) if value else 0.0
+
+    ends = {"START": max(angle(9), angle(11)),
+            "FINISH": max(angle(10), angle(12))}
     return {
+        "ends": ends,
         "mark": field(-4),
         "grade": field(-3),
         "quantity": field(-2),
@@ -125,10 +150,19 @@ def read_nc1(path: Path) -> dict:
 
 
 def read_model(pdf: Path) -> dict:
-    """What the reader makes of the drawing, on its own."""
-    from src.pipeline import run
+    """What the reader makes of the drawing, on its own.
 
-    project, diag = run(pdf, schema="IFC2X3")
+    Through the same dispatch the application uses, not one reader of the
+    three. Calling the pipeline directly measured a path the product does
+    not take, and reported nothing read on sheets the product reads fine.
+    """
+    from src.read_drawing import read as read_any
+
+    reading = read_any(pdf)
+    project, diag = reading.project, dict(reading.diag)
+    diag["reader"] = reading.reader
+    if project is None:
+        return {"parts": [], "scale_resolved": False, "reader": "none"}
     parts = [p for s in project.sheets for a in s.assemblies for p in a.parts]
     out = []
     for p in parts:
@@ -143,9 +177,10 @@ def read_model(pdf: Path) -> dict:
                       if h.x_mm is not None and h.y_mm is not None],
             "notches": len(p.features.notch_features or []),
             "corner_cuts": len(p.features.corner_cuts or []),
+            "ends": {c.end: c.angle_deg for c in (p.features.end_cuts or [])},
         })
-    return {"parts": out, "scale_resolved": bool(
-        (diag.get("scale") or {}).get("resolved"))}
+    return {"parts": out, "reader": reading.reader,
+            "scale_resolved": bool((diag.get("scale") or {}).get("resolved"))}
 
 
 def _match(model_holes, nc_holes, tol=TOL_MM):
@@ -184,15 +219,27 @@ def score_one(pdf: Path, nc: Path) -> dict:
         part = got["parts"][0] if len(got["parts"]) == 1 else None
 
     row = {"mark": nc.stem,
+           "reader": got.get("reader", "none"),
            "parts_read": len(got["parts"]),
            "found_the_part": part is not None,
            "nc_holes": len(want["holes"]),
            "model_holes": 0, "holes_matched": 0,
            "designation_ok": False, "length_ok": False, "grade_ok": False,
+           "nc_bevels": sum(1 for v in want["ends"].values() if v),
+           "model_bevels": 0, "bevels_matched": 0, "ends_square_agreed": 0,
            "nc_contour_vertices": max((len(c["pts"]) for c in want["contours"]),
                                       default=0)}
     if part is None:
         return row
+    for end in ("START", "FINISH"):
+        stated = want["ends"].get(end, 0.0)
+        read_as = part["ends"].get(end, 0.0)
+        if read_as:
+            row["model_bevels"] += 1
+        if stated and read_as and abs(stated - read_as) <= 0.3:
+            row["bevels_matched"] += 1
+        elif not stated and not read_as:
+            row["ends_square_agreed"] += 1
     row["model_holes"] = len(part["holes"])
     row["holes_matched"] = _match(part["holes"], want["holes"])
     row["designation_ok"] = _same_designation(part["designation"],
@@ -240,6 +287,9 @@ def score(limit: int | None = None, only: str | None = None) -> dict:
         tot["holes_matched"] += r.get("holes_matched", 0)
         for k in ("designation_ok", "length_ok", "grade_ok"):
             tot[k] += 1 if r.get(k) else 0
+        for k in ("nc_bevels", "model_bevels", "bevels_matched",
+                  "ends_square_agreed"):
+            tot[k] += r.get(k, 0)
     return {"totals": dict(tot), "rows": rows}
 
 
@@ -248,7 +298,9 @@ def _pct(a, b):
 
 
 def summary(result: dict) -> list[str]:
-    t = result["totals"]
+    # Missing counters read as zero. A scoreboard that raises KeyError
+    # because a new measure was added is a scoreboard nobody can print.
+    t = Counter(result["totals"])
     hole_recall = _pct(t["holes_matched"], t["nc_holes"])
     hole_prec = _pct(t["holes_matched"], t["model_holes"])
     return [
@@ -262,6 +314,12 @@ def summary(result: dict) -> list[str]:
         f"  the reader claims      {t['model_holes']}",
         f"  agreeing on face, position and size  {t['holes_matched']}",
         f"  recall {hole_recall}%   precision {hole_prec}%",
+        f"end bevels stated by NC1 {t['nc_bevels']}",
+        f"  the reader claims      {t['model_bevels']}",
+        f"  agreeing on end and angle            {t['bevels_matched']}",
+        f"  recall {_pct(t['bevels_matched'], t['nc_bevels'])}%   "
+        f"precision {_pct(t['bevels_matched'], t['model_bevels'])}%",
+        f"  ends both call square  {t['ends_square_agreed']}",
     ]
 
 

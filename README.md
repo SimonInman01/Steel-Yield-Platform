@@ -269,6 +269,16 @@ The per-view solve lands on A–A = 0.534983 and B–B = 0.401240 pt/mm — a ra
 python -m pytest tests -q
 ```
 
-70 tests across both reference drawings. The unit tests run anywhere; the
-drawing-backed tests skip unless the PDFs are present, and their locations can be
+The unit tests run anywhere; the drawing-backed tests skip unless the client
+drawings are present, and the locations of the two reference drawings can be
 overridden with the `B50_PDF` and `B48_PDF` environment variables.
+
+`tests/ui` drives the Steel Yield screens in a real browser: sign-in and
+two-factor, users, a quote from upload to Won, material nesting, stock,
+reserving, a batch cut, and settings. They need Playwright and Chrome or Edge,
+and skip without them:
+
+```bash
+python -m pip install playwright      # uses the installed Chrome or Edge
+SY_UI_HEADED=1 python -m pytest tests/ui -q   # SY_UI_HEADED=1 to watch them
+```

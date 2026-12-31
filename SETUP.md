@@ -45,6 +45,32 @@ On Windows `review.bat` runs the review tool without a terminal.
 
 ---
 
+## DWG files (optional)
+
+DXF is read with ezdxf (in requirements.txt). DWG is first converted to DXF
+by LibreDWG's `dwg2dxf`, a separate GPL program - run, not linked, so it does
+not change this project's licence; check before shipping it with the product.
+Without it, DWG is shown greyed out in Steel Yield Quotes and refused with
+this note. The reader looks for `dwg2dxf` on PATH, then in `~/.local/bin`.
+
+macOS (Xcode command-line tools; no Homebrew needed):
+
+    curl -O https://ftp.gnu.org/gnu/libredwg/libredwg-0.15.tar.xz
+    tar xf libredwg-0.15.tar.xz && cd libredwg-0.15
+    # configure insists on pkg-config; LibreDWG needs no package from it
+    mkdir -p /tmp/pc && printf '#!/bin/sh\ncase "$1" in --version) echo 0.29.2;; --atleast-pkgconfig-version) ;; *) exit 1;; esac\n' > /tmp/pc/pkg-config && chmod +x /tmp/pc/pkg-config
+    PATH=/tmp/pc:$PATH ./configure --prefix="$HOME/.local" --disable-bindings --disable-docs --disable-shared
+    make -C src -j8 && make -C programs -j8 && make -C src install && make -C programs install
+
+Windows: download the LibreDWG Windows build from the GNU site and put
+`dwg2dxf.exe` on PATH.
+
+A DXF/DWG is read as one of two things: **profiles** (cut parts at full
+size - outline, holes, slots, cut-outs exact; thickness, grade, quantity
+and mark from text on the part or the file name) or a **drawing sheet**
+(dimensions, title block), which is drawn onto a PDF page at Tekla's PDF
+size with its text as real text and read by the drawing reader.
+
 ## The pipeline
 
 ```
@@ -153,3 +179,47 @@ The fabricator's, and not negotiable:
 - **The review tool teaches.** A correction fixes one part; an identification
   fixes every future sheet from that issuer. An identification that only
   changes the current model is a bug.
+
+---
+
+## The converter app (US, Australian and Voortman sheets)
+
+For the ACY9 / KERR2 US Tekla sheets - single beams and column assemblies -
+the Eltham Steel Australian beam sheets (UB / PFC, metric) and Voortman
+weldment drawings there is a local app: drop PDFs in, get IFC and DSTV NC1 out, see each sheet in
+3D with its NC programs and the evidence for every hole, slot, plate and weld.
+
+```bash
+py -m converter.server            # or double-click converter.bat on Windows
+```
+
+It opens in your browser at `http://127.0.0.1:8765/`. Nothing leaves the
+machine: the server listens on the loopback address only, and everything it
+writes goes under `%USERPROFILE%\ACY9_converter` (`--workspace DIR` to change).
+Every drawing added is converted together, about a quarter of a second each,
+because revisions and part marks are only checked across the whole set.
+Downloads: per sheet IFC, evidence and NC register; per drawing an NC1 zip of
+its current revision; everything as one zip.
+
+Voortman sheets: the bill is read with the table's grid lines (pdfplumber)
+and, where the drawing frame swallows the table, from the words under its
+header row; the title block in full. A weldment laid out square in its plan
+view (rails, cross members, end plates) is placed and checked against every
+bracketed reference figure; any other weldment is a parts list, said so, and
+gets no NC. A Voortman PDF of several sheets ("Sheet 1 / 4") is one drawing.
+
+A multi-page PDF - a whole drawing set issued as one file - is split into one
+drawing per page as it is added, named by page and drawing number. Each drawing
+in the list has a ✕ to remove it (click twice), and each file that could not be
+read has a Remove button. `--schema IFC4` writes IFC4 instead of IFC2X3.
+
+Beside each sheet's IFC there is `<sheet>_Unified_Intermediate.json`, the
+zonal-interpreter spec's schema. `docs/SPEC_COVERAGE.md` maps that spec,
+section by section, to what the readers do.
+
+Same conversion from the command line, without the app:
+
+```bash
+py tools/build_us_beams.py <folder of PDFs> --out <dir>
+py tools/export_viewer.py <dir> <viewer folder>
+```

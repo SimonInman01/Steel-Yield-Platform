@@ -1,0 +1,36 @@
+# US detailing sheets, as issued on the ACY9 beams: an ANSI B page with a
+# BILL OF MATERIAL rather than a cutting list.
+#
+# The facts are the same facts. What differs is what the columns are called,
+# and one of those differences stops the reader dead: the profile column is
+# headed "Description" here, and a row with no profile is skipped, so a sheet
+# whose bill of material was found in full still produced no parts at all.
+#
+# The quantity is given twice, each per assembly and total for the job. The
+# per-assembly figure is the one a cutting list means by quantity, so Qty Ea.
+# is read as the quantity and Qty Tot is left alone - taking the total would
+# multiply every fitting by the number of assemblies on the drawing.
+name: us_bom
+description: US sheets with a BILL OF MATERIAL - AISC sections, ASTM grades, feet and inches
+extends: default
+
+# PL1/2"X4 5/8" is a plate half an inch thick and four and five eighths wide.
+plate_prefixes: [PL, PLT, PLATE, BAR]
+
+columns:
+  pos: ["piece mark", piece, mark, "pc mark", "pc. mark"]
+  profile: [description, shape, size, "size/description"]
+  material: ["steel grade", grade, "matl", "matl."]
+  qty: ["qty ea.", "qty ea", "qty. ea.", "no. req", "no. reqd", qty]
+  length: [length, "lgth", "lgth."]
+  weight: [weight, "wt.", "wt", "weight total", "total weight"]
+
+total_markers: [total, totals, "total weight"]
+
+view_labels:
+  "top view": TOP
+  "front view": FRONT
+  "bottom view": BOTTOM
+  "side view": SIDE
+  elevation: FRONT
+  plan: TOP

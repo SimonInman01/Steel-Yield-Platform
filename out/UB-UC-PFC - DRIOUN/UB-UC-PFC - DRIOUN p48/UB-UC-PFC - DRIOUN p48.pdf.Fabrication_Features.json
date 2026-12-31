@@ -1,0 +1,196 @@
+{
+ "format": "LogicSteel fabrication feature evidence",
+ "version": "0.1",
+ "sheets": [
+  {
+   "sheet_id": "UB-UC-PFC - DRIOUN p48.pdf",
+   "source_file": "UB-UC-PFC - DRIOUN p48.pdf",
+   "source_path": "/Users/simoninman/Documents/Project Work/pdf_fabrication_interpreter/out/UB-UC-PFC - DRIOUN/_sheets/UB-UC-PFC - DRIOUN p48.pdf",
+   "sha256": "e5c32ee4370b74fc8fc00b4f8fdba2cf55829899324f055de5eb0e8a350fc3ec",
+   "plate_details": [],
+   "assemblies": [
+    {
+     "assembly_mark": "UNKNOWN",
+     "parts": [
+      {
+       "part_mark": "RB24/1",
+       "parent_mark": null,
+       "mark_kind": null,
+       "assembly_mark": "UNKNOWN",
+       "part_type": "MAIN_MEMBER",
+       "designation": "UB250*26",
+       "grade": "300PLUS",
+       "profile_width_mm": 124.0,
+       "profile_depth_mm": 248.0,
+       "profile_family": "UB",
+       "web_thickness_mm": 5.0,
+       "flange_thickness_mm": 8.0,
+       "fillet_radius_mm": 12.0,
+       "length_mm": 3574.0,
+       "thickness_mm": null,
+       "width_mm": 124.0,
+       "quantity": 1,
+       "placement_status": "VALIDATED",
+       "validation_messages": [],
+       "evidence": {
+        "raw_value": "pos=RB24/1 | profile=UB250*26 | material=300PLUS | qty=1 | length=3574 | weight=91.86",
+        "ink": null
+       },
+       "holes": [
+        {
+         "feature_id": "H001",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": null,
+         "y_mm": null,
+         "face": "v",
+         "coordinate_status": "UNPLACED",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22 by callout; station ? (NO_DIMENSION_UNDER_THE_HOLE); 184.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 0.5,
+          "ink": null
+         }
+        },
+        {
+         "feature_id": "H002",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": null,
+         "y_mm": null,
+         "face": "v",
+         "coordinate_status": "UNPLACED",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22 by callout; station ? (NO_DIMENSION_UNDER_THE_HOLE); 64.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 0.5,
+          "ink": null
+         }
+        },
+        {
+         "feature_id": "H003",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": null,
+         "y_mm": null,
+         "face": null,
+         "coordinate_status": "UNPLACED",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22: callouts state 8, 2 drawn",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 0.5,
+          "ink": null
+         }
+        },
+        {
+         "feature_id": "H004",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": null,
+         "y_mm": null,
+         "face": null,
+         "coordinate_status": "UNPLACED",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22: callouts state 8, 2 drawn",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 0.5,
+          "ink": null
+         }
+        },
+        {
+         "feature_id": "H005",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": null,
+         "y_mm": null,
+         "face": null,
+         "coordinate_status": "UNPLACED",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22: callouts state 8, 2 drawn",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 0.5,
+          "ink": null
+         }
+        },
+        {
+         "feature_id": "H006",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": null,
+         "y_mm": null,
+         "face": null,
+         "coordinate_status": "UNPLACED",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22: callouts state 8, 2 drawn",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 0.5,
+          "ink": null
+         }
+        },
+        {
+         "feature_id": "H007",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": null,
+         "y_mm": null,
+         "face": null,
+         "coordinate_status": "UNPLACED",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22: callouts state 8, 2 drawn",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 0.5,
+          "ink": null
+         }
+        },
+        {
+         "feature_id": "H008",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": null,
+         "y_mm": null,
+         "face": null,
+         "coordinate_status": "UNPLACED",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22: callouts state 8, 2 drawn",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 0.5,
+          "ink": null
+         }
+        }
+       ],
+       "end_cuts": [],
+       "notches": [],
+       "corner_cuts": [],
+       "bends": [],
+       "contours": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

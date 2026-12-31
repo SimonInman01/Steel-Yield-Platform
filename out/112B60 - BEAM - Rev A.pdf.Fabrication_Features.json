@@ -1,0 +1,53 @@
+{
+ "format": "LogicSteel fabrication feature evidence",
+ "version": "0.1",
+ "sheets": [
+  {
+   "sheet_id": "112B60 - BEAM - Rev A",
+   "source_file": "112B60 - BEAM - Rev A.pdf",
+   "source_path": "/Users/simoninman/Documents/SteelYield/PDF-IFC/PDF/112B60 - BEAM - Rev A.pdf",
+   "sha256": "c11301ebe52c616c98fd565e117a48e2f1bb17b8d6f909ad6de62e513a740830",
+   "plate_details": [],
+   "assemblies": [
+    {
+     "assembly_mark": "UNKNOWN",
+     "parts": [
+      {
+       "part_mark": "112B60",
+       "parent_mark": null,
+       "mark_kind": null,
+       "assembly_mark": "UNKNOWN",
+       "part_type": "MAIN_MEMBER",
+       "designation": "W18X55",
+       "grade": "A992",
+       "profile_width_mm": 191.26,
+       "profile_depth_mm": 459.74,
+       "profile_family": "W",
+       "web_thickness_mm": 9.91,
+       "flange_thickness_mm": 16.0,
+       "fillet_radius_mm": 10.16,
+       "length_mm": 12766.675,
+       "thickness_mm": null,
+       "width_mm": 191.26,
+       "quantity": 1,
+       "placement_status": "VALIDATED",
+       "validation_messages": [
+        "MASS_MISMATCH schedule=2309 computed=1044.95"
+       ],
+       "evidence": {
+        "raw_value": "qty=1 | profile=W18X55 | length=41'-10 5/8\" | weight=2309 | material=A992 | pos=112B60",
+        "ink": null
+       },
+       "holes": [],
+       "end_cuts": [],
+       "notches": [],
+       "corner_cuts": [],
+       "bends": [],
+       "contours": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

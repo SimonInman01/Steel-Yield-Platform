@@ -318,10 +318,14 @@ def _stiffener_rect(part, i, tw: float, lean: float = 0.0):
 
 def _weld(idx, mark, rule, mid, direction, length, leg, note,
           leg_axis=None, leg_axis2=None):
+    # ``leg`` is the real leg by the time it reaches here: generate_welds
+    # converts the sheet's stated size once, at the top, because the geometry
+    # below sizes the weld solid by its leg and a throat put in its place
+    # draws the weld root-two too small as well as recording it wrong.
     return Weld(
         weld_id=f"{mark}-W{idx:03d}",
         weld_type="FILLET",
-        leg_z_mm=leg,
+        leg_z_mm=round(leg, 2),
         throat_a_mm=round(leg / math.sqrt(2.0), 2),
         length_mm=round(length, 2),
         xyz=tuple(round(v, 3) for v in mid),        # midpoint, as the writer expects
@@ -339,7 +343,21 @@ def _weld(idx, mark, rule, mid, direction, length, leg, note,
     )
 
 
-def is_unplaced(part, i) -> bool:
+#: Placement statuses that mean the part's own origin is where it belongs,
+#: rather than where it was left for want of a reading.
+POSITION_IS_ITS_OWN = ("STANDALONE", "LAID_OUT_FOR_VIEWING")
+
+
+def on_a_member(assembly) -> bool:
+    """Whether the assembly is built on a member, so that its fittings are
+    placed by a station along it. A weldment drawn in three views (Voortman)
+    has no such member: its parts are positioned whole in the weldment's own
+    frame, where 0 along x is a position like any other."""
+    main = getattr(assembly, "main_part", None) if assembly is not None else None
+    return bool(main is not None and main.part_type == "MAIN_MEMBER")
+
+
+def is_unplaced(part, i, on_member: bool = True) -> bool:
     """True when this instance never got a position along the member.
 
     A fitting is carried at the origin until its station is solved, and four of
@@ -350,11 +368,41 @@ def is_unplaced(part, i) -> bool:
     """
     if part.part_type == "MAIN_MEMBER":
         return False                # the member is what the origin *is*
+    status = (getattr(part, "placement_status", "") or "")
+    if status.startswith(POSITION_IS_ITS_OWN):
+        # A part with no member to be displaced from. ``STANDALONE`` is a part
+        # drawn on its own sheet; the ELTEL rack is a set of parts laid out
+        # side by side for viewing, their erection positions printed on
+        # another drawing. Both put their own origin where they mean it.
+        #
+        # Without this exception the single-part detail sheets came out of the
+        # writer with no solid at all: the plate was read, its holes placed,
+        # its slot found, and then nothing was built because a rule meant for
+        # fittings dumped at a member's origin was applied to a part that has
+        # no member.
+        return False
     locs = part.instance_placements or []
     if i >= len(locs):
         return True
-    loc = locs[i]
-    return all(abs(float(v)) < 1e-9 for v in loc[:3])
+    if not on_member:
+        # No member to be stationed along: a part is unplaced when its reader
+        # says so, or when it was left at nothing at all.
+        notes = part.instance_notes or []
+        if i < len(notes) and "ALONG-MEMBER POSITION UNRESOLVED" in (notes[i] or "").upper():
+            return True
+        return all(abs(float(v)) < 1e-9 for v in locs[i][:3])
+    # Only the station along the member places a fitting. The other two
+    # coordinates say where it sits *across* the section, and a plate centred
+    # on a web is no more located along the beam than one left at nothing at
+    # all - it is the same unknown with a crossways offset written on it.
+    #
+    # Read as a position, that offset built six copies of K324's P1253 in the
+    # same place, which the clash check then reported six-and-twenty times
+    # over. It appeared the moment the main member was identified: with the
+    # column's own section finally in hand the plates could be located across
+    # it, and a transverse reading started arriving for parts whose station
+    # was still unknown.
+    return abs(float(locs[i][0])) < 1e-9
 
 
 def i_or_none(i):
@@ -573,7 +621,7 @@ def fittings_on_the_joint(part, i, assembly, face_x, tol: float = CONTACT_TOL_MM
         if other is part or other is main or other.part_type != "PLATE":
             continue
         for j, loc in enumerate(other.instance_placements or []):
-            if is_unplaced(other, j):
+            if is_unplaced(other, j, on_a_member(assembly)):
                 continue
             axes = other.instance_axes or []
             axis, ref = (axes[j] if j < len(axes)
@@ -653,7 +701,7 @@ def _abuts_a_fitting(point, axis_k, away, part, assembly,
         if other is part or other is main or other.part_type != "PLATE":
             continue
         for j in range(len(other.instance_placements or [])):
-            if is_unplaced(other, j):
+            if is_unplaced(other, j, on_a_member(assembly)):
                 continue
             lo, hi = _instance_box(other, j)
             if all(lo[k] - tol <= probe[k] <= hi[k] + tol for k in range(3)):
@@ -672,7 +720,7 @@ def generate_for_part(part, i, member, leg_mm, start_index,
     tw = float(prof.web_thickness_mm or 0.0)
     root_r = float(prof.fillet_radius_mm or 0.0)
 
-    if is_unplaced(part, i) or bolted_to_member(part, i, member):
+    if is_unplaced(part, i, member is not None and member.part_type == "MAIN_MEMBER") or bolted_to_member(part, i, member):
         return []
 
     rule = classify_fitting(part, i, member)
@@ -1286,7 +1334,7 @@ def close_proximity_welds(assembly, member, leg_mm, start_index) -> list[Weld]:
         if part is main or part.part_type != "PLATE":
             continue
         for j in range(len(part.instance_placements or [])):
-            if is_unplaced(part, j):
+            if is_unplaced(part, j, on_a_member(assembly)):
                 continue
             placed.append((part, j, classify_fitting(part, j, member)))
 
@@ -1338,11 +1386,30 @@ def close_proximity_welds(assembly, member, leg_mm, start_index) -> list[Weld]:
     return welds
 
 
-def generate_welds(assembly, leg_mm: float = 4.0) -> dict:
-    """Build every weld in the assembly from the rules above."""
+def generate_welds(assembly, size_mm: float = 4.0,
+                   size_kind: str = "a") -> dict:
+    """Build every weld in the assembly from the rules above.
+
+    ``size_kind`` is the ISO 2553 letter the drawing used: ``a`` for the
+    design throat, ``z`` for the leg. It is not a detail - they differ by
+    root two, the throat is the dimension that carries the load, and reading
+    "a=4" as a leg specified every weld here about thirty per cent under.
+
+    Converted once, here, into the leg the geometry below works in.
+    """
+    from .weld_symbols import fillet_sizes
+
+    _throat, leg_mm = fillet_sizes(size_kind, size_mm)
     member = assembly.main_part
     if not member:
-        return {"welds": 0, "by_rule": {}}
+        # The same shape as a run that found welds. A caller reading a
+        # short dict for "no main member" and a long one for every other
+        # outcome has to know which it got, and the CLI did not: fifteen
+        # of nineteen BEAM sheets wrote their IFC and then died printing
+        # the weld line, which reads as a conversion that failed.
+        return {"welds": 0, "by_rule": {}, "bolted_fittings": 0,
+                "unplaced_fittings": [], "total_length_mm": 0.0,
+                "leg_mm": leg_mm}
 
     out: list[Weld] = []
     by_rule: dict[str, int] = {}
@@ -1352,7 +1419,7 @@ def generate_welds(assembly, leg_mm: float = 4.0) -> dict:
         if part is member or part.part_type != "PLATE":
             continue
         for i in range(len(part.instance_placements or [])):
-            if is_unplaced(part, i):
+            if is_unplaced(part, i, on_a_member(assembly)):
                 unplaced += 1
                 continue
             if bolted_to_member(part, i, member):

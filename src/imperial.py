@@ -22,7 +22,11 @@ MM_PER_INCH = 25.4
 _PATTERN = re.compile(
     r"""^\s*
     (?:(?P<feet>\d+)\s*-\s*)?          # feet, then a hyphen
-    (?:(?P<inches>\d+)\s*)?            # whole inches
+    # Whole inches end at a space or at the end. Without the lookahead the
+    # engine backtracks into the digits of a bare fraction, so 13/16 read as
+    # 1 3/16 and 27-113/16 as 27 ft 11 3/16 - never reaching the numerator
+    # rule below that exists to split it properly.
+    (?:(?P<inches>\d+)(?=\s|$)\s*)?    # whole inches
     (?:(?P<num>\d+)\s*/\s*(?P<den>\d+))?   # and a vulgar fraction
     \s*$""",
     re.VERBOSE,
@@ -36,6 +40,12 @@ class ImperialError(ValueError):
 def parse_inches(text: str) -> float:
     """Inches from a detailing dimension. Raises rather than guess."""
     raw = text.strip().replace("–", "-").replace("—", "-")
+    # Some issuers write the marks and some do not: SDS2 exports 24-8 7/16,
+    # the ACY9 beams print 24'-8 7/16". They mean the same thing, and a
+    # reader that takes only one of them reads half the sheets it is given.
+    for mark in ("'", "′", "’", '"', "″", "”"):
+        raw = raw.replace(mark, " ")
+    raw = " ".join(raw.split()).replace(" -", "-").replace("- ", "-")
     if not raw:
         raise ImperialError("empty dimension")
     m = _PATTERN.match(raw)

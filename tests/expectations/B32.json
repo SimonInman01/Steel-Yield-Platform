@@ -10,8 +10,9 @@
     "outlines": 7,
     "corner_cuts": 0,
     "end_cuts": 0,
+    "notches": 0,
     "instances": 10,
-    "unresolved_placements": 6
+    "unresolved_placements": 3
   },
   "assemblies": [
     [
@@ -51,6 +52,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "VALIDATED",
       "instances": [
         [0.0, 0.0, 0.0]
@@ -70,10 +72,11 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
-      "placement_status": "UNRESOLVED_ALONG_MEMBER",
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
-        [0.0, 0.0, 0.0],
-        [0.0, 0.0, 0.0]
+        [750.0, 0.0, 0.0],
+        [4750.0, 0.0, 0.0]
       ]
     },
     "F3": {
@@ -90,6 +93,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "UNRESOLVED_ALONG_MEMBER",
       "instances": [
         [0.0, 0.0, 0.0]
@@ -116,9 +120,10 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
-      "placement_status": "UNRESOLVED_ALONG_MEMBER",
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
-        [0.0, -0.0, -57.5]
+        [-15.0, 0.0, -57.5]
       ]
     },
     "F59": {
@@ -144,10 +149,11 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
-      "placement_status": "PARTIAL_FROM_ORDINATE_CHAIN",
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
-        [0.0, 0.0, 0.0],
-        [755.0, 230.0, 0.0]
+        [755.0, 80.0, 0.0],
+        [4755.0, 80.0, 0.0]
       ]
     },
     "F60": {
@@ -164,6 +170,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "UNRESOLVED_ALONG_MEMBER",
       "instances": [
         [0.0, 0.0, 0.0]
@@ -190,9 +197,10 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
-      "placement_status": "UNRESOLVED_ALONG_MEMBER",
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
-        [0.0, -0.0, 0.0]
+        [5615.0, 0.0, 0.0]
       ]
     },
     "F64": {
@@ -209,13 +217,18 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "UNRESOLVED_ALONG_MEMBER",
       "instances": [
         [0.0, 0.0, 0.0]
       ]
     }
   },
+  "corroborated": {
+    "end_plates": "15 + 5615 + 10 = 5640, the printed envelope: F4 sits at -15 and F62 at 5615, both found from their own outlines rather than from the length chain",
+    "across_member": "F59 sits 80 mm off the centreline, 5 mm clear of a 150 mm flange - a 10 mm plate against its outside face"
+  },
   "known_open": {
-    "placement": "6 plates UNRESOLVED_ALONG_MEMBER (F13, F3, F4, F60, F62, F64)"
+    "placement": "F3, F60 and F64 are UNRESOLVED_ALONG_MEMBER"
   }
 }

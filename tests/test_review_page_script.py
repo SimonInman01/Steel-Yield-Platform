@@ -67,22 +67,37 @@ def _page() -> str:
 
 
 def test_the_page_carries_its_data_and_its_code():
-    """Two blocks: the parts as data, then the script that draws them.
+    """The parts as data, the script that draws them, and the solid.
 
     Named rather than assumed. Checking only the first block is how the first
     version of this test passed while the block that was actually broken went
     unexamined - the data block parses whatever the code does.
     """
     blocks = SCRIPT.findall(_page())
-    assert len(blocks) == 2, f"expected data and code, found {len(blocks)} blocks"
-    assert "__PARTS__" in blocks[0]
+    assert len(blocks) == 3, f"expected data, code and solid, found {len(blocks)}"
+    assert "__PARTS__" in blocks[0] and "__MESH__" in blocks[0]
     assert "function draw" in blocks[1]
+    assert "gl_FragColor" in blocks[2], "the 3D view's shader is not on the page"
+
+
+def _block_count():
+    try:
+        return len(SCRIPT.findall(_page()))
+    except Exception:                                      # noqa: BLE001
+        return 3
 
 
 @pytest.mark.skipif(NODE is None, reason="node is not installed here")
-@pytest.mark.parametrize("n", [0, 1])
+@pytest.mark.parametrize("n", range(_block_count()))
 def test_every_script_on_the_page_parses(n):
-    """The check that would have caught it - on each block, not just the first."""
+    """Every block the page actually carries, counted from the page itself.
+
+    Parametrised over a hard-coded ``[0, 1]`` this checked two blocks while
+    the page grew a third, and the 3D view's code - the longest script on
+    the page - went unparsed. The same fault the docstring above warns
+    about, made again one function lower down. The range is taken from the
+    page now, so a block cannot be added without being checked.
+    """
     blocks = SCRIPT.findall(_page())
     out = subprocess.run([NODE, "--input-type=module", "--check"],
                          input=blocks[n], text=True, encoding="utf-8",

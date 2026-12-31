@@ -69,6 +69,10 @@ class RectCandidate:
     x1: float
     y1: float
     line_ids: list[str]
+    #: Traced from hidden-line strokes, so the piece is behind what this view
+    #: looks at. A view only draws what faces it - except when it draws it
+    #: dashed, which is the drawing saying it is on the other side.
+    hidden: bool = False
 
     @property
     def w(self) -> float:
@@ -447,6 +451,23 @@ def _best_cluster(anchors: list[ScaleAnchor]) -> tuple[list[ScaleAnchor], float]
     return [anchors[i] for i in members], best_score
 
 
+def _weighted_median(anchors: list[ScaleAnchor]) -> float:
+    """The cluster's middle scale, each anchor voting its own weight.
+
+    ``weight`` is how many independent line pairs produced the same
+    measurement, which is the one thing separating the scale a sheet keeps
+    repeating from a coincidence measured once.
+    """
+    ordered = sorted(anchors, key=lambda a: a.scale)
+    half = sum(max(a.weight, 1) for a in ordered) / 2.0
+    seen = 0
+    for a in ordered:
+        seen += max(a.weight, 1)
+        if seen >= half:
+            return a.scale
+    return ordered[-1].scale
+
+
 def _solve(anchors: list[ScaleAnchor]) -> ScaleSolution:
     anchors = _dedupe(anchors)
     sol = ScaleSolution(anchors=anchors)
@@ -461,9 +482,20 @@ def _solve(anchors: list[ScaleAnchor]) -> ScaleSolution:
     # estimate. Take the cluster median, keep only anchors in a tight band around it,
     # then fit least squares through the origin over the survivors - which weights
     # by nominal size, the right thing when digitising error is constant in points.
-    ordered = sorted(a.scale for a in best)
-    median = ordered[len(ordered) // 2] if len(ordered) % 2 else \
-        (ordered[len(ordered) // 2 - 1] + ordered[len(ordered) // 2]) / 2.0
+    #
+    # The median is a vote, so an anchor casts as many votes as it has
+    # independent measurements behind it. Counting anchors instead would count
+    # a measurement the sheet makes once equally with one it makes five hundred
+    # times - and the error here is not symmetric. A mis-paired profile edge
+    # reads *wide*: it picks up a line width, or the wrong pair of edges, and
+    # practically never reads narrow. So the strays all sit on one side and an
+    # unweighted median walks up into them. On K324 it did exactly that: eight
+    # printed hole callouts and the member's own 250 mm depth, measured 490
+    # times over, all say 0.267173 and the answer came out 0.268306. Four
+    # tenths of one percent, which is 1.9 mm on a 460 mm plate - past the
+    # match tolerance, so that sheet's three largest fittings matched nothing
+    # at all and fifteen pieces stayed on the assembly origin.
+    median = _weighted_median(best)
 
     kept = [a for a in best if abs(a.scale - median) / median <= SCALE_REFINE_TOL]
     # Identity, not equality: two anchors can compare equal field-for-field, and
@@ -1751,14 +1783,141 @@ def notches_from_outline(points, length_mm: float, width_mm: float,
             run_len = abs(b - a)
             if run_len <= tol_mm:
                 continue
+            # Corner to corner is not a bite in the edge, it *is* the edge.
+            # A tapered plate touches y=0 only at its two corners, so without
+            # this the whole outline between them reads as one notch - 399 mm
+            # long on a 399 mm part, the full length of the edge it claims to
+            # be cut into, with no material either side of it at all.
+            edge_span = length_mm if along_axis == 0 else width_mm
+            if min(a, b) <= tol_mm and max(a, b) >= edge_span - tol_mm:
+                continue
             out.append({"edge": name, "end": None,
                         "start_mm": round(min(a, b), 2),
                         "length_mm": round(run_len, 2),
                         "depth_mm": round(depth, 2),
                         "radius_mm": None})
     out += _corner_notches(ring, length_mm, width_mm, tol_mm, near, far)
+    for extra in _sloped_edge_bites(ring, length_mm, width_mm, tol_mm,
+                                    near, far):
+        if not any(c["edge"] == extra["edge"]
+                   and abs(c["start_mm"] - extra["start_mm"]) <= tol_mm
+                   and abs(c["length_mm"] - extra["length_mm"]) <= tol_mm
+                   for c in out):
+            out.append(extra)
     out.sort(key=lambda c: (c["edge"], c["start_mm"]))
     return out
+
+
+#: A bite is made of a few vertices. Past this the run being walked is the
+#: shape of the part, not something taken out of it.
+MAX_BITE_VERTICES = 12
+
+
+def _sloped_edge_bites(ring, length_mm, width_mm, tol_mm, near, far):
+    """A bite out of an edge that is not square to the part.
+
+    The search above finds an excursion by the vertices sitting *on* an edge,
+    which is sound while the edge is straight and square to the part. A
+    tapered plate has no such edge: the boundary leaves one corner on a slope
+    and arrives at the next, so the only two vertices at y=0 are the corners
+    themselves - and everything between them then reads as one enormous bite.
+
+    The SC34 columns draw exactly that: a tapered gusset with a half-round
+    relief cut into the sloping edge. 1304 came back as a single notch 399.18
+    long and 22.45 deep on a plate 399.18 long, which is not a notch in an
+    edge, it is the edge.
+
+    So the feet of a bite are found by depth instead - two vertices the same
+    distance from the edge, everything between them deeper, and the boundary
+    either side of them shallower, which is what "the material either side
+    survives" means when the edge is on a slope.
+    """
+    n = len(ring)
+    out: list[dict] = []
+    edges = [
+        (near, 1, 0.0, width_mm, 0, length_mm),
+        (far, 1, width_mm, 0.0, 0, length_mm),
+        ("START", 0, 0.0, length_mm, 1, width_mm),
+        ("FINISH", 0, length_mm, 0.0, 1, width_mm),
+    ]
+    for name, axis, at, opposite, along_axis, edge_span in edges:
+        depth = [abs(p[axis] - at) for p in ring]
+        for i in range(n):
+            for step in range(2, min(MAX_BITE_VERTICES, n - 1)):
+                j = (i + step) % n
+                if abs(depth[i] - depth[j]) > tol_mm:
+                    continue
+                foot = max(depth[i], depth[j])
+                run = [(i + m) % n for m in range(1, step)]
+                # Everything between the feet is further in than they are...
+                if any(depth[k] <= foot + tol_mm for k in run):
+                    continue
+                # ...and none of it reaches the far side, which would make the
+                # "excursion" the body of the part.
+                if any(abs(ring[k][axis] - opposite) <= tol_mm for k in run):
+                    continue
+                # The boundary either side has to come back out, or these two
+                # are simply a pair of points part way up a taper.
+                if depth[(i - 1) % n] >= foot - tol_mm:
+                    continue
+                if depth[(j + 1) % n] >= foot - tol_mm:
+                    continue
+                a, b = ring[i][along_axis], ring[j][along_axis]
+                run_len = abs(b - a)
+                if not (tol_mm < run_len <= 0.4 * edge_span):
+                    continue
+                bite = max(depth[k] for k in run) - foot
+                if bite <= tol_mm:
+                    continue
+                # Several short segments bulging the same way are an arc, and
+                # a half round is as deep as the mouth it is cut through is
+                # wide. Said only when the geometry bears it out; a square
+                # notch keeps no radius.
+                radius = (round(run_len / 2, 2)
+                          if len(run) >= 3
+                          and abs(bite - run_len / 2) <= 0.3 * run_len
+                          else None)
+                found = {"edge": name, "end": None,
+                         "start_mm": round(min(a, b), 2),
+                         "length_mm": round(run_len, 2),
+                         "depth_mm": round(bite, 2),
+                         "radius_mm": radius}
+                if not any(c["edge"] == found["edge"]
+                           and abs(c["start_mm"] - found["start_mm"]) <= tol_mm
+                           and abs(c["length_mm"] - found["length_mm"]) <= tol_mm
+                           for c in out):
+                    out.append(found)
+    return _outermost(out, tol_mm)
+
+
+def _outermost(bites, tol_mm):
+    """One bite per bite.
+
+    An arc is several segments, so its mouth is not the only pair of vertices
+    at equal depth: the shoulders either side of the peak are another, and a
+    third pair inside those. Each is a real excursion by the test above, and
+    1304 came back with its half round reported twice - once 20.00 wide and
+    10.65 deep, and again 17.71 wide and 5.35 deep, sitting inside the first.
+
+    The outer reading is the cut. Where one bite contains another on the same
+    edge, the shallower one is a measurement of the same steel from further
+    down it.
+    """
+    keep = []
+    for b in bites:
+        inner = False
+        for other in bites:
+            if other is b or other["edge"] != b["edge"]:
+                continue
+            covers = (other["start_mm"] <= b["start_mm"] + tol_mm
+                      and other["start_mm"] + other["length_mm"]
+                      >= b["start_mm"] + b["length_mm"] - tol_mm)
+            if covers and other["depth_mm"] > b["depth_mm"]:
+                inner = True
+                break
+        if not inner:
+            keep.append(b)
+    return keep
 
 
 def _corner_notches(ring, length_mm, width_mm, tol_mm, near, far):

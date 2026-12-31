@@ -1,9 +1,18 @@
 {
   "_meta": {
     "source": "EN 10025-2 / EN 10210-1 / EN 10219-1 structural steels",
-    "density_units": "kg/m3"
+    "density_units": "kg/m3",
+    "note_au": "Australian grades (AS/NZS 3679.1 sections, 3678 plate, 1163 hollow sections) added for the DRIOUN set, which states 300PLUS."
   },
   "grades": {
+    "300PLUS":  {"standard": "AS/NZS 3679.1", "density_kg_m3": 7850.0},
+    "300":      {"standard": "AS/NZS 3679.1", "density_kg_m3": 7850.0},
+    "350":      {"standard": "AS/NZS 3679.1", "density_kg_m3": 7850.0},
+    "350L0":    {"standard": "AS/NZS 3679.1", "density_kg_m3": 7850.0},
+    "250":      {"standard": "AS/NZS 3678", "density_kg_m3": 7850.0},
+    "C250L0":   {"standard": "AS/NZS 1163", "density_kg_m3": 7850.0},
+    "C350L0":   {"standard": "AS/NZS 1163", "density_kg_m3": 7850.0},
+    "C450L0":   {"standard": "AS/NZS 1163", "density_kg_m3": 7850.0},
     "S235":    {"standard": "NEN-EN 10025-2", "density_kg_m3": 7850.0},
     "S235JR":  {"standard": "NEN-EN 10025-2", "density_kg_m3": 7850.0},
     "S235J0":  {"standard": "NEN-EN 10025-2", "density_kg_m3": 7850.0},

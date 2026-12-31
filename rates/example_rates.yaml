@@ -1,0 +1,99 @@
+# Example rates. Every figure here is a placeholder to show the format:
+# replace them with your own before quoting. Copy this file per customer or
+# per machine shop and point --rates at the copy.
+#
+# Each item prices one measure, with exactly one of:
+#   rate: 9.5                                   flat, per unit
+#   by: [grade, family]  rates: {"S355*/*": 1450, "*/*": 1400}
+#                                               looked up; * matches anything;
+#                                               the most specific key wins
+#   by: thickness_mm  bands: {"0-12": 4.2, "12-25": 6.8, "25+": 11.5}
+#                                               banded: lower bound in, upper out
+#   by: thickness_mm  upto: [[12, 4.2], [25, 6.8], [null, 11.5]]
+#                                               banded: each limit IN its band
+#                                               (12 mm prices at 4.2); bands nest
+#                                               with by: [diameter_mm, thickness_mm]
+#   formula: "0.35 + 0.012 * material_t_mm * diameter_mm / 22"
+#                                               from the part's own figures
+# Optional: min (minimum charge per line), note, markup_percent (this
+# item's profit on cost, overriding the default below).
+#
+# costing: minutes may be a number, a formula, or a rule written like a rate
+# (by + upto/bands/rates). Machine and shop times from the SteelYield
+# dashboard come as such a file: Skills/feature-timings/scripts/
+# export_quote_times.py in that repository writes one, --merge puts this
+# file's items beside them.
+#
+# Rates are COST. Each quote adds markup_percent on top as profit; the
+# operator can change it, per item too, and add a discount, on each quote.
+#
+# Measures: steel_t steel_kg pieces plate_cut_m holes slots copes mitres
+#           end_cuts paint_m2 weld_m weld_joints bought_in_each
+# Parameters: grade family dstv_code profile length_mm width_mm thickness_mm
+#             material_t_mm kg_per_m kg_each qty_total weld_size throat_mm
+#             diameter_mm (holes only) release
+
+currency: GBP
+markup_percent: 15
+
+items:
+  steel:
+    measure: steel_t
+    by: [grade, family]
+    rates:
+      "S355*/*": 1450
+      "S275*/*": 1380
+      "S235*/*": 1350
+      "*/PLT": 1300
+      "*/*": 1400
+    note: material, per tonne by grade and section family
+
+  plate_cutting:
+    measure: plate_cut_m
+    by: thickness_mm
+    bands: {"0-12": 4.20, "12-25": 6.80, "25-50": 11.50, "50+": 18.00}
+    note: burn or plasma, per metre of cut by plate thickness
+
+  drilling:
+    measure: holes
+    formula: "0.35 + 0.012 * material_t_mm * diameter_mm / 22"
+    note: per hole, scaled by the thickness drilled and the diameter
+
+  slots:
+    measure: slots
+    rate: 2.50
+
+  copes_and_notches:
+    measure: copes
+    by: dstv_code
+    rates: {"I": 14.00, "U": 12.00, "*": 9.00}
+
+  skew_and_mitre_cuts:
+    measure: mitres
+    rate: 6.00
+
+  sawing:
+    measure: end_cuts
+    formula: "max(1.20, 0.6 + 0.015 * kg_per_m)"
+    note: per saw cut, heavier sections take longer
+
+  painting:
+    measure: paint_m2
+    rate: 9.50
+
+  welding:
+    measure: weld_m
+    by: weld_size
+    rates: {"a3": 14.00, "a4": 18.00, "a5": 24.00, "a6": 31.00, "*": 40.00}
+    note: per metre of stated weld by throat
+
+  full_length_welds:
+    measure: weld_joints
+    by: weld_size
+    rates: {"a3": 9.00, "a4": 12.00, "a5": 16.00, "a6": 20.00, "*": 25.00}
+    note: per joint welded full length, whose length the drawing does not print
+
+  bought_in:
+    measure: bought_in_each
+    rate: 0.60
+    min: 2.00

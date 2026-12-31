@@ -14,7 +14,7 @@ at the foot.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import pytest
 
@@ -35,6 +35,13 @@ class _Part:
 class _View:
     label: str
     bbox: tuple
+    # What segmentation assigned to this view. A real View carries this, and
+    # a section is read from its own text rather than from whatever falls
+    # inside its box: the boxes overlap on a dense sheet, and reading one as
+    # a rectangle gave K323's E-E six of the elevation's parts on top of its
+    # own. The cutting-mark letters on the elevation are deliberately absent
+    # here - they are the elevation's ink, not the section's.
+    text_ids: list = field(default_factory=list)
 
 
 @dataclass
@@ -63,10 +70,13 @@ def _sheet(cut_x: dict, tagged: dict, titles: dict):
     for letter, (tx, ty) in titles.items():
         n += 1
         texts.append(_text(n, f"{letter} - {letter}", tx, ty))
+        title_id = texts[-1].id
         n += 1
         texts.append(_text(n, tagged[letter], tx + 150, ty - 170, size=12.0))
+        tag_id = texts[-1].id
         views.append(_View(label=f"{letter} - {letter}",
-                           bbox=(tx - 250, ty - 500, tx + 250, ty + 40)))
+                           bbox=(tx - 250, ty - 500, tx + 250, ty + 40),
+                           text_ids=[title_id, tag_id]))
     idx = SourceIndex(page_rect=(0, 0, 3370, 2384), texts=texts,
                       lines=[], circles=[], images=0)
     return idx, _Layout(views=views)
@@ -144,7 +154,7 @@ def test_b34_plates_are_welded_once_they_reach_the_member(b34):
     from src.weld_rules import generate_welds
 
     asm = b34.project.sheets[0].assemblies[0]
-    res = generate_welds(asm, leg_mm=4.0)
+    res = generate_welds(asm, 4.0, 'z')
     assert res["welds"] == 16
     assert res["by_rule"]["END_PLATE"] == 16
     assert res["total_length_mm"] > 2000.0

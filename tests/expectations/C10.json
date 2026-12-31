@@ -10,8 +10,9 @@
     "outlines": 5,
     "corner_cuts": 0,
     "end_cuts": 0,
+    "notches": 0,
     "instances": 9,
-    "unresolved_placements": 3
+    "unresolved_placements": 0
   },
   "assemblies": [
     [
@@ -54,6 +55,7 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "VALIDATED",
       "instances": [
         [0.0, 0.0, 0.0]
@@ -80,9 +82,10 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
-      "placement_status": "UNRESOLVED_ALONG_MEMBER",
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
-        [0.0, 0.0, -0.0]
+        [-20.0, 0.0, 0.0]
       ]
     },
     "F19": {
@@ -106,9 +109,10 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
-        [1835.0, 125.0, -0.0],
+        [2330.0, 125.0, 0.0],
         [3330.0, -125.0, 0.0]
       ]
     },
@@ -133,9 +137,10 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
-      "placement_status": "UNRESOLVED_ALONG_MEMBER",
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
-        [0.0, 0.0, -0.0]
+        [6668.0, 0.0, 0.0]
       ]
     },
     "F61": {
@@ -159,9 +164,10 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
+      "notches": [],
       "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
-        [1330.0, -125.0, -0.0]
+        [1330.0, -125.0, 0.0]
       ]
     },
     "F7": {
@@ -178,15 +184,17 @@
       "corner_cuts": [],
       "end_cuts": [],
       "copes": 0,
-      "placement_status": "UNRESOLVED_ALONG_MEMBER",
+      "notches": [],
+      "placement_status": "VALIDATED_FROM_ORDINATE_CHAIN",
       "instances": [
-        [0.0, 61.9, 0.0],
-        [0.0, 61.9, 0.0],
-        [0.0, 61.9, 0.0]
+        [1325.0, 0.0, 0.0],
+        [2325.0, 0.0, 0.0],
+        [3325.0, 0.0, 0.0]
       ]
     }
   },
-  "known_open": {
-    "placement": "3 plates UNRESOLVED_ALONG_MEMBER (F17, F29, F7)"
+  "corroborated": {
+    "end_plates": "20 + 6668 + 12 = 6700, the printed envelope, with F17 at -20 and F29 at 6668",
+    "ordinate_rows": "F7's three read 1325, 2325 and 3325 and F19's pair 2330 and 3330 - every one of them a printed ordinate with its own tick at the plate"
   }
 }

@@ -1,0 +1,35 @@
+name: eltel_pl
+title: Lattice tower member sheet, Polish (ELTEL)
+description: >
+  A sheet of many small pieces rather than one assembly: strips of angle and
+  plate, each with its own Poz number, a ballooned assembly mark and a quantity.
+  The vocabulary is Polish and the geometry is mostly angles, so the reading
+  turns on the schedule and the callouts far more than on the views.
+reader: pipeline
+notation: eltel_pl
+
+identify:
+  mark_pattern: '^\d{3,5}$'
+  must:
+    Rysunek nr: ""
+
+sheet:
+  scale:
+    solve_from: member_section
+
+reading:
+  ruler: member_section
+  part_marks:
+    pattern: '^\d{3,5}$'
+    note: >
+      A piece is marked by its Poz beside its own detail. An assembly mark is
+      drawn in a rounded balloon and a part mark in a rectangular box, and the
+      balloon sits immediately left of the quantity and on its line.
+  glyphs:
+    note: >
+      The text on these sheets comes apart at the digits, so a mark is rebuilt
+      from its glyphs rather than read as a span.
+
+learned:
+  sheets: []
+  parameters: {}

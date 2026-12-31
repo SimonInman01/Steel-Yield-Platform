@@ -22,10 +22,55 @@ import re
 
 from .pdf_vector import LineObj, SourceIndex
 
+#: ISO 2553 writes a fillet's size with the letter that says which dimension
+#: it is: ``a`` is the design throat, ``z`` the leg. They differ by root two
+#: on an equal-leg fillet, and the throat is the one that carries the load.
+#:
+#: This was read backwards. The sheets say "Lassen a=4" - a 4 mm throat - and
+#: the reader stored leg 4 and throat 2.83, specifying a weld about 30 per
+#: cent under on the dimension that matters. Worse, the size pattern accepted
+#: only a bare numeral, so a properly written "a4" beside a symbol matched
+#: nothing and was dropped in silence.
+SIZE_RE = re.compile(r"^(?:([az])\s*)?(\d+(?:[.,]\d+)?)(?:\s*([az]))?$",
+                     re.IGNORECASE)
+
+#: What a bare numeral means when the drawing does not say. ISO sheets in this
+#: set write ``a``; AWS A2.4 would be ``z``. Taken from the sheet's own
+#: general note where there is one, so the drawing decides rather than us.
+DEFAULT_SIZE_KIND = "a"
+
 ARROWHEAD_MAX_PT = 30.0
 JOIN_TOL_PT = 2.5
 SIZE_SEARCH_PT = 45.0
 _NUM_RE = re.compile(r"^\d+(?:[.,]\d+)?$")
+
+
+def read_size(text: str, default_kind: str = DEFAULT_SIZE_KIND):
+    """A fillet size written the ISO way, as ``(kind, value)``.
+
+    ``a4``, ``4a``, ``z6`` and a bare ``4`` are all read; the bare one takes
+    the convention the sheet itself uses.
+    """
+    m = SIZE_RE.match((text or "").strip())
+    if not m:
+        return None
+    kind = (m.group(1) or m.group(3) or default_kind).lower()
+    try:
+        return kind, float(m.group(2).replace(",", "."))
+    except ValueError:
+        return None
+
+
+def fillet_sizes(kind: str, value: float) -> tuple[float, float]:
+    """``(throat_a_mm, leg_z_mm)`` for an equal-leg fillet.
+
+    a = z / root two. Which way round that is applied is the whole of this
+    fix: a 4 mm throat needs a 5.66 mm leg, and a 4 mm leg is only a 2.83 mm
+    throat.
+    """
+    if (kind or "a").lower() == "z":
+        return round(value / math.sqrt(2.0), 2), round(value, 2)
+    return round(value, 2), round(value * math.sqrt(2.0), 2)
 
 
 def _pt_eq(a, b, tol=JOIN_TOL_PT) -> bool:
@@ -139,7 +184,8 @@ def _triangles(segments: list[LineObj]) -> list[dict]:
     return found
 
 
-def extract_symbols(idx: SourceIndex, page_drawings) -> list[dict]:
+def extract_symbols(idx: SourceIndex, page_drawings,
+                    default_kind: str = DEFAULT_SIZE_KIND) -> list[dict]:
     """Every readable weld symbol on the sheet."""
     lines = idx.lines
     symbols: list[dict] = []
@@ -204,9 +250,10 @@ def extract_symbols(idx: SourceIndex, page_drawings) -> list[dict]:
         sides = []
         for t in tris:
             # The size numeral sits just left of its own triangle, on its side.
-            best, best_d = None, SIZE_SEARCH_PT
+            best, best_d, best_kind = None, SIZE_SEARCH_PT, None
             for txt in idx.texts:
-                if not _NUM_RE.match(txt.text.strip()):
+                got = read_size(txt.text, default_kind)
+                if got is None:
                     continue
                 if txt.cx > t["x0"] + 2.0:
                     continue
@@ -215,10 +262,13 @@ def extract_symbols(idx: SourceIndex, page_drawings) -> list[dict]:
                     continue
                 d = math.hypot(t["x0"] - txt.cx, ry - txt.cy)
                 if d < best_d:
-                    best, best_d = txt, d
+                    best, best_d, best_kind = txt, d, got[0]
             sides.append({
                 "side": "arrow" if not t["above"] else "other",
-                "size_mm": float(best.text.strip().replace(",", ".")) if best else None,
+                # The letter travels with the number. Dropping it here is what
+                # forced every reader downstream to assume one convention.
+                "size_kind": best_kind,
+                "size_mm": read_size(best.text, default_kind)[1] if best else None,
                 "size_text_id": best.id if best else None,
                 "triangle_ids": t["ids"],
             })
@@ -230,6 +280,10 @@ def extract_symbols(idx: SourceIndex, page_drawings) -> list[dict]:
             "double_sided": len(tris) >= 2,
             "sides": sides,
             "sizes_mm": sorted({s["size_mm"] for s in sides if s["size_mm"]}),
+            # Which dimension those numbers are. One symbol cannot mix the
+            # two, so the first side that says carries it for the symbol.
+            "size_kind": next((s["size_kind"] for s in sides
+                               if s["size_kind"]), None),
         })
     return symbols
 
@@ -355,6 +409,7 @@ def apply_to_welds(assembly, symbols: list[dict], idx, layout, view_scales,
         applied, details, unmapped = 0, [], 0
         for sym in symbols:
             size = next((v for v in sym["sizes_mm"] if v), None)
+            kind = sym.get("size_kind") or DEFAULT_SIZE_KIND
             if size is None:
                 unmapped += 1
                 continue
@@ -375,8 +430,7 @@ def apply_to_welds(assembly, symbols: list[dict], idx, layout, view_scales,
             hit = 0
             for weld in assembly.welds:
                 if any(weld.weld_id.startswith(f"{t}-W") for t in targets):
-                    weld.leg_z_mm = size
-                    weld.throat_a_mm = round(size / math.sqrt(2.0), 2)
+                    weld.throat_a_mm, weld.leg_z_mm = fillet_sizes(kind, size)
                     weld.source = "DRAWING_SYMBOL"
                     weld.evidence.note = (
                         f"size {size:g} mm from the weld symbol at page "
@@ -422,6 +476,7 @@ def apply_to_welds(assembly, symbols: list[dict], idx, layout, view_scales,
     applied, details, unmapped = 0, [], 0
     for s in symbols:
         size = next((v for v in s["sizes_mm"] if v), None)
+        kind = s.get("size_kind") or DEFAULT_SIZE_KIND
         if size is None:
             unmapped += 1
             continue
@@ -431,8 +486,7 @@ def apply_to_welds(assembly, symbols: list[dict], idx, layout, view_scales,
         hit = 0
         for w in assembly.welds:
             if w.weld_id.startswith(f"{label}-W"):
-                w.leg_z_mm = size
-                w.throat_a_mm = round(size / math.sqrt(2.0), 2)
+                w.throat_a_mm, w.leg_z_mm = fillet_sizes(kind, size)
                 w.source = "DRAWING_SYMBOL"
                 w.evidence.note = (
                     f"size {size:g} mm from the weld symbol at page "

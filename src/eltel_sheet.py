@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import re
 
-from .fabrication_schema import (Assembly, Contour, CornerCut, Hole, Notch,
+from .fabrication_schema import (Assembly, Bend, Contour, CornerCut, Hole, Notch,
                                  ManufacturingFeatures, MaterialDef,
                                  Part, ProfileDef, SourceEvidence)
 from .mark_rules import MarkConvention, find_marks, validate
@@ -912,13 +912,49 @@ def angle_outline(paths, rect, heel: float, leg_mm: float, scale: float,
     return [(round(a, 1), round(b, 1)) for a, b in corners], cuts
 
 
+def _turned(d: dict) -> dict:
+    """The same detail seen with the part lying along its own length.
+
+    A detail is drawn whichever way round it fits on the sheet. 319 is a
+    400 x 601 plate drawn 600.6 wide by 399.9 tall; 1302 is 145 x 104 drawn
+    104.2 by 144.7. Matched on the drawn figures alone neither is found, and
+    both were reported to the reviewer as "no detail drawn for this plate" -
+    nine corners and seventeen holes sitting plainly on the sheet.
+
+    Turned a quarter, not flipped. A mirrored plate is a *different part* -
+    left hand against right hand - and a chamfer put on the opposite corner
+    is one that will not go on. ``(x, y) -> (y, W - x)`` is a true rotation
+    and keeps the handedness; transposing would not.
+
+    Which end becomes the datum is a convention the drawing does not state
+    once the detail is turned, and the other quarter turn describes the same
+    piece of steel read from the opposite corner.
+    """
+    w = float(d["width_mm"])
+    turn = lambda x, y: (y, w - x)                         # noqa: E731
+    out = dict(d)
+    out["width_mm"], out["height_mm"] = d["height_mm"], d["width_mm"]
+    out["corners"] = [turn(x, y) for x, y in d["corners"]]
+    out["holes"] = [dict(h, x_mm=round(h["y_mm"], 1),
+                         y_mm=round(w - h["x_mm"], 1)) for h in d["holes"]]
+    out["turned"] = True
+    return out
+
+
 def _detail_for(details, width_mm: float, length_mm: float, tol: float = 4.0):
-    """The drawn detail whose outline is the size this designation states."""
+    """The drawn detail whose outline is the size this designation states.
+
+    Tried both ways round, because the sheet draws a detail whichever way it
+    fits and the designation always states length first.
+    """
     best = None
     for d in details:
         fit = abs(d["width_mm"] - length_mm) + abs(d["height_mm"] - width_mm)
         if fit <= tol * 2 and (best is None or fit < best[0]):
             best = (fit, d)
+        spun = abs(d["height_mm"] - length_mm) + abs(d["width_mm"] - width_mm)
+        if spun <= tol * 2 and (best is None or spun < best[0]):
+            best = (spun, _turned(d))
     return best[1] if best else None
 
 
@@ -997,21 +1033,44 @@ def build(page, assembly_mark: str, material: str = "S355J2",
     # two of everything. Keyed on the Poz where the sheet gives one, because
     # that is the drawing's own identifier for a piece; two labels with the same
     # Poz and the same section are one part described twice.
-    by_section: dict[tuple, dict] = {}
+    # A Poz is the drawing's own name for a piece, so two of them are two
+    # pieces however alike they look. Keyed on the section alone, Poz 150 and
+    # Poz 151 - a handed pair, both "2 x BL8*401-190" - collapsed into one
+    # and 151 left the model entirely. A left hand and a right hand share
+    # every dimension they have; the Poz is the only thing that tells them
+    # apart, which is exactly why the sheet prints it.
+    by_poz: dict[str, dict] = {}
+    bare: list[dict] = []
     for rec in labels:
-        key = (rec["designation"], rec["qty"])
-        kept = by_section.get(key)
-        if kept is None:
-            by_section[key] = rec
+        poz = rec.get("poz")
+        if poz is None:
+            bare.append(rec)
+        elif poz in by_poz:
+            report["merged"].append(
+                f"Poz {poz} labelled twice - one piece, not two")
+        else:
+            by_poz[poz] = rec
+
+    # A label with no Poz is the part list's own row for a piece detailed
+    # elsewhere. It merges into that piece only when there is exactly one it
+    # could be; where two Poz share a section, which of them it describes is
+    # not something the sheet says, so it is kept and reported instead.
+    for rec in bare:
+        same = [r for r in by_poz.values()
+                if r["designation"] == rec["designation"]
+                and r["qty"] == rec["qty"]]
+        if len(same) == 1:
+            report["merged"].append(
+                f"{rec['designation']} x{rec['qty']} labelled twice - kept "
+                f"Poz {same[0]['poz']}")
             continue
-        # The same piece labelled twice. Keep whichever label names the Poz -
-        # it is the drawing's own identifier and the other is only a section.
-        if kept.get("poz") is None and rec.get("poz") is not None:
-            by_section[key] = rec
-        report["merged"].append(
-            f"{rec['designation']} x{rec['qty']} labelled twice - kept "
-            f"{(by_section[key].get('poz') or 'the section')}")
-    labels = list(by_section.values())
+        if len(same) > 1:
+            report["refused"].append(
+                f"SECTION_LABEL_IS_AMBIGUOUS: a row for {rec['designation']} "
+                f"x{rec['qty']} with no Poz could be any of "
+                f"{', '.join(sorted(r['poz'] for r in same))}")
+        by_poz[f"__bare_{len(by_poz)}_{rec['designation']}"] = rec
+    labels = list(by_poz.values())
 
     for rec in labels:
         # The label's own ink, so selecting a part on the sheet and selecting
@@ -1124,7 +1183,10 @@ def build(page, assembly_mark: str, material: str = "S355J2",
                                        f"{nch['edge'].lower()} edge at "
                                        f"{nch['start_mm']:g} and returns to it "
                                        f"{nch['length_mm']:g} mm later, "
-                                       f"{nch['depth_mm']:g} mm in"),
+                                       f"{nch['depth_mm']:g} mm in"
+                                       + (f", curving through it on a "
+                                          f"{nch['radius_mm']:g} mm radius"
+                                          if nch.get("radius_mm") else "")),
                             note="named from the plate detail's own outline, "
                                  "not measured separately",
                             ink=ev.ink if ev else None)))
@@ -1149,6 +1211,48 @@ def build(page, assembly_mark: str, material: str = "S355J2",
                 part.validation_messages.append(
                     "PLATE_OUTLINE_IS_THE_GROSS_BLANK: no plate detail matched this "
                     "designation; corner mitres and holes are not read")
+
+            # Folded or not, read off the plate's own edge view. A bend is
+            # not a cut and nothing in the outline shows it: the blank is the
+            # full developed length and the forming happens after the plate
+            # leaves the cutting machine. A bent plate described as flat is
+            # cut to the right size and folded nowhere.
+            from .plate_bends import beside as bends_beside
+
+            folded = bends_beside(
+                page, rec, PLATE_SCALE_MM_PER_PT,
+                thickness_mm=float(rec["thickness"]),
+                dimensions_mm=(w, length))
+            part.validation_messages.append(folded["why"])
+            for n, bend in enumerate(folded.get("bends") or [], 1):
+                part.features.bend_features.append(Bend(
+                    bend_id=f"{part.part_mark}-BEND-{n}",
+                    at_mm=round(bend["after_mm"], 2),
+                    angle_deg=round(bend["angle_deg"], 2),
+                    leg_mm=[round(g["length_mm"], 2)
+                            for g in folded.get("legs") or []],
+                    developed_mm=folded.get("developed_mm"),
+                    along=("LENGTH"
+                           if folded.get("matches_dimension") == length
+                           else "WIDTH"
+                           if folded.get("matches_dimension") == w
+                           else "UNKNOWN"),
+                    face="PLATE", source="DRAWING",
+                    evidence=SourceEvidence(
+                        page=1, extraction_method="NATIVE_VECTOR",
+                        confidence=1.0,
+                        raw_value=(f"the edge view turns "
+                                   f"{bend['angle_deg']:g} degrees "
+                                   f"{bend['after_mm']:g} mm along; the legs "
+                                   f"add to {folded.get('developed_mm')} mm "
+                                   f"and the strip measures "
+                                   f"{folded.get('thickness_mm')} mm thick"),
+                        note="read from the plate seen on edge, not from a "
+                             "bend line drawn across its face",
+                        ink=ev.ink if ev else None)))
+            part.features.bends = len(part.features.bend_features)
+            report["bends"] = (report.get("bends", 0)
+                               + len(part.features.bend_features))
 
         # The strip's own ballooned assembly mark, where it has one. The sheet
         # number is the drawing, not the assembly - 00007662 is the drawing and

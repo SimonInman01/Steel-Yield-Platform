@@ -262,7 +262,10 @@ def write_report(project: FabricationProject, diag: dict, ifc_check: dict,
         a(f"{c.description}")
         a("")
         for cand in c.candidates:
-            a(f"- **{cand['authority']}**: `{cand['value']}` ({cand.get('source')})")
+            if "authority" in cand and "value" in cand:
+                a(f"- **{cand['authority']}**: `{cand['value']}` ({cand.get('source')})")
+            else:                       # readers that record other fields (the US sheets): show them all
+                a("- " + ", ".join(f"{k}: `{v}`" for k, v in cand.items()))
         a("")
         a(f"Rule applied: `{c.rule_applied}`")
         if c.resolved_value is not None:
@@ -578,7 +581,7 @@ def check_no_clashes(project, samples: int = 6) -> list[dict]:
 def _plate_slabs(asm, main):
     """Every placed plate instance as (part, label, frame)."""
     from .weld_geometry import _cross, _norm
-    from .weld_rules import is_unplaced
+    from .weld_rules import is_unplaced, on_a_member
 
     out = []
     for part in asm.parts:
@@ -592,7 +595,7 @@ def _plate_slabs(asm, main):
         frames = part.instance_axes or []
         labels = part.instance_labels or []
         for i, loc in enumerate(part.instance_placements or []):
-            if is_unplaced(part, i):
+            if is_unplaced(part, i, on_a_member(asm)):
                 continue
             axis, ref = (frames[i] if i < len(frames)
                          else ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0)))
@@ -723,6 +726,7 @@ def reconcile_features(project, path: str | Path) -> dict:
     f = ifcopenshell.open(str(path))
 
     expected = {"holes": 0, "copes": 0, "end_cuts": 0, "corner_cuts": 0,
+                "notches": 0,
                 "welds": 0, "part_instances": 0}
     locatable_holes = 0
     for _asm, part in project.all_parts():
@@ -734,6 +738,8 @@ def reconcile_features(project, path: str | Path) -> dict:
         expected["end_cuts"] += len(getattr(part.features, "end_cuts", None) or [])
         expected["copes"] += len(getattr(part.features, "cope_features", None) or [])
         expected["corner_cuts"] += len(getattr(part.features, "corner_cuts", None) or [])
+        expected["notches"] += len(
+            getattr(part.features, "notch_features", None) or [])
     for sheet in project.sheets:
         for asm in sheet.assemblies:
             expected["welds"] += len(asm.welds or [])
@@ -747,11 +753,13 @@ def reconcile_features(project, path: str | Path) -> dict:
         "holes": len(f.by_type("IfcOpeningElement")) - cope_openings + voids,
         "copes": cope_openings,
         "end_cuts": len(f.by_type("IfcBooleanClippingResult")),
+        "notches": sum(1 for p in f.by_type("IfcPropertySet")
+                       if (p.Name or "").startswith("Pset_FabricationNotch_")),
         "corner_cuts": sum(1 for p in f.by_type("IfcPropertySet")
                            if (p.Name or "").startswith("Pset_FabricationCornerCut")),
         "welds": len(f.by_type("IfcFastener")),
         "part_instances": (len(f.by_type("IfcBeam")) + len(f.by_type("IfcPlate"))
-                           + len(f.by_type("IfcMember"))),
+                           + len(f.by_type("IfcMember")) + len(f.by_type("IfcColumn"))),
     }
 
     rows, errors = [], []

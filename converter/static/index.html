@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACY9 sheet converter</title>
+<meta name="description" content="A checker's viewer for steel beams and column assemblies read from fabrication drawings: pick a drawing revision, turn the 3D model from the IFC, pick any part to see its DSTV NC1 program drawn face by face, and see which printed dimension proves every hole, slot and plate. Like a shop-drawing checker's desk or a CNC beam-line preview.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,800&family=Archivo:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  clinical, a checker's desk: every number has its source beside it.
+   IDEA   a Swiss timetable crossed with a shop drawing: hard left edge, big hanging figures.
+   PICTURE the assembly itself, in 3D from the IFC; then any part unrolled into its NC faces.
+   COLOUR white paper, black linework, signal red for every cut, the selected part and every blocker.
+   TYPE   Archivo wide 800 for figures and titles, Archivo for text. LAYOUT one column, thick top rules. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#eee);--mute:light-dark(#686868,#9a9a9a);--rule:light-dark(#111,#eee);--hair:light-dark(#dcdcdc,#2c2c2c);--red:#e4002b;--card:light-dark(#f4f4f4,#171717)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.fig-n{font-family:Archivo,system-ui,sans-serif;font-stretch:112%;font-weight:800;letter-spacing:-.01em;line-height:1.05;text-wrap:balance;margin:0}
+h2{font-size:clamp(24px,3vw,32px)}h3{font-size:17px;margin:0 0 6px}
+.band{padding:clamp(22px,3.5vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.top{border-top:6px solid var(--rule)}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--hair);vertical-align:top}th{font-weight:600;color:var(--mute)}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+pre,.scroll{overflow-x:auto}
+button{font:inherit;color:inherit;background:none;border:1.5px solid var(--rule);min-height:44px;padding:8px 14px;cursor:pointer}button:focus-visible{outline:3px solid var(--red);outline-offset:2px}button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.red{color:var(--red)}.mute{color:var(--mute)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+details{border-top:1px solid var(--hair);padding:10px 0}summary{cursor:pointer;font-weight:600;min-height:32px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+.pick{display:inline-flex;align-items:stretch;gap:0}
+.pick .x,#failed .x{border:1px solid var(--rule,#ccc);background:none;color:inherit;font:inherit;font-size:12px;padding:0 7px;cursor:pointer;margin-left:-1px}
+.pick .x[data-armed]{background:#e4002b;color:#fff;border-color:#e4002b}
+.pick .x:hover,#failed .x:hover{border-color:currentColor}
+</style>
+<script>addEventListener('DOMContentLoaded',()=>{fetch('/sources').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.sources&&j.sources.length){const el=document.getElementById('sources');if(el)el.textContent=': '+j.sources.map(x=>x.title.replace(/\s*\(.*\)$/,'')).join('; ');}}).catch(()=>{});});
+new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})
+</script>
+</head>
+<body>
+
+<style>
+.head{display:grid;gap:16px}
+[hidden]{display:none!important}
+.drop{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border:2px dashed var(--rule);padding:14px 16px}
+.drop.over{border-color:var(--red);background:var(--card)}
+.pick{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px}
+.pick input{position:absolute;opacity:0;width:1px;height:1px}
+.pick b{border:1.5px solid var(--rule);padding:10px 14px}
+.pick:focus-within b{outline:3px solid var(--red);outline-offset:2px}
+a.dl{color:inherit;border:1.5px solid var(--rule);padding:10px 14px;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.empty{padding:28px 0;color:var(--mute)}
+.downloads{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.head h1{font-size:clamp(30px,4.4vw,48px)}
+.lede{max-width:70ch;margin:0}
+.dwg{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.dwg>div{border-top:2px solid var(--rule);padding-top:6px}
+.dwg b{display:block;font-size:15px;margin-bottom:4px}
+.dwg .ctl button{min-width:0;padding:6px 10px;font-size:14px;line-height:1.2;text-align:left}
+.dwg small{display:block;font-size:12px;opacity:.75}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-top:2px solid var(--rule)}
+.facts div{padding:12px 14px 12px 0;border-bottom:1px solid var(--hair)}
+.fig-n{font-size:clamp(24px,3vw,34px);display:block;white-space:nowrap}
+.facts span{font-size:13px;color:var(--mute)}
+.state{padding:12px 14px;border-left:6px solid var(--red);background:var(--card)}
+.state.go{border-left-color:var(--ink)}
+</style>
+<header class="band top head">
+  <h1>ACY9 sheet converter</h1>
+  <p class="lede">Drop shop drawings here, from any source the converter knows<span id="sources"></span>. Each sheet is matched to its source first and read by that source's reader. Each is read to the sixteenth: every hole, slot, cope, plate and weld tied to the printed figure that states it, and anything that cannot be proven is shown and held back, written as IFC and DSTV NC1, and shown below. Revisions and part marks are checked across everything you have added.</p>
+  <div class="drop" id="drop">
+    <label class="pick"><input type="file" id="file" multiple accept=".pdf,application/pdf"><b>Add drawings</b> <span class="mute">or drop PDFs anywhere on this page</span></label>
+    <span id="upstat" class="mute" role="status"></span>
+    <span style="flex:1"></span>
+    <a class="dl" href="/download/all.zip" id="dlall">Download everything (.zip)</a>
+    <button id="clear">Clear all</button>
+  </div>
+  <div id="failed"></div>
+  <div class="dwg" id="sheets"></div>
+  <div class="state" id="state"></div>
+  <div class="facts" id="facts"></div>
+</header>
+
+<style>
+.view{display:grid;gap:12px}
+.stage{position:relative;height:clamp(320px,48vw,520px);background:var(--card);border-top:2px solid var(--rule)}
+.stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block}
+.stage .wait{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+.parts{display:flex;flex-wrap:wrap;gap:6px}
+.parts button{min-height:40px;padding:6px 12px;font-size:14px}
+.parts button small{opacity:.7;margin-left:6px}
+</style>
+<div id="main" hidden>
+<section class="band view" aria-labelledby="h-ifc">
+  <h2 id="h-ifc">IFC model</h2>
+  <p class="mute" id="ifcline" style="margin:0"></p>
+  <div class="ctl">
+    <button data-cam="iso" aria-pressed="true">3D</button>
+    <button data-cam="front" aria-pressed="false">Elevation</button>
+    <button data-cam="top" aria-pressed="false">Plan</button>
+    <button data-cam="end" aria-pressed="false">Connection end</button>
+    <span style="flex:1"></span><span class="mute" style="font-size:13px">Drag to turn, scroll or pinch to zoom</span>
+  </div>
+  <div class="stage" id="stage"><div class="wait" id="wait">Loading the model…</div></div>
+  <div class="parts" id="parts" role="group" aria-label="Part"></div>
+</section>
+
+<style>
+.face{border-top:2px solid var(--rule);padding-top:8px;margin-top:10px}
+.face h3{font-size:15px;font-weight:600}
+.fsvg{width:100%;display:block;max-height:560px}
+.ends{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.ncpre{background:var(--card);padding:14px;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;max-height:420px}
+</style>
+<section class="band" aria-labelledby="h-nc">
+  <h2 id="h-nc">NC program, <span id="ncpart"></span></h2>
+  <div class="downloads" id="downloads"></div>
+  <p class="mute" id="ncline" style="margin:6px 0 0"></p>
+  <div id="ncbody"></div>
+</section>
+
+<style>
+.ev{display:grid;gap:22px}
+.tick{font-weight:800}
+.flag{padding:10px 14px;border-left:6px solid var(--red);background:var(--card);margin:0 0 8px}
+</style>
+<section class="band ev" aria-labelledby="h-ev">
+  <div class="ctl"><h2 id="h-ev" style="flex:1">Where each number came from</h2>
+    <div class="ctl" role="group" aria-label="Units"><button data-u="in" aria-pressed="true">inches</button><button data-u="mm" aria-pressed="false">mm</button></div></div>
+  <div id="evbody"></div>
+</section>
+
+</div>
+<div class="band empty" id="empty">No drawings yet. Add some above - a whole job at once is best, so revisions and part marks can be checked against each other.</div>
+<footer class="band mute" style="font-size:13px;border-top:1px solid var(--hair)">
+  Runs on this machine only; drawings and outputs stay in the workspace folder. IFC: LogicSteel Fabrication Manufacturing View draft, IFC2X3. NC1 follows DSTV: x from the part's start, web y up from the underside, plate x along its length from the corner nearest the column. Slots are written as IK inner contours; round holes as BO. Welds are fillets laid where two pieces meet, sized by the symbol whose arrow reaches that joint.
+</footer>
+
+<script src="/static/three.min.js"></script>
+<script src="/static/OrbitControls.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let D=null,S=[],cur=0,part=null,unit='in';
+const MM=25.4;
+const fmtIn=x=>{if(x==null||isNaN(x))return'—';const s=x<0?'-':'';x=Math.abs(x);let f=Math.floor(x/12+1e-9),i=x-f*12,w=Math.floor(i+1e-9),r=Math.round((i-w)*16);if(r==16){w++;r=0}if(w==12){f++;w=0}let g=16;while(r&&r%2==0){r/=2;g/=2}const fr=r?` ${r}/${g}`:'';return (s+(f?`${f}'-`:'')+`${w}${fr}"`).replace(/^(-?)0 /,'$1')};
+const val=x=>x==null?'—':unit=='in'?fmtIn(x):(x*MM).toFixed(1)+' mm';
+const tick=b=>b?'<span class="tick">✓</span>':'<span class="tick red">✗</span>';
+const sev=()=>S[cur].ev;
+
+function renderSheets(){
+  const by={};S.forEach((s,i)=>(by[s.ev.drawing]??=[]).push(i));
+  $('#sheets').innerHTML=Object.entries(by).map(([dw,ix])=>{
+    const e0=S[ix[0]].ev;const kind=e0.kind==='ASSEMBLY'?'column':e0.kind==='VOORTMAN'?'weldment':e0.kind==='PIPELINE'?'assembly':'beam';
+    return `<div><b>${esc(dw)} <span class="mute" style="font-weight:400">${kind}</span></b><div class="ctl">${ix.map(i=>{const e=S[i].ev;return `<span class="pick"><button data-i="${i}" aria-pressed="${i==cur}">${esc(e.revision?'Rev '+e.revision:'unrevised')}<small>${esc(e.status.toLowerCase())}${e.current?'':' · superseded'}</small></button><button class="x" data-rm="${esc(e.source)}" title="Remove ${esc(e.source)}" aria-label="Remove ${esc(e.source)}">✕</button></span>`}).join('')}</div></div>`}).join('');
+}
+async function removeFiles(names,what){
+  status('Removing '+what+' and re-reading the rest…');
+  const q=names.map(n=>'name='+encodeURIComponent(n)).join('&');
+  const r=await fetch('/remove?'+q,{method:'POST'});await reload(null,await r.json());
+}
+function renderHead(){
+  const e=sev(),st=new Set(e.parts.map(p=>p.release_state));
+  const other=[...new Set(e.parts.flatMap(p=>p.nc_block_reasons))].filter(r=>!r.startsWith('SUPERSEDED')).map(r=>r.replace(/_/g,' ').toLowerCase());
+  let msg;
+  if(!e.current) msg=`<b>Superseded.</b> ${esc(e.superseded_by)} is the current sheet for ${esc(e.drawing)}; no NC files are written from this one.`;
+  else if([...st].every(s=>s==='VALIDATED')) msg=`<b>Issued for fabrication, every part validated.</b> The only thing between these parts and the shop is a named reviewer's sign-off; each NC file says so in its first lines until then.`;
+  else msg=`<b>Blocked: ${esc(e.status.toLowerCase())}.</b> ${e.conflicts.length?`${e.conflicts.length} open conflict${e.conflicts.length>1?'s':''} as well. `:''}The NC files are drafts, marked not to cut from.`;
+  $('#state').className='state'+(e.current&&[...st].every(s=>s==='VALIDATED')?' go':'');
+  $('#state').innerHTML=msg+`<div class="mute" style="font-size:13px;margin-top:4px">${esc(other.join(' · '))}</div>`;
+  const au=e.kind==='AU_MEMBER',vt=e.kind==='VOORTMAN';
+  const asmRow=au?{qty_total:(e.bom[0]||{}).Qty}:e.bom.find(r=>r.mark&&/^(BEAM|COLUMN)S?$/.test(r.description||''));
+  const nh=e.parts.reduce((a,p)=>a+p.holes,0);
+  const pieces=e.parts.reduce((a,p)=>a+(p.per_assembly||1),0);
+  const mem=e.parts[0];
+  const ws=e.weld_summary;
+  const sec=mem?(mem.section||'section not read'):'no parts';
+  const laid=e.parts.some(p=>(p.nc_block_reasons||[]).includes('PART_PLACEMENT_LAID_OUT'));
+  const unit=vt?'weldment':e.kind==='ASSEMBLY'?'column':e.kind==='PIPELINE'?'assembly':'beam';
+  const scl=e.kind==='ASSEMBLY'?[...new Set((e.views||[]).map(v=>v.scale))].join(', '):e.scale?(e.scale.ratio||''):'';
+  const sclWhy=au?`scale, from ${(e.scale.evidence||[]).join(', ').toLowerCase()}`:vt?`scale, from ${(e.scale&&e.scale.from)||'the title block'}`:'scale, from three kinds of evidence';
+  const f=[[`${asmRow?.qty_total||1} off`,`${e.drawing}${vt?'':', '+sec}`],[`${pieces}`,vt?`pieces in the weldment, ${e.parts.length} items`+(laid?' - laid out side by side, positions not read':''):`pieces per ${unit}, ${e.parts.length} marks`],[au?`${e.holes.filter(h=>h.validated).length}/${nh}`:`${nh}`,au?'holes tied to their printed figure':'holes and slots, each tied to its printed figure'],...(au?[[`${(e.end_cuts||[]).length}`,'cut ends (rake, skew or V)']]:[]),...(ws?[[`${ws.welds}`,`weld runs, ${ws.sized_by_symbol} sized by their symbol`]]:[]),...(scl?[[scl,sclWhy]]:[]),[`${e.conflicts.length}`,'open conflicts']];
+  const dt=e.drawing_type||{};
+  const lf=((dt.learned||{}).flags||[]).map(x=>x.replace('title_block_scale_holds read as False against a stored True','the views are not drawn at the title block\'s scale, unlike most sheets from this source').replace('title_block_scale_holds read as True against a stored False','the views are drawn at the title block\'s scale, unlike most sheets from this source').replace(/steel_pen_pt read as ([\d.]+) against a stored ([\d.]+)/,'steel drawn in a $1 pen, where this source usually uses $2'));
+  if(lf.length) f.push(['check',lf.join('; ')+' - read from this sheet as it is; please confirm']);
+  if(dt.title) f.unshift([dt.share!=null?Math.round(dt.share*100)+'%':'',`source: ${dt.title}`+((dt.refused_by||[]).length?` (after ${dt.refused_by.length} other reader${dt.refused_by.length>1?'s':''} declined)`:'')]);
+  $('#facts').innerHTML=f.map(([a,b])=>`<div><span class="fig-n">${esc(a)}</span><span>${esc(b)}</span></div>`).join('');
+}
+
+/* ---------- 3D ---------- */
+let R,scene,cam3,ctl,grp,meshes=[],bbox=null;
+function initGL(){
+  if(!window.THREE){$('#wait').textContent='The 3D library could not load; the NC and evidence below are unaffected.';return}
+  const st=$('#stage');
+  try{R=new THREE.WebGLRenderer({antialias:true,alpha:true})}catch(e){
+    $('#wait').innerHTML='<b>This browser will not draw 3D here (WebGL is off).</b> The IFC file, NC programs and evidence are all made and can be downloaded. '
+      +'To see the model: in Chrome or Edge go to Settings &rsaquo; System and turn on <i>Use graphics acceleration when available</i>, then restart the browser. '
+      +'On a remote desktop, open the page on your own PC instead.';
+    R=null;return}
+  R.setPixelRatio(Math.min(devicePixelRatio,2));
+  // Chrome keeps only so many 3D views alive across all tabs and drops the
+  // oldest without a word, which leaves a blank grey panel. Say so.
+  R.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();
+    let m=document.getElementById('gllost');if(!m){m=document.createElement('div');m.id='gllost';
+      m.style.cssText='position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:2em;background:#f3f3f3';
+      st.style.position='relative';st.appendChild(m)}
+    m.innerHTML='<div><b>The browser dropped this 3D view.</b><br>This happens when many tabs show 3D at once. Close the other converter tabs, then reload this one.</div>'});
+  R.domElement.addEventListener('webglcontextrestored',()=>{document.getElementById('gllost')?.remove();if(S.length)show(cur||0)});
+  st.appendChild(R.domElement);$('#wait').remove();
+  scene=new THREE.Scene();cam3=new THREE.PerspectiveCamera(30,1,10,60000);
+  ctl=new THREE.OrbitControls(cam3,R.domElement);ctl.enableDamping=true;
+  scene.add(new THREE.HemisphereLight(0xffffff,0x555555,.9));const dl=new THREE.DirectionalLight(0xffffff,.7);dl.position.set(2000,3000,2500);scene.add(dl);
+  const ro=new ResizeObserver(()=>{const w=st.clientWidth,h=st.clientHeight;R.setSize(w,h,false);cam3.aspect=w/h;cam3.updateProjectionMatrix()});ro.observe(st);
+  (function loop(){requestAnimationFrame(loop);ctl.update();R.render(scene,cam3)})();
+}
+const dark=()=>document.documentElement.dataset.theme==='dark'||(document.documentElement.dataset.theme!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
+function build3D(){
+  if(!R)return;if(grp)scene.remove(grp);grp=new THREE.Group();meshes=[];
+  const els=S[cur].els;let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+  els.forEach(el=>{for(let i=0;i<el.v.length;i+=3){for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],el.v[i+k]);mx[k]=Math.max(mx[k],el.v[i+k])}}});
+  const c=[(mn[0]+mx[0])/2,(mn[1]+mx[1])/2,(mn[2]+mx[2])/2];bbox={mn,mx,c};
+  els.forEach(el=>{
+    const pos=new Float32Array(el.f.length*3);
+    el.f.forEach((vi,k)=>{pos[k*3]=el.v[vi*3]-c[0];pos[k*3+1]=el.v[vi*3+2]-c[2];pos[k*3+2]=el.v[vi*3+1]-c[1]});
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.computeVertexNormals();
+    const weld=el.cls==='IfcFastener',opening=el.cls==='IfcOpeningElement',member=!weld&&!opening&&el.cls!=='IfcPlate';
+    const m=new THREE.MeshStandardMaterial({color:baseColour({member,weld}),metalness:.3,roughness:.55,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
+    const mesh=new THREE.Mesh(g,m);mesh.userData={tag:el.tag,member,weld,opening};
+    grp.add(mesh);meshes.push(mesh);
+    if(!weld&&!opening){const ed=new THREE.LineSegments(new THREE.EdgesGeometry(g,25),new THREE.LineBasicMaterial({color:dark()?0xeeeeee:0x111111}));grp.add(ed)}
+  });
+  scene.add(grp);paint();
+}
+function baseColour(u){return u.opening?(dark()?0x101214:0x23272c):u.weld?(dark()?0xd9c27a:0x5b4a1e):u.member?(dark()?0x7a8088:0xc4c8cd):(dark()?0x9aa3ad:0xe3e6e9)}
+function paint(){meshes.forEach(m=>{const u=m.userData;const sel=part&&(u.weld?(u.tag||'').replace(/-\d+-W\d+$|-W\d+$/,'')===part:u.tag===part);m.material.color.set(sel&&!u.opening?0xe4002b:baseColour(u))})}
+function cam(kind){
+  if(!cam3||!bbox)return;const L=bbox.mx[0]-bbox.mn[0];const far=Math.max(L*1.15,1800);
+  const endX=S[cur].ev.kind!=='ASSEMBLY'?-L/2:L/2;
+  const t={iso:[[far*.55,far*.32,far*.62],[0,0,0]],front:[[0,0,far*1.55],[0,0,0]],top:[[0,far*1.55,1],[0,0,0]],end:[[endX+(endX>0?-1:1)*(-900),300,700],[endX+(endX>0?-350:350),0,0]]}[kind];
+  cam3.position.set(...t[0]);ctl.target.set(...t[1]);ctl.update();
+  document.querySelectorAll('[data-cam]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cam===kind));
+}
+function renderParts(){
+  const e=sev();
+  const nw=S[cur].els.filter(x=>x.cls==='IfcFastener').length;
+  const nop=S[cur].els.filter(e=>e.cls==='IfcOpeningElement').length;
+  $('#ifcline').textContent=`${S[cur].els.length-nw-nop} parts${nw?` and ${nw} weld runs (the dark fillets)`:''} in ${S[cur].ifc_file} (${S[cur].schema}). Pick a part to highlight it, with its welds, and open its NC program.`
+    +(S[cur].geometry==='simplified'?` Drawn without the IFC geometry engine, which made no shapes on this PC${nop?': holes and copes in the member show as dark solids rather than cut out':''}. The IFC file itself is complete.`:'');
+  $('#parts').innerHTML=e.parts.map(p=>`<button data-p="${esc(p.mark)}" aria-pressed="${p.mark===part}">${esc(p.mark)}<small>${esc(p.section)}${p.per_assembly>1?' ×'+p.per_assembly:''} · ${p.holes} holes</small></button>`).join('');
+}
+
+/* ---------- NC ---------- */
+function faceSVG(nc,face,x0,x1,o={}){
+  const plate=nc.code==='B';const H=plate?nc.d:(face==='v'?nc.d:nc.b);const span=x1-x0,pad=14,W=1000,sc=(W-2*pad)/span;
+  const h=Math.min(H*sc,o.maxh||1e9)+2*pad+(o.labels?22:0);const s2=Math.min(sc,(h-2*pad-(o.labels?22:0))/H);
+  const X=x=>pad+(x-x0)*sc,Y=y=>pad+(H-y)*s2;
+  const c=nc.contours.find(c=>c.face===face);
+  const outline=c?c.pts:[[0,0],[nc.L,0],[nc.L,H],[0,H],[0,0]];
+  const path=outline.map((p,i)=>`${i?'L':'M'}${X(p[0]).toFixed(2)},${Y(p[1]).toFixed(2)}`).join('')+'Z';
+  const id='c'+Math.random().toString(36).slice(2,8);
+  let s=`<svg class="fsvg" viewBox="0 0 ${W} ${h.toFixed(1)}" role="img" aria-label="DSTV face ${face}"><defs><clipPath id="${id}"><rect x="${pad}" y="0" width="${W-2*pad}" height="${h}"/></clipPath></defs><g clip-path="url(#${id})">`;
+  if(c&&!plate)s+=`<path d="M${X(0)},${Y(0)}L${X(nc.L)},${Y(0)}L${X(nc.L)},${Y(H)}L${X(0)},${Y(H)}Z" style="fill:none;stroke:var(--red)" stroke-width="1" stroke-dasharray="4 4"/>`;
+  s+=`<path d="${path}" style="fill:var(--card);stroke:var(${c&&!plate?'--red':'--ink'})" stroke-width="1.6" stroke-linejoin="round"/>`;
+  (nc.slots||[]).forEach(sl=>{s+=`<path d="${sl.map((p,i)=>`${i?'L':'M'}${X(p[0]).toFixed(2)},${Y(p[1]).toFixed(2)}`).join('')}Z" style="fill:var(--red)"/>`});
+  nc.holes.filter(q=>q.face===face&&q.x_mm>=x0-20&&q.x_mm<=x1+20).forEach(q=>{
+    s+=`<circle cx="${X(q.x_mm).toFixed(2)}" cy="${Y(q.y_mm).toFixed(2)}" r="${Math.max(q.diameter_mm/2*Math.min(sc,s2),2.2).toFixed(2)}" style="fill:var(--ink)"/>`;
+    if(o.labels)s+=`<text x="${X(q.x_mm)+6}" y="${Y(q.y_mm)+4}" font-size="12" style="fill:var(--ink)">${esc(q.y_mm.toFixed(1))}</text>`});
+  if(o.labels){[...new Set(nc.holes.filter(q=>q.face===face&&q.x_mm>=x0&&q.x_mm<=x1).map(q=>q.x_mm))].forEach(x=>{s+=`<text x="${X(x)}" y="${h-6}" font-size="12" text-anchor="middle" style="fill:var(--ink)">x ${esc(x.toFixed(1))}</text>`})}
+  return s+`</g></svg>`;
+}
+function renderDownloads(){
+  const s=S[cur],e=s.ev,cur2=S.find(o=>o.ev.drawing===e.drawing&&o.ev.current);
+  const enc=encodeURIComponent;
+  $('#downloads').innerHTML=`<a class="dl" href="/download/ifc/${enc(s.sheet)}">IFC, this sheet</a>`+
+    (cur2&&Object.keys(cur2.nc||{}).length?`<a class="dl" href="/download/nc1/${enc(e.drawing)}.zip">NC1, ${esc(e.drawing)} (${Object.keys(cur2.nc).length} files)</a>`:'')+
+    `<a class="dl" href="/download/evidence/${enc(s.sheet)}">Evidence (.json)</a><a class="dl" href="/download/register/${enc(s.sheet)}">NC release register (.csv)</a>`+
+    `<button id="rm">Remove this sheet</button>`;
+  let armed=false;
+  $('#rm').onclick=async()=>{if(!armed){armed=true;$('#rm').textContent='Click again to remove '+e.source;return}
+    status('Removing '+e.source+' and re-reading the rest…');const r=await fetch('/remove?name='+enc(e.source),{method:'POST'});await reload(null,await r.json())};
+}
+function renderNC(){
+  const s=S[cur],e=s.ev;
+  const cur2=s.nc&&Object.keys(s.nc).length?s:S.find(o=>o.ev.drawing===e.drawing&&o.ev.current);
+  $('#ncpart').textContent=part||'';
+  const nc=cur2?.nc?.[part];
+  if(!nc){$('#ncline').textContent='No NC file for this part.';$('#ncbody').innerHTML='';return}
+  const lead=cur2!==s?`No NC is written from a superseded sheet; this is ${cur2.ev.source}'s file for ${part}. `:'';
+  if(nc.code==='B'){
+    $('#ncline').textContent=lead+`${nc.profile}, ${nc.L.toFixed(1)} × ${nc.d.toFixed(1)} mm plate: ${nc.holes.length} drilled holes (BO), ${nc.slots.length} slots as inner contours (IK). Red is a slot.`;
+    $('#ncbody').innerHTML=`<div class="face"><h3>Face v, x along the plate's length from the corner nearest the column</h3>${faceSVG(nc,'v',-10,nc.L+10,{labels:1})}</div>`;
+  } else {
+    const ak=nc.contours.map(c=>c.face).join(', ')||'none';
+    $('#ncline').textContent=lead+`${nc.profile}, ${nc.L.toFixed(1)} mm: ${nc.holes.length} holes in BO, outlines (AK) on ${ak}.`;
+    const faces=['v','o','u'].map(f=>`<div class="face"><h3>Face ${f} — ${({v:'web, y up from the underside',o:'top flange, y across from its edge',u:'bottom flange, y across from its edge'})[f]}</h3>${faceSVG(nc,f,0,nc.L,{maxh:f==='v'?160:120})}</div>`).join('');
+    const holesX=nc.holes.map(q=>q.x_mm);
+    let ends='';
+    if(holesX.length||nc.contours.length){
+      const lo=Math.max(0,(Math.min(...holesX,nc.L)||0)-120),hi=Math.min(nc.L,(Math.max(...holesX,0)||nc.L)+120);
+      const zf=nc.holes.some(q=>q.face!=='v')?nc.holes.find(q=>q.face!=='v').face:'v';
+      ends=`<div class="face"><h3>Detail, ${lo.toFixed(0)}–${hi.toFixed(0)} mm, face ${zf}</h3>${faceSVG(nc,zf,lo,hi,{labels:1})}</div>`;
+      if(nc.contours.length&&s.ev.kind!=='ASSEMBLY')ends=`<div class="ends"><div class="face"><h3>Start end, first 400 mm</h3>${faceSVG(nc,'v',-20,380,{labels:1})}</div><div class="face"><h3>Finish end, last 400 mm</h3>${faceSVG(nc,'v',nc.L-380,nc.L+20,{labels:1})}</div></div>`;
+    }
+    $('#ncbody').innerHTML=faces+ends;
+  }
+  $('#ncbody').insertAdjacentHTML('beforeend',`<div class="ctl" style="margin-top:10px"><b style="flex:1">${esc(e.drawing)}/${esc(nc.name)}</b><button id="copy">Copy NC1</button></div><pre class="ncpre" id="nctext"></pre>`);
+  $('#nctext').textContent=nc.text;
+  $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(nc.text);$('#copy').textContent='Copied'}catch(x){$('#copy').textContent='Select the text to copy'}};
+}
+
+/* ---------- evidence ---------- */
+function flags(){
+  const e=sev(),rev=D.revisions;let h='';
+  e.conflicts.forEach(c=>{h+=`<p class="flag"><b>Open conflict ${esc(c.conflict_id)}.</b> ${esc(c.description)}</p>`});
+  const ch=rev.drawings[e.drawing]?.changes||[];
+  if(ch.length)h+=`<div><h3>What changed between revisions of ${esc(e.drawing)}</h3><table><tbody>${ch.map(c=>`<tr><td>${esc(c.from.replace('.pdf',''))} → ${esc(c.to.replace('.pdf',''))}</td><td>${c.changes.map(esc).join('<br>')}</td></tr>`).join('')}</tbody></table></div>`;
+  const cl=(rev.mark_clashes_between_current_drawings||[]).filter(x=>x.includes(e.drawing));
+  (rev.warnings||[]).filter(x=>x.startsWith(e.drawing+':')).forEach(x=>{h+=`<p class="flag"><b>Two sheets, one revision.</b> ${esc(x.slice(e.drawing.length+2))}</p>`});
+  cl.forEach(x=>{h+=`<p class="flag"><b>Part mark clash.</b> ${esc(x)}. One mark, two different plates: one of the two drawings has to change its mark.</p>`});
+  return h;
+}
+function renderEv(){
+  const e=sev();let h=flags();
+  if(e.kind==='VOORTMAN'){
+    const pl={};(e.placed||[]).forEach(q=>(pl[q.no]??=[]).push(q));
+    h+=`<div><h3>Bill of material, and where each part was found</h3><div class="scroll"><table class="stack"><thead><tr><th>No</th><th class="n">Qty</th><th>Material</th><th>Description</th><th>Raw material</th><th class="n">Placed</th><th>Along the plan, proved by</th></tr></thead><tbody>${(e.parts_read||[]).map(p=>{const q=pl[p.no]||[];return `<tr><td>${p.no}${esc(p.no_note||'')}</td><td class="n">${p.qty}${esc(p.qty_note||'')}</td><td>${esc(p.material||'')}</td><td>${esc(p.description)}</td><td>${esc(p.raw||'')}</td><td class="n">${q.length===p.qty?tick(true)+' '+q.length:'<span class="red">'+q.length+' of '+p.qty+'</span>'}</td><td>${q.map(i=>esc(i.x[0].toFixed(1)+' – '+i.x[1].toFixed(1)+' mm')+(i.proved_by.length?' <span class="mute">('+esc(i.proved_by.join(', '))+')</span>':' <span class="red">drawn</span>')).join('<br>')}</td></tr>`}).join('')}</tbody></table></div><p class="mute">${esc((e.notes||[]).join(' · '))}</p></div>`;
+  }else if(e.kind==='AU_MEMBER'){
+    const mm=x=>x==null?'—':(Math.abs(x-Math.round(x))<0.05?Math.round(x):(+x).toFixed(1))+' mm';
+    const faces={v:'web',o:'top flange',u:'bottom flange'};
+    h+=`<div><h3>Holes: printed station and gauge, and what the drawing measures</h3><div class="scroll"><table class="stack"><thead><tr><th>Hole</th><th>Face</th><th class="n">Station</th><th>Printed as</th><th class="n">From edge</th><th>Chain</th><th class="n">Ø</th><th>Agrees</th></tr></thead><tbody>${e.holes.map(q=>`<tr><td>${esc(q.id)}</td><td>${esc(faces[q.face]||q.face)}${q.hidden?' (behind)':''}</td><td class="n">${esc(mm(q.x??q.drawn_x))}${q.x==null?' <span class="red">drawn</span>':''}</td><td>${esc(q.x_by||'not printed')}</td><td class="n">${esc(mm(q.from_edge??q.drawn_from_edge))}${q.from_edge==null?' <span class="red">drawn</span>':''}</td><td>${esc(q.from_edge_by||'not printed')}</td><td class="n">${esc(q.diameter??'—')}</td><td>${q.validated?tick(true):'<span class="red">'+esc(q.problems.join('; '))+'</span>'}</td></tr>`).join('')}</tbody></table></div></div>`;
+    const deg=t=>(Math.atan(Math.abs(t))*180/Math.PI).toFixed(2)+'°';
+    h+=`<div><h3>Ends: cut planes read from the two views</h3><table class="stack"><thead><tr><th>End</th><th>Rake (front view)</th><th>Plan (flange view)</th><th>Half</th><th>Read from</th></tr></thead><tbody>${(e.end_cuts||[]).flatMap(c=>c.planes.map(p=>`<tr><td>${esc(c.end.toLowerCase())}</td><td>${p.a?deg(p.a):'square'}</td><td>${p.b?deg(p.b):'square'}</td><td>${esc(p.half||'whole end')}</td><td>${esc(p.a_by)}; ${esc(p.b_by)}</td></tr>`)).join('')||'<tr><td colspan="5">both ends square</td></tr>'}</tbody></table>
+    <table style="margin-top:10px"><thead><tr><th>Check</th><th class="n">Printed</th><th class="n">Found</th><th>Agrees</th></tr></thead><tbody>${e.checks.map(c=>`<tr><td>${esc(c.what)}</td><td class="n">${esc(c.printed)}</td><td class="n">${esc(c.found)}</td><td>${tick(c.ok)}</td></tr>`).join('')}</tbody></table></div>`;
+  }else if(e.kind==='MEMBER'){
+    h+=`<div><h3>Holes: printed station and gauge, and what the drawing measures</h3><table class="stack"><thead><tr><th>Hole</th><th class="n">Station</th><th>Printed as</th><th class="n">Down from top</th><th>Chain</th><th class="n">Ø</th><th>Agrees</th></tr></thead><tbody>${e.holes.map(q=>`<tr><td>${esc(q.id)}</td><td class="n">${esc(val(q.x_in))}</td><td>${esc(q.x_by)}</td><td class="n">${esc(val(q.from_top_in))}</td><td>${esc(q.from_top_by)}</td><td class="n">${esc(val(q.diameter_in))}</td><td>${tick(q.validated)}</td></tr>`).join('')}</tbody></table></div>`;
+    h+=`<div><h3>Copes and the view break</h3><table class="stack"><thead><tr><th>Cope end</th><th class="n">Length</th><th class="n">Depth</th><th class="n">Radius</th><th>Agrees</th></tr></thead><tbody>${e.copes.map(c=>`<tr><td>${esc(c.end.toLowerCase())}</td><td class="n">${esc(val(c.length_in))}</td><td class="n">${esc(val(c.depth_in))}</td><td class="n">${esc(val(c.drawn_radius_in))}</td><td>${tick(c.validated)}</td></tr>`).join('')}</tbody></table>
+    <table style="margin-top:10px"><thead><tr><th>Check</th><th class="n">Printed</th><th class="n">Drawn</th><th>Agrees</th></tr></thead><tbody>${e.checks.map(c=>`<tr><td>${esc(c.what)}</td><td class="n">${esc(val(c.printed_in))}</td><td class="n">${esc(val(c.drawn_in))}</td><td>${tick(c.ok)}</td></tr>`).join('')}</tbody></table></div>`;
+  } else {
+    h+=`<div><h3>Views and scale</h3><table><thead><tr><th>View</th><th>Scale</th><th class="n">Dimension anchors</th><th>Looks</th></tr></thead><tbody>${e.views.map(v=>`<tr><td>${esc(v.view)}</td><td>${esc(v.scale)}</td><td class="n">${esc(v.dimension_anchors)}</td><td>${esc(v.looks||'')}</td></tr>`).join('')}</tbody></table>
+    <table style="margin-top:10px"><thead><tr><th>Check</th><th class="n">Printed</th><th class="n">Drawn</th><th>Agrees</th></tr></thead><tbody>${e.checks.map(c=>`<tr><td>${esc(c.what)}</td><td class="n">${esc(val(c.printed_in))}</td><td class="n">${esc(val(c.drawn_in))}</td><td>${tick(c.ok)}</td></tr>`).join('')}</tbody></table></div>`;
+    h+=`<div><h3>Plates: two views each, at the bill's size</h3><table class="stack"><thead><tr><th>Mark</th><th>Size t × w × L</th><th class="n">Per column</th><th>Seen in</th><th>Along the column</th><th>Placed</th></tr></thead><tbody>${e.plates.map(p=>`<tr><td>${esc(p.mark)}</td><td>${p.size_in.map(x=>esc(fmtIn(x))).join(' × ')}</td><td class="n">${esc(p.per_assembly)}</td><td>${esc([...new Set(p.instances.flatMap(i=>i.views))].join(', '))}</td><td>${p.instances.map(i=>esc(val(i.box_in.X[0]))+' – '+esc(val(i.box_in.X[1]))).join('<br>')}</td><td>${tick(p.placed)}</td></tr>`).join('')}</tbody></table></div>`;
+    const rows=[];e.plates.forEach(p=>p.instances.forEach((ins,n)=>(ins.features||[]).forEach(f=>rows.push({m:p.mark+(p.instances.length>1?'-'+(n+1):''),f}))));
+    (e.member_holes||[]).forEach(f=>rows.push({m:e.drawing+' '+f.flange.toLowerCase()+' flange',f}));
+    if(e.weld_groups){
+      const kinds={EDGE:'edge fillets, each face',END_FACE:'all round the column',LAP:'round the plate edges'};
+      h+=`<div><h3>Welds: where steel meets steel, sized by the symbol that points there</h3><div class="scroll"><table class="stack"><thead><tr><th>Joint</th><th>Kind</th><th class="n">Fillet</th><th class="n">Runs</th><th class="n">Length</th><th>Size from</th></tr></thead><tbody>${e.weld_groups.map(g=>`<tr><td>${esc(g.a)} to ${esc(g.b)}</td><td>${esc(kinds[g.kind]||g.kind)}</td><td class="n">${esc(fmtIn(g.leg_in))}</td><td class="n">${g.n}</td><td class="n">${esc(val(g.len_in))}</td><td>${g.source==='DRAWING_SYMBOL'?esc(g.from):'<span class="red">no symbol reaches this joint: AWS D1.1 minimum, held for review</span>'}</td></tr>`).join('')}</tbody></table></div>
+      <p class="mute" style="font-size:14px">${esc(e.weld_summary.runs_trimmed_where_a_corner_is_filled)} runs trimmed where another plate fills the corner. Symbols whose arrow reaches no joint: ${esc(e.weld_summary.symbols.filter(x=>x.joint===null).length)}.</p></div>`;
+    }
+    h+=`<div><h3>Holes and slots: the printed figure for each, and the drawing's agreement</h3><div class="scroll"><table class="stack"><thead><tr><th>Part</th><th>Kind</th><th>Size</th><th>Position</th><th>Printed as</th><th>Agrees</th></tr></thead><tbody>${rows.map(({m,f})=>`<tr><td>${esc(m)}</td><td>${esc(f.kind.toLowerCase())}</td><td>${esc(f.size?f.size[2]:'')}</td><td>${Object.keys(f.drawn).map(a=>a+' '+esc(val(f.printed[a]??f.drawn[a]))).join('<br>')}</td><td>${Object.keys(f.drawn).map(a=>a+': '+esc(f.by[a]||'—')).join('<br>')}</td><td>${tick(f.validated)}</td></tr>`).join('')}</tbody></table></div>
+    </div>`;
+  }
+  const f=e.title.fields;
+  h+=`<div><h3>Title block and revisions</h3><table><tbody><tr><td>Drawing</td><td>${esc(f.drawing_number)} ${esc(f.revision_mark?'rev '+f.revision_mark:'(no revision mark)')}</td></tr><tr><td>Project</td><td>${esc(f.project_name)}, ${esc(f.location)}, job ${esc(f.job_number)}</td></tr><tr><td>Surface prep</td><td>${esc(f.surface_prep)}</td></tr></tbody></table>
+  <table style="margin-top:8px"><thead><tr><th>Rev</th><th>Date</th><th>Description</th><th>By / checked</th></tr></thead><tbody>${e.title.revisions.length?e.title.revisions.map(r=>`<tr><td>${esc(r.rev)}</td><td>${esc(r.date)}</td><td>${esc(r.desc)}</td><td>${esc(r.by)} / ${esc(r.chk)}</td></tr>`).join(''):'<tr><td colspan="4" class="red">No revision rows and no revision mark: status unknown</td></tr>'}</tbody></table></div>`;
+  h+=`<div><h3>Bill of material</h3><div class="scroll"><table class="stack"><thead><tr><th>Qty ea.</th><th>Qty tot</th><th>Mark</th><th>Description</th><th>Length</th><th class="n">Weight, lb</th><th>Grade</th></tr></thead><tbody>${e.bom.map(r=>`<tr><td>${esc(r.qty_each)}</td><td>${esc(r.qty_total)}</td><td>${esc(r.mark)}</td><td>${esc(r.description)}</td><td>${esc(r.length)}</td><td class="n">${esc(r.weight_lb)}</td><td>${esc(r.grade)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  $('#evbody').innerHTML=h;
+}
+
+function show(i,keepPart){cur=i;const e=sev();if(!keepPart||!e.parts.some(p=>p.mark===part))part=e.parts.find(p=>(p.holes||0)>0&&p.type==='PLATE')?.mark||e.parts[0].mark;
+  try{location.hash='s'+i}catch(x){}renderSheets();renderHead();renderParts();build3D();renderDownloads();renderNC();renderEv();cam('iso')}
+$('#sheets').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.rm!=null){
+    // two clicks: the first arms it, the second removes the drawing
+    if(b.dataset.armed){removeFiles([b.dataset.rm],b.dataset.rm);return}
+    document.querySelectorAll('#sheets .x[data-armed]').forEach(x=>{delete x.dataset.armed;x.textContent='✕'});
+    b.dataset.armed='1';b.textContent='Remove?';return}
+  show(+b.dataset.i,true)});
+$('#parts').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;part=b.dataset.p;renderParts();paint();renderNC()});
+document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>cam(b.dataset.cam));
+document.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>{unit=b.dataset.u;document.querySelectorAll('[data-u]').forEach(x=>x.setAttribute('aria-pressed',x===b));renderEv()});
+new MutationObserver(()=>{if(S.length){build3D();renderNC()}}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+initGL();
+function status(t){$('#upstat').textContent=t}
+function renderFailed(){
+  const f=D.failed||[];
+  $('#failed').innerHTML=f.map(x=>`<p class="flag"><b>${esc(x.source)} could not be read.</b> ${esc(x.error)} <button class="x" data-rmf="${esc(x.source)}">Remove</button></p>`).join('')
+    +(f.length>1?`<p><button class="x" data-rmall="1">Remove all ${f.length} unreadable files</button></p>`:'');
+}
+$('#failed').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
+  const f=D.failed||[];
+  if(b.dataset.rmall)removeFiles(f.map(x=>x.source),f.length+' unreadable files');
+  else if(b.dataset.rmf)removeFiles([b.dataset.rmf],b.dataset.rmf)});
+async function reload(select,info){
+  const r=await fetch('/data.json',{cache:'no-store'});D=await r.json();S=D.sheets;
+  renderFailed();
+  $('#main').hidden=!S.length;$('#empty').hidden=!!S.length;$('#dlall').hidden=!S.length;
+  if(info)status(`${info.sheets} drawing${info.sheets===1?'':'s'} read in ${info.seconds} s.`);
+  if(!S.length){$('#sheets').innerHTML='';$('#state').innerHTML='';$('#facts').innerHTML='';return}
+  let i=select?S.findIndex(x=>x.ev.source===select):-1;
+  if(i<0){const h=/^#s(\d+)$/.exec(location.hash);i=h?+h[1]:S.findIndex(x=>x.ev.current);}
+  show(Math.max(0,Math.min(S.length-1,i)));
+}
+async function upload(files){
+  files=[...files].filter(f=>/\.pdf$/i.test(f.name));
+  if(!files.length){status('Only PDF drawings can be added.');return}
+  let last=null;
+  for(const [k,f] of files.entries()){
+    status(`Adding ${k+1} of ${files.length}: ${f.name}`);
+    const r=await fetch('/upload?name='+encodeURIComponent(f.name),{method:'POST',body:f});
+    const j=await r.json();if(!r.ok){status(j.error||'Upload refused');return}
+    last=j.added;
+  }
+  status('Reading every drawing in the workspace…');
+  const r=await fetch('/convert',{method:'POST'});const j=await r.json();
+  if(!r.ok){status(j.error||'Conversion failed');return}
+  await reload(last,j);
+}
+$('#file').addEventListener('change',e=>{upload(e.target.files);e.target.value=''});
+['dragenter','dragover'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();$('#drop').classList.add('over')}));
+['dragleave','drop'].forEach(t=>document.addEventListener(t,e=>{e.preventDefault();if(t==='drop'||e.target===document.documentElement)$('#drop').classList.remove('over')}));
+document.addEventListener('drop',e=>{if(e.dataTransfer?.files?.length)upload(e.dataTransfer.files)});
+let clearArmed=false;
+$('#clear').onclick=async()=>{if(!clearArmed){clearArmed=true;$('#clear').textContent='Click again to clear every drawing';setTimeout(()=>{clearArmed=false;$('#clear').textContent='Clear all'},4000);return}
+  clearArmed=false;$('#clear').textContent='Clear all';status('Clearing…');const r=await fetch('/clear',{method:'POST'});await reload(null,await r.json())};
+reload().catch(()=>status('The converter is not answering - is its window still open?'));
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SteelYield Quotes</title>
+<link rel="icon" type="image/svg+xml" href="/static/brand/favicon.svg">
+<style>
+/* SteelYield brand (brand/tokens.json of the dashboard kit): navy #173A5E is the primary;
+   cyan #22D3EE only on navy (1.8:1 on white, so never text or a focus ring on light). */
+:root{--bg:#f5f6f8;--panel:#fff;--ink:#1a1a1a;--muted:#5a6373;--line:#d9dde3;--soft:#eef1f5;
+--brand:#173A5E;--brand2:#173A5E;--brand-dark:#0f2a45;--accent:#173A5E;--accent-dark:#22D3EE;--blue:#173A5E;--blue-soft:#e6edf4;
+--ok:#2E7D32;--ok-soft:#e5f2e6;--warn:#8a5a14;--warn-soft:#fbf1dd;--bad:#C62828;--bad-soft:#fbe6e6;
+--radius:8px;--shadow:0 1px 2px rgba(16,24,32,.06),0 4px 14px rgba(16,24,32,.05)}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:14px/1.5 Arial,Helvetica,"Liberation Sans",sans-serif;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--bg);display:flex;flex-direction:column}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+header.top{background:var(--brand);color:#fff;display:flex;align-items:center;gap:16px;padding:10px 26px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.2px;font-size:16px}
+.logo{gap:13px}
+.logo svg{width:36px;height:36px;flex:none}
+.logo .name{font-size:21px;font-weight:800;letter-spacing:.2px;line-height:1}
+.logo .name em{color:var(--accent-dark);font-style:normal}
+.logo small{display:block;font-size:11px;font-weight:400;opacity:.82;margin-top:3px;letter-spacing:.25px}
+.app{flex:1;display:grid;grid-template-columns:300px 1fr;min-height:0}
+aside{border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+aside .head{padding:14px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+aside ul{list-style:none;margin:0;padding:6px;overflow:auto;flex:1}
+aside li button{all:unset;display:block;width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;cursor:pointer}
+aside li button:hover{background:var(--soft)}
+aside li button[aria-current="true"]{background:var(--blue-soft)}
+aside li .num{font-weight:700}
+aside li .sub{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+main{overflow:auto;padding:24px 32px}
+aside .foot{padding:12px 14px;border-top:1px solid var(--line)}
+textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;resize:vertical}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.logobox{display:flex;align-items:center;gap:14px;margin-top:6px}
+.logobox img{max-height:56px;max-width:200px;border:1px solid var(--line);border-radius:6px;padding:4px;background:#fff}
+.logobox .none{width:120px;height:56px;border:1px dashed var(--line);border-radius:6px;display:grid;place-items:center;color:var(--muted);font-size:12px}
+.card{background:var(--panel);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px 22px;margin-bottom:16px;max-width:980px}
+h1{font-size:22px;margin:0}
+h2{font-size:16px;margin:0 0 12px}
+.muted{color:var(--muted)}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input[type=text],input[type=email],input[type=search]{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font:inherit}
+input:focus{border-color:var(--blue)}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 14px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--brand2);border-color:var(--brand2);color:#fff}
+.btn.primary:hover{background:var(--brand-dark)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.link{border:none;background:none;color:var(--blue);padding:4px 6px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.chip{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;background:var(--soft);color:var(--muted)}
+.chip.DRAFT{background:var(--soft);color:var(--muted)}
+.chip.PROCESSING{background:var(--blue-soft);color:var(--blue)}
+.chip.READY{background:var(--warn-soft);color:var(--warn)}
+.chip.FAILED{background:var(--bad-soft);color:var(--bad)}
+.chip.APPROVED{background:var(--ok-soft);color:var(--ok)}
+.chip.SENT{background:var(--brand2);color:#fff}
+.steps{display:flex;gap:0;margin:18px 0 6px;padding:0;list-style:none;max-width:980px}
+.steps li{flex:1;display:flex;align-items:center;gap:8px;color:var(--muted);font-weight:600;font-size:13px}
+.steps li .dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#fff;border:2px solid var(--line);font-size:12px}
+.steps li.done .dot{background:var(--ok);border-color:var(--ok);color:#fff}
+.steps li.now{color:var(--ink)}
+.steps li.now .dot{border-color:var(--accent);background:var(--accent);color:#fff}
+.steps li:not(:last-child)::after{content:"";flex:1;height:2px;background:var(--line);margin:0 8px}
+.drop{border:2px dashed var(--line);border-radius:var(--radius);padding:26px;text-align:center;background:var(--soft)}
+.drop.over{border-color:var(--blue);background:var(--blue-soft)}
+.formats{display:flex;gap:6px;justify-content:center;margin-top:10px;flex-wrap:wrap}
+.fmt{font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;background:#fff;border:1px solid var(--line)}
+.fmt.off{color:#a9b3bc;background:var(--soft);border-style:dashed;cursor:help}
+table{width:100%;border-collapse:collapse}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.n{text-align:right;font-variant-numeric:tabular-nums}
+.total{font-size:30px;font-weight:700}
+.note{border-radius:8px;padding:10px 12px;margin:10px 0}
+.note.warn{background:var(--warn-soft);color:var(--warn)}
+.note.bad{background:var(--bad-soft);color:var(--bad)}
+.note.ok{background:var(--ok-soft);color:var(--ok)}
+.note ul{margin:4px 0 0 18px;padding:0}
+.files li{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.files{list-style:none;padding:0;margin:12px 0}
+.spinner{width:22px;height:22px;border:3px solid var(--blue-soft);border-top-color:var(--blue);border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.why{font-size:12px;color:var(--muted);margin-left:4px}
+input[type=number]{padding:7px 8px;border:1px solid var(--line);border-radius:8px;font:inherit}
+.build{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 20px;margin-top:14px;padding:12px 14px;background:var(--soft);border-radius:8px}
+.build div{display:flex;justify-content:space-between;gap:8px}
+.build span{color:var(--muted)}
+.build .hl b{font-size:16px}
+.build .hl2 b{color:var(--ok)}
+.build .neg b{color:var(--bad)}
+.bom td{padding:4px 4px;font-size:13px;white-space:nowrap}
+.bom input{width:100%;min-width:64px;padding:4px 6px;border:1px solid transparent;border-radius:6px;font:inherit;background:transparent}
+.bom input:hover{border-color:var(--line)}
+.bom input:focus{border-color:var(--blue);background:#fff}
+.bom td.chg input,.bom td.chg{background:var(--warn-soft)}
+.bom tr.gone td{color:#a9b3bc;text-decoration:line-through}
+.bom tr.gone td:last-child{text-decoration:none}
+.bom tr.added td{background:var(--blue-soft)}
+.bomwrap{overflow:auto;max-height:60vh;border:1px solid var(--line);border-radius:8px}
+.bom input[data-k=description],.bom input[data-k=note]{min-width:200px}
+.bom input[data-k=profile],.bom input[data-k=holes_by_diameter]{min-width:110px}
+.detail-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(280px,2fr);gap:16px;align-items:start}
+.detail-grid .card{margin-bottom:0}
+@media (max-width:1100px){.detail-grid{grid-template-columns:1fr}}
+.featsum{font-size:13px;margin-bottom:10px}
+details.part{border:1px solid var(--line);border-radius:8px;margin:8px 0;background:#fff}
+details.part>summary{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:10px 12px;cursor:pointer;font-size:14px}
+details.part>summary .pm{font-weight:700;min-width:70px}
+details.part .chips{display:flex;flex-wrap:wrap;gap:4px;flex-basis:100%}
+.fchip{font-size:12px;background:#eef2f6;border-radius:999px;padding:2px 8px}
+.fchip:has(b){background:#fff1d6;border:1px solid #e8a33d}
+.pbody{padding:0 12px 12px}
+.pbody h3{font-size:13px;margin:10px 0 4px}
+.pgrid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:16px;align-items:start}
+@media (max-width:900px){.pgrid{grid-template-columns:1fr}}
+table.ftab{font-size:12px;width:100%;border-collapse:collapse}
+table.ftab th,table.ftab td{padding:3px 6px;border-bottom:1px solid var(--line);text-align:left}
+svg.sketch{width:100%;height:auto;max-height:260px;background:#fafbfc;border:1px solid var(--line);border-radius:6px}
+svg.sketch .po{fill:#dde5ee;stroke:#2b3a4d;stroke-width:var(--sw)}
+svg.sketch .pi{fill:#fafbfc;stroke:#2b3a4d;stroke-width:var(--sw)}
+svg.sketch .ph{fill:#fff;stroke:#c0392b;stroke-width:var(--sw)}
+img.sheet{width:100%;height:auto;margin-top:10px;border:1px solid var(--line);border-radius:6px;background:#fff}
+ul.issues{margin:0;padding-left:18px;font-size:13px}
+ul.issues li{margin:3px 0}
+.bomwrap thead th{position:sticky;top:0;background:#fff;z-index:1}
+.err{color:var(--bad);font-weight:600;margin-top:8px}
+.sr{position:absolute;left:-9999px}
+@media (prefers-reduced-motion:reduce){.spinner{animation:none}}
+/* Narrow windows: the quote list goes above the quote instead of squeezing it. */
+@media (max-width:900px){
+  .app{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+  aside{border-right:none;border-bottom:1px solid var(--line);max-height:48vh}
+  aside .head{flex-direction:row}
+  aside .head .btn{white-space:nowrap}
+  aside .foot{flex-direction:row !important;padding:8px 14px}
+  aside .foot .btn{padding:6px 10px;font-size:13px}
+  main{padding:14px}
+  .card{padding:16px}
+  .grid2,.build{grid-template-columns:1fr}
+  .steps li{font-size:0}
+  .steps li .dot{font-size:12px}
+  .steps li.now{font-size:12px}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="6" fill="#22D3EE"/><rect x="7" y="7" width="18" height="3.6" rx="1" fill="#173A5E"/><rect x="14.2" y="10.6" width="3.6" height="10.8" fill="#173A5E"/><rect x="7" y="21.4" width="18" height="3.6" rx="1" fill="#173A5E"/></svg>
+    <div><span class="name">Steel<em>Yield</em></span><small>Quotes</small></div>
+  </div>
+</header>
+<div class="app">
+  <aside aria-label="Quotes">
+    <div class="head">
+      <button class="btn primary" id="new" type="button">+ New quote</button>
+      <input type="search" id="search" placeholder="Find a quote or customer" aria-label="Find a quote or customer">
+    </div>
+    <ul id="list"></ul>
+  </aside>
+  <main id="main" tabindex="-1"></main>
+</div>
+<div id="live" class="sr" aria-live="polite"></div>
+<script src="/static/auth.js"></script>
+<script src="/static/nest_engine.js"></script>
+<script src="/static/nc_viewer.js"></script>
+<script src="/static/nc_viewer2.js"></script>
+<script src="/static/app2.js"></script>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = (v, cur) => { const sym = {GBP:"£",EUR:"€",USD:"$"}[cur] || ""; return sym + Number(v||0).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}) + (sym ? "" : " " + (cur||"")); };
+const day = iso => iso ? new Date(iso).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}) : "";
+const STATUS = {DRAFT:"Draft", PROCESSING:"Pricing", READY:"Ready to approve", FAILED:"Needs attention", APPROVED:"Approved", SENT:"Sent"};
+const STEP = {DRAFT:0, FAILED:0, PROCESSING:1, READY:1, APPROVED:2, SENT:3};
+let config = {accept:[], disabled:{}}, quotes = [], current = null, poll = null, brand = {}, fx = {base:"GBP", rates:{}};
+const operator = () => localStorage.getItem("sy.operator") || "";
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error || ("Request failed (" + r.status + ")"));
+  return body;
+}
+const post = (path, obj) => api(path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(obj||{})});
+const say = msg => { $("#live").textContent = msg; };
+
+async function loadList() {
+  quotes = await api("/api/quotes");
+  renderList();
+}
+function renderList() {
+  const f = $("#search").value.trim().toLowerCase();
+  const shown = quotes.filter(q => !f || (q.number + " " + q.customer).toLowerCase().includes(f));
+  $("#list").innerHTML = shown.length ? shown.map(q => `
+    <li><button type="button" data-n="${esc(q.number)}" aria-current="${current && current.number === q.number}">
+      <div class="row" style="justify-content:space-between"><span class="num">${esc(q.number)}</span>
+      <span class="chip ${esc(q.status)}">${esc(STATUS[q.status]||q.status)}</span></div>
+      <div>${esc(q.customer)}</div>
+      ${q.sales_status && q.sales_status !== "Open" ? `<div class="sub"><span>${esc(q.sales_status)}${q.so_number ? " · " + esc(q.so_number) : ""}</span></div>` : ""}
+      <div class="sub"><span>${esc(day(q.date_quoted || q.created))}</span><span>${q.total != null ? esc(money(q.total, q.currency)) : ""}</span></div>
+    </button></li>`).join("") : `<li class="muted" style="padding:10px">${quotes.length ? "No match." : "No quotes yet."}</li>`;
+}
+$("#list").addEventListener("click", e => { const b = e.target.closest("button[data-n]"); if (b) open(b.dataset.n); });
+$("#search").addEventListener("input", renderList);
+$("#new").addEventListener("click", showNew);
+
+function showFx() {
+  SY2.nav("settings"); current = null; stopPoll(); renderList();
+  const rows = Object.entries(fx.rates);
+  $("#main").innerHTML = SY2.tabbar("currencies") + `
+  <div class="card" style="max-width:720px">
+    <h1>Currencies</h1>
+    <p class="muted">Your rates are in <b>${esc(fx.base)}</b>. To quote in another currency, keep its conversion rate here.
+    The app works offline, so rates are entered by you, each with the date it was set. A quote uses the rate when it is priced; approving fixes it.</p>
+    <table><thead><tr><th>Currency</th><th class="n">1 ${esc(fx.base)} =</th><th>Set</th><th>By</th><th></th></tr></thead><tbody>
+    ${rows.length ? rows.map(([c, r]) => `<tr><td><b>${esc(c)}</b></td><td class="n">${esc(r.rate)} ${esc(c)}</td><td>${esc(day(r.as_of))}</td><td class="muted">${esc(r.by || "")}</td>
+      <td><button class="btn link" type="button" data-fxrm="${esc(c)}" aria-label="Remove ${esc(c)}">Remove</button></td></tr>`).join("")
+      : `<tr><td colspan="5" class="muted">No other currencies yet.</td></tr>`}
+    </tbody></table>
+    <h2 style="margin-top:18px">Add or update a rate</h2>
+    <form id="fxform" class="row" style="align-items:flex-end" novalidate>
+      <div><label for="fx-code">Currency code</label><input type="text" id="fx-code" maxlength="3" placeholder="EUR" style="width:90px;text-transform:uppercase"></div>
+      <div><label for="fx-rate">1 ${esc(fx.base)} =</label><input type="number" id="fx-rate" step="0.0001" min="0" style="width:130px"></div>
+      <button class="btn primary" type="submit">Save rate</button>
+    </form>
+    <div class="err" id="fxerr" role="alert"></div>
+  </div>`;
+  $("#fx-code").focus();
+  $("#main").querySelectorAll("[data-fxrm]").forEach(b => b.addEventListener("click", async () => {
+    fx = await post("/api/currencies/remove", {code: b.dataset.fxrm}); say(`${b.dataset.fxrm} removed.`); showFx(); }));
+  $("#fxform").addEventListener("submit", async e => {
+    e.preventDefault();
+    try { fx = await post("/api/currencies", {code: $("#fx-code").value, rate: $("#fx-rate").value, operator: operator()});
+      say("Rate saved."); showFx(); }
+    catch (err) { $("#fxerr").textContent = err.message; } });
+}
+
+function showBrand() {
+  SY2.nav("settings"); current = null; stopPoll(); renderList();
+  const b = brand, v = k => esc(b[k] || "");
+  $("#main").innerHTML = SY2.tabbar("company") + `
+  <div class="card" style="max-width:720px">
+    <h1>Company details &amp; logo</h1>
+    <p class="muted">These head every quote you send. SteelYield appears only as a small mark in the footer.
+    Approved quotes keep the details they were approved with.</p>
+    <form id="brandform" novalidate>
+      <label>Logo</label>
+      <div class="logobox">${b.logo ? `<img src="/branding/logo?t=${Date.now()}" alt="Current logo">` : `<div class="none">No logo</div>`}
+        <button class="btn" type="button" id="logopick">${b.logo ? "Replace logo…" : "Choose logo…"}</button>
+        ${b.logo ? `<button class="btn link" type="button" id="logorm">Remove</button>` : ""}
+        <input type="file" id="logofile" hidden accept=".png,.jpg,.jpeg,.svg"></div>
+      <div class="muted" style="font-size:12px">PNG, JPG or SVG, under 2 MB.</div>
+      <div class="grid2">
+        <div><label for="b-company">Company name</label><input type="text" id="b-company" value="${v("company")}" autocomplete="organization"></div>
+        <div><label for="b-colour">Brand colour</label><div class="row"><input type="color" id="b-colourpick" value="${v("colour") || "#1c2733"}" aria-label="Pick brand colour" style="width:44px;height:38px;padding:2px;border:1px solid var(--line);border-radius:8px">
+          <input type="text" id="b-colour" value="${v("colour")}" placeholder="#1c2733" style="flex:1"></div></div>
+      </div>
+      <label for="b-address">Address</label><textarea id="b-address" rows="3" autocomplete="street-address">${v("address")}</textarea>
+      <div class="grid2">
+        <div><label for="b-phone">Phone</label><input type="text" id="b-phone" value="${v("phone")}" autocomplete="tel"></div>
+        <div><label for="b-email">Email</label><input type="email" id="b-email" value="${v("email")}" autocomplete="email"></div>
+        <div><label for="b-website">Website</label><input type="text" id="b-website" value="${v("website")}" autocomplete="url"></div>
+        <div><label for="b-registration">Company registration no.</label><input type="text" id="b-registration" value="${v("registration")}"></div>
+        <div><label for="b-vat_number">VAT no.</label><input type="text" id="b-vat_number" value="${v("vat_number")}"></div>
+      </div>
+      <label for="b-terms">Terms on the quote <span class="muted" style="font-weight:400">(leave empty for the standard wording)</span></label>
+      <textarea id="b-terms" rows="3">${v("terms")}</textarea>
+      <div class="err" id="brerr" role="alert"></div>
+      <div class="row" style="margin-top:16px"><button class="btn primary" type="submit">Save details</button><span class="why" id="brok" role="status"></span></div>
+    </form>
+  </div>`;
+  const pick = $("#b-colourpick"), col = $("#b-colour");
+  pick.addEventListener("input", () => { col.value = pick.value; });
+  col.addEventListener("input", () => { if (/^#[0-9a-f]{6}$/i.test(col.value)) pick.value = col.value; });
+  $("#logopick").addEventListener("click", () => $("#logofile").click());
+  $("#logofile").addEventListener("change", async () => {
+    const f = $("#logofile").files[0]; if (!f) return;
+    try { brand = await api(`/api/branding/logo?name=${encodeURIComponent(f.name)}`, {method:"POST", body:f}); say("Logo saved."); showBrand(); }
+    catch (err) { $("#brerr").textContent = err.message; } });
+  const rm = $("#logorm"); if (rm) rm.addEventListener("click", async () => { brand = await post("/api/branding/logo/remove"); say("Logo removed."); showBrand(); });
+  $("#brandform").addEventListener("submit", async e => {
+    e.preventDefault(); $("#brerr").textContent = "";
+    const fields = {};
+    for (const k of ["company","colour","address","phone","email","website","registration","vat_number","terms"]) fields[k] = $("#b-" + k).value;
+    try { brand = await post("/api/branding", fields); $("#brok").textContent = "Saved."; say("Company details saved."); }
+    catch (err) { $("#brerr").textContent = err.message; } });
+  $("#b-company").focus();
+}
+
+function showNew() {
+  SY2.nav("quotes"); current = null; stopPoll(); renderList();
+  $("#main").innerHTML = `
+  ${SY2.backToQuotes()}<div class="card" style="max-width:520px">
+    <h1>New quote</h1>
+    <p class="muted">The next quote number is given when you create it.</p>
+    <form id="newform" novalidate>
+      <label for="customer">Customer</label>
+      <input type="text" id="customer" required autocomplete="organization">
+      <label for="op">Your name</label>
+      <input type="text" id="op" required value="${esc(operator())}" autocomplete="name">
+      <div class="err" id="newerr" role="alert"></div>
+      <div class="row" style="margin-top:16px"><button class="btn primary" type="submit">Create quote</button></div>
+    </form>
+  </div>`;
+  $("#customer").focus();
+  $("#newform").addEventListener("submit", async e => {
+    e.preventDefault();
+    const customer = $("#customer").value.trim(), op = $("#op").value.trim();
+    if (!customer) { $("#newerr").textContent = "Enter the customer's name."; $("#customer").focus(); return; }
+    if (!op) { $("#newerr").textContent = "Enter your name."; $("#op").focus(); return; }
+    try {
+      localStorage.setItem("sy.operator", op);
+      const q = await post("/api/quotes", {customer, operator: op});
+      say(`Quote ${q.number} created for ${q.customer}.`);
+      await loadList(); open(q.number);
+    } catch (err) { $("#newerr").textContent = err.message; }
+  });
+}
+
+async function open(n) {
+  SY2.nav("quotes");
+  stopPoll();
+  try { current = await api("/api/quotes/" + encodeURIComponent(n)); }
+  catch (err) { $("#main").innerHTML = `<div class="card note bad">${esc(err.message)}</div>`; return; }
+  renderList(); render();
+  if (current.status === "PROCESSING") startPoll();
+}
+function startPoll() {
+  stopPoll();
+  poll = setInterval(async () => {
+    const q = await api("/api/quotes/" + current.number).catch(() => null);
+    if (!q) return;
+    if (q.status !== "PROCESSING") { stopPoll(); current = q; render(); loadList();
+      say(q.status === "READY" ? `Priced: ${money(q.result.total, q.result.currency)}.` : "Pricing needs attention."); }
+  }, 1500);
+}
+function stopPoll() { if (poll) clearInterval(poll); poll = null; }
+
+function stepper(status) {
+  const at = STEP[status] ?? 0, names = ["Load files", "Review price", "Approve", "Send quote"];
+  return `<ol class="steps" aria-label="Progress">${names.map((n, i) => {
+    const done = i < at || status === "SENT", now = i === at && status !== "SENT";
+    return `<li class="${done ? "done" : now ? "now" : ""}" ${now ? 'aria-current="step"' : ""}><span class="dot">${done ? "✓" : i + 1}</span>${n}</li>`;
+  }).join("")}</ol>`;
+}
+
+function render() {
+  const q = current, r = q.result || {};
+  let body = "";
+  if (q.status === "DRAFT" || q.status === "FAILED" || (q.status === "READY" && q.editing)) body = loadPanel(q);
+  else if (q.status === "PROCESSING") body = `<div class="card row"><div class="spinner" aria-hidden="true"></div>
+      <div><b>Reading ${q.files.length} file${q.files.length === 1 ? "" : "s"} and pricing…</b><div class="muted">Large models take up to a minute. You can open other quotes meanwhile.</div></div></div>`;
+  else body = reviewPanel(q, r);
+  $("#main").innerHTML = `
+    ${SY2.backToQuotes()}
+    <div class="card" style="max-width:none"><div class="row" style="justify-content:space-between">
+      <div><h1>${esc(q.number)} · ${esc(q.customer)}</h1>
+      <div class="muted">Created ${esc(day(q.created))} by ${esc(q.operator)}${q.date_quoted ? ` · Quoted ${esc(day(q.date_quoted))} by ${esc(q.approved_by)}` : ""}</div></div>
+      <span class="chip ${esc(q.status)}">${esc(STATUS[q.status])}</span></div>
+      ${stepper(q.status)}</div>
+    ${body}`;
+  wire(q);
+}
+
+function loadPanel(q) {
+  const fmts = config.accept.map(a => `<span class="fmt">${esc(a.slice(1).toUpperCase())}</span>`).join("")
+    + Object.entries(config.disabled).map(([ext, why]) => `<span class="fmt off" title="${esc(why)}" aria-label="${esc(ext.slice(1).toUpperCase())}: not available. ${esc(why)}">${esc(ext.slice(1).toUpperCase())}</span>`).join("");
+  return `<div class="card">
+    <h2>1 · Load files</h2>
+    ${q.status === "FAILED" ? `<div class="note bad" role="alert"><b>Pricing could not finish.</b> ${esc(q.error)}<br>Check the files, then price again.</div>` : ""}
+    <div class="drop" id="drop">
+      <p style="margin:0 0 8px"><b>Drop drawings (PDF, DXF, DWG), NC1 or IFC files here</b></p>
+      <button class="btn" type="button" id="browse">Choose files…</button>
+      <input type="file" id="picker" multiple hidden accept="${esc(config.accept.join(","))}">
+      <div class="formats" aria-label="Formats">${fmts}</div>
+      <div class="muted" style="font-size:12px;margin-top:6px">A zip of NC1 files or drawings is unpacked for you.</div>
+    </div>
+    <div id="uperr" class="err" role="alert"></div>
+    <ul class="files" id="files">${q.files.map(f => `<li><span>${esc(f)}</span><button class="btn link" type="button" data-rm="${esc(f)}" aria-label="Remove ${esc(f)}">Remove</button></li>`).join("")}</ul>
+    <div class="row"><button class="btn primary" type="button" id="price" ${q.files.length ? "" : "disabled"}>Price quote</button>
+      ${q.files.length ? `<span class="why">${q.files.length} file${q.files.length === 1 ? "" : "s"} loaded</span>` : `<span class="why">Load at least one file to price</span>`}
+      ${q.status === "READY" ? `<button class="btn link" type="button" id="cancel-edit">Back to the price</button>` : ""}</div>
+  </div>`;
+}
+
+function reviewPanel(q, r) {
+  const ex = r.exclusions || [], att = r.attention || [];
+  const items = (r.items || []).filter(i => Number(i.cost) > 0 || i.unpriced_lines);
+  const fixed = q.status === "APPROVED" || q.status === "SENT";
+  return `<div class="card">
+    <div class="row" style="justify-content:space-between;align-items:flex-end">
+      <div><h2>2 · Review price</h2><div class="total">${esc(money(r.total, r.currency))}</div>
+      <div class="muted">excluding VAT · ${esc(Number(r.steel_t||0).toLocaleString())} t of steel, ${esc((r.pieces||0).toLocaleString())} pieces</div></div>
+      ${!fixed ? `<button class="btn" type="button" id="edit">Change files</button>` : ""}
+    </div>
+    ${!brand.company ? `<div class="note warn" role="note"><b>Your company details are not set.</b> The quote goes out under your name and logo: <button class="btn link" type="button" id="gobrand">add them</button>.</div>` : ""}
+    ${r.rates_are_example ? `<div class="note warn" role="note"><b>These are the example rates.</b> Put your own in <code>${esc(r.rates_file)}</code> before quoting a customer, then price again.</div>` : ""}
+    ${ex.length ? `<div class="note warn"><b>${ex.length} item${ex.length === 1 ? "" : "s"} could not be priced</b> and will be listed on the quote as not included:<ul>${ex.map(e => `<li>${esc(e.item.replace(/_/g," "))}: ${esc(e.reason)} (${e.lines} line${e.lines === 1 ? "" : "s"}${e.examples.length ? ", e.g. " + esc(e.examples.join(", ")) : ""})</li>`).join("")}</ul></div>` : `<div class="note ok">Every line is priced.</div>`}
+    ${att.length ? `<div class="note warn"><b>Check before approving</b><ul>${att.map(a => `<li>${esc(a)}</li>`).join("")}</ul></div>` : ""}
+    ${priceTable(q, r, items, fixed)}
+    <details style="margin-top:6px"><summary>History (${(q.history||[]).length})</summary><table style="margin-top:6px"><tbody>
+      ${(q.history||[]).slice().reverse().map(h => `<tr><td class="muted" style="white-space:nowrap">${esc(new Date(h.at).toLocaleString(undefined,{dateStyle:"short",timeStyle:"short"}))}</td><td>${esc(h.what)}</td><td class="muted">${esc(h.by || "")}</td></tr>`).join("")}
+    </tbody></table></details>
+    <div class="row" style="margin-top:8px"><span class="muted">Download:</span>
+      <a class="btn link" href="/quotes/${esc(q.number)}/files/job_Price_Summary.csv">Price summary</a>
+      <a class="btn link" href="/quotes/${esc(q.number)}/files/job_Priced.csv">Priced lines</a>
+      <a class="btn link" href="/quotes/${esc(q.number)}/files/bill_of_work.csv">Bill of work</a>
+      ${!fixed ? `<a class="btn link" href="/quotes/${esc(q.number)}/quote.html" target="_blank" rel="noopener">Preview quote</a>` : ""}</div>
+  </div>
+  ${SY2.materialCard(q, r)}
+  ${SY2.salesCard(q, r)}
+  ${filesCard(q, r)}
+  ${notesCard(q, r, fixed)}
+  ${bomCard(q, r, fixed)}
+  ${approvePanel(q, ex)}
+  ${sendPanel(q)}`;
+}
+
+const pct = v => (Math.round(Number(v||0)*10)/10).toLocaleString() + "%";
+function priceTable(q, r, items, fixed) {
+  const c = r.commercial || {}, t = r.terms || {markup_percent:0, item_markup:{}}, d = t.discount || {};
+  const cur = r.currency;
+  return `<form id="terms" novalidate>
+    <table><thead><tr><th>Work</th><th class="n">Quantity</th><th class="n">Cost</th><th class="n">Markup</th><th class="n">Price</th></tr></thead><tbody>
+    ${items.map(i => `<tr><td>${esc(i.item.replace(/_/g," "))}${i.note ? `<div class="muted" style="font-size:12px">${esc(i.note)}</div>` : ""}</td>
+      <td class="n">${esc(Number(i.quantity||0).toLocaleString(undefined,{maximumFractionDigits:3}))} ${esc(i.unit)}</td>
+      <td class="n">${Number(i.cost) > 0 || !i.unpriced_lines ? esc(money(i.cost, cur)) : '<span class="muted">not included</span>'}</td>
+      <td class="n">${fixed ? esc(pct(i.markup_percent)) : `<input type="number" step="0.5" class="mk" data-item="${esc(i.item)}" value="${esc(t.item_markup[i.item] ?? "")}" placeholder="${esc(t.markup_percent)}" aria-label="Markup percent on ${esc(i.item.replace(/_/g," "))}" style="width:72px;text-align:right">`}</td>
+      <td class="n">${esc(money(i.sell ?? i.cost, cur))}</td></tr>`).join("")}
+    </tbody></table>
+    <div class="build">
+      <div><span>Cost</span><b>${esc(money(c.cost, cur))}</b></div>
+      <div><span>Markup</span><b>${esc(money(c.markup, cur))}</b></div>
+      <div><span>Subtotal</span><b>${esc(money(c.subtotal, cur))}</b></div>
+      <div><span>Discount</span><b>${c.discount ? "-" + esc(money(c.discount, cur)) : "none"}</b></div>
+      <div class="hl"><span>Quote total</span><b>${esc(money(c.total, cur))}</b></div>
+      <div class="${c.profit < 0 ? "neg" : "hl2"}"><span>Profit</span><b>${esc(money(c.profit, cur))} · ${esc(pct(c.margin_percent))} margin</b></div>
+    </div>
+    ${r.fx ? `<p class="muted" style="margin:8px 0 0">Converted from ${esc(r.base_currency)} at 1 ${esc(r.base_currency)} = ${esc(r.fx.rate)} ${esc(cur)} (rate set ${esc(day(r.fx.as_of))}) · ${esc(money(r.fx.base_total, r.base_currency))} in ${esc(r.base_currency)}${fixed ? " · fixed at approval" : ""}</p>` : ""}
+    ${fixed ? (d.value ? `<p class="muted">Discount ${esc(d.type === "percent" ? pct(d.value) : money(d.value, cur))}${d.reason ? " - " + esc(d.reason) : ""}</p>` : "") : `
+    <h2 style="margin-top:18px">Profit and discount</h2>
+    <div class="row" style="align-items:flex-end;gap:16px">
+      <div><label for="t-markup">Markup on cost, all work</label><div class="row" style="gap:4px"><input type="number" step="0.5" id="t-markup" value="${esc(t.markup_percent)}" style="width:90px;text-align:right"><span>%</span></div></div>
+      <div><label for="t-dtype">Discount</label><div class="row" style="gap:4px">
+        <input type="number" step="0.01" min="0" id="t-dval" value="${esc(d.value ?? "")}" placeholder="0" aria-label="Discount amount" style="width:100px;text-align:right">
+        <select id="t-dtype" aria-label="Discount as" style="padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit">
+          <option value="percent" ${d.type !== "amount" ? "selected" : ""}>%</option><option value="amount" ${d.type === "amount" ? "selected" : ""}>${esc(cur)}</option></select></div></div>
+      <div><label for="t-cur">Quote currency</label><select id="t-cur" style="padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit">
+        ${[fx.base, ...Object.keys(fx.rates)].map(c => `<option value="${esc(c)}" ${c === cur ? "selected" : ""}>${esc(c)}</option>`).join("")}</select></div>
+      <div style="flex:1;min-width:200px"><label for="t-dreason">Discount reason <span class="muted" style="font-weight:400">(shown on the quote)</span></label><input type="text" id="t-dreason" value="${esc(d.reason || "")}"></div>
+    </div>
+    <div class="muted" style="font-size:12px;margin-top:6px">Leave an item's markup empty to use the markup for all work.</div>
+    <div id="terr" class="err" role="alert"></div>
+    <div class="row" style="margin-top:10px"><button class="btn primary" type="submit">Apply to price</button><span class="why" id="tok" role="status"></span></div>`}
+  </form>`;
+}
+
+function filesCard(q, r) {
+  const runs = r.runs || [];
+  return `<div class="card"><h2>Files</h2>
+    <table class="files-t"><thead><tr><th>File</th><th>Read</th><th class="n">Part lines</th><th class="n">Pieces</th><th></th></tr></thead><tbody>
+    ${runs.map((x, i) => `<tr><td>${esc(x.source)}</td>
+      <td>${x.ok ? '<span class="chip APPROVED">Read</span>' : `<span class="chip FAILED">Not read</span><div class="muted" style="font-size:12px">${esc(x.error)}</div>`}</td>
+      <td class="n">${x.ok ? esc(x.parts) : ""}</td><td class="n">${x.ok ? esc(x.pieces) : ""}</td>
+      <td>${x.ok ? `<button class="btn link" type="button" data-detail="${i}" aria-label="Details for ${esc(x.source)}">Details &amp; BOM</button>` : ""}</td></tr>`).join("")}
+    </tbody></table></div>`;
+}
+
+let detailState = null;
+async function showDetails(q, index) {
+  stopPoll();
+  try { detailState = {list: await api(`/api/quotes/${q.number}/details`), index, view: "overlay", feats: {}}; }
+  catch (err) { alert(err.message); return; }
+  renderDetails(); $("#main").scrollTop = 0;
+}
+function renderDetails() {
+  const q = current, L = detailState.list, d = L[detailState.index];
+  if (!d.has_overlay && detailState.view === "overlay") detailState.view = "sheet";
+  const tb = Object.entries(d.title_block || {});
+  const COLS = [["drawing","Drawing"],["mark","Mark"],["line","Line"],["description","Description"],["profile","Profile"],["grade","Grade"],
+    ["qty_total","Qty"],["length_mm","Length mm"],["kg_each","kg each"],["kg_total","kg total"],["holes_by_diameter","Holes (dia x no.)"],
+    ["copes_notches_total","Copes"],["weld_size","Weld"],["weld_mm","Weld mm"],["release","Release"],["note","Note"]];
+  const issues = d.issues || [], conflicts = d.conflicts || [];
+  $("#main").innerHTML = `
+  <div class="card" style="max-width:none">
+    <div class="row" style="justify-content:space-between">
+      <div><h1>${esc(q.number)} · ${esc(d.source)}</h1>
+        <div class="muted">${d.ok ? `${esc(d.parts)} part lines, ${esc(d.pieces)} pieces` : "Not read: " + esc(d.error)}
+        ${d.scale ? ` · scale ${d.scale.resolved ? "resolved" : "<b>not resolved</b>"}` : ""}${d.views.length ? ` · views: ${esc(d.views.join(", "))}` : ""}</div></div>
+      <div class="row">
+        <button class="btn" type="button" id="dprev" ${detailState.index ? "" : "disabled"} aria-label="Previous file">&larr; Previous</button>
+        <span class="muted">${detailState.index + 1} of ${L.length}</span>
+        <button class="btn" type="button" id="dnext" ${detailState.index < L.length - 1 ? "" : "disabled"} aria-label="Next file">Next &rarr;</button>
+        <button class="btn" type="button" id="dback">Back to the price</button></div>
+    </div>
+  </div>
+  <div class="detail-grid">
+    ${(d.has_sheet || d.has_overlay) ? `<div class="card" style="max-width:none">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">Sheet</h2>
+        <div class="row" role="group" aria-label="Picture">
+          ${d.has_overlay ? `<button class="btn ${detailState.view === "overlay" ? "primary" : ""}" type="button" data-view="overlay" aria-pressed="${detailState.view === "overlay"}">What was read</button>` : ""}
+          ${d.has_sheet ? `<button class="btn ${detailState.view === "sheet" ? "primary" : ""}" type="button" data-view="sheet" aria-pressed="${detailState.view === "sheet"}">As supplied</button>` : ""}
+          <a class="btn link" href="/quotes/${esc(q.number)}/view/${d.index}/${detailState.view}.png?dpi=200" target="_blank" rel="noopener">Open large</a></div></div>
+      <img class="sheet" src="/quotes/${esc(q.number)}/view/${d.index}/${detailState.view}.png" alt="${esc(detailState.view === "overlay" ? "Sheet with what was read marked" : "Sheet as supplied")}: ${esc(d.source)}" loading="lazy">
+    </div>` : ""}
+    <div class="card" style="max-width:none">
+      ${tb.length ? `<h2>Title block</h2><table><tbody>${tb.map(([k,v]) => `<tr><td class="muted" style="width:40%">${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</tbody></table>` : ""}
+      ${Object.keys(d.summary||{}).length ? `<h2>Read</h2><table><tbody>${Object.entries(d.summary).map(([k,v]) => `<tr><td class="muted" style="width:40%">${esc(k.replace(/_/g," "))}</td><td>${esc(v)}</td></tr>`).join("")}</tbody></table>` : ""}
+      ${d.welds && Object.keys(d.welds).length ? `<h2 style="margin-top:14px">Welds</h2><ul>${Object.entries(d.welds).map(([k,w]) => `<li>${esc(k)}: ${esc(w.welds)} welds, ${esc(Math.round(w.mm||0))} mm</li>`).join("")}</ul>` : ""}
+      ${issues.length ? `<h2 style="margin-top:14px">Issues (${issues.length})</h2><ul class="issues">${issues.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+      ${conflicts.length ? `<details ${conflicts.length <= 4 ? "open" : ""} style="margin-top:10px"><summary><b>Conflicts on the sheet (${conflicts.length})</b></summary><ul class="issues">${conflicts.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
+      ${!issues.length && !conflicts.length ? `<div class="note ok">No issues raised on this file.</div>` : ""}
+      ${(d.questions||[]).length ? `<details><summary>Open questions (${d.questions.length})</summary><ul>${d.questions.map(x => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
+    </div>
+  </div>
+  <div class="card" style="max-width:none">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Bill of materials from this file (${d.bom.length} line${d.bom.length === 1 ? "" : "s"})</h2>
+      ${q.status === "READY" ? `<button class="btn" type="button" id="dadjust">Adjust in the bill of materials</button>` : ""}</div>
+    <div class="muted" style="font-size:12px;margin:4px 0 8px">As it stands now, with any adjustments: changed cells are shaded, removed lines struck through.</div>
+    <div class="bomwrap"><table class="bom"><thead><tr>${COLS.map(([, h]) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>
+    ${d.bom.map(r => `<tr class="${r._removed ? "gone" : ""}">${COLS.map(([k]) => `<td class="${(r._changed||[]).includes(k) ? "chg" : ""}">${esc(r[k] ?? "")}</td>`).join("")}</tr>`).join("") || `<tr><td colspan="${COLS.length}" class="muted">No lines.</td></tr>`}
+    </tbody></table></div>
+  </div>
+  <div class="card" style="max-width:none" id="featcard">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">Parts and features</h2>
+      <a class="btn link" href="/quotes/${esc(q.number)}/features.csv" download>Download features (all files, CSV)</a></div>
+    <div id="feats" class="muted" style="margin-top:8px">${d.ok ? "Loading features…" : "This file was not read."}</div>
+  </div>`;
+  if (d.ok) loadFeatures(q, d.index);
+  $("#dback").addEventListener("click", () => render());
+  $("#dprev").addEventListener("click", () => { detailState.index--; renderDetails(); });
+  $("#dnext").addEventListener("click", () => { detailState.index++; renderDetails(); });
+  $("#main").querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => { detailState.view = b.dataset.view; renderDetails(); }));
+  const adj = $("#dadjust");
+  if (adj) adj.addEventListener("click", async () => { await showBom(q); const m = d.bom[0]; if (m) { bomState.filter = m.drawing; renderBom(); } });
+}
+
+async function loadFeatures(q, index) {
+  let parts = detailState.feats[index];
+  if (!parts) {
+    try { parts = detailState.feats[index] = await api(`/api/quotes/${q.number}/features/${index}`); }
+    catch (err) { const el = $("#feats"); if (el) el.textContent = err.message; return; }
+  }
+  const el = $("#feats");
+  if (!el || detailState.index !== index) return;
+  el.classList.remove("muted");
+  el.innerHTML = parts.length ? featureSummary(parts) + parts.map((p, i) => partBlock(p, parts.length <= 8)).join("")
+                              : `<span class="muted">No parts.</span>`;
+  el.querySelectorAll("[data-nc]").forEach(b => b.addEventListener("click", () => showNc(q, index, b.dataset.nc, b, b.dataset.assembly || "")));
+}
+/* The NC viewer: the part's DSTV NC1, written from the drawing: its section with radii, and each face with where the flanges and web sit (nc_viewer2.js). */
+async function showNc(q, index, mark, opener, assembly = "") {
+  let dlg = $("#ncdlg");
+  if (!dlg) {
+    dlg = document.createElement("dialog"); dlg.id = "ncdlg"; dlg.setAttribute("aria-labelledby", "ncdlg-h");
+    dlg.style.cssText = "width:min(1180px,96vw);max-height:92vh;border:1px solid var(--line);border-radius:12px;padding:0";
+    document.body.appendChild(dlg);
+    const st = document.createElement("style"); st.textContent = "#ncdlg::backdrop{background:rgba(20,30,45,.45)}#ncdlg pre{font-size:11.5px;background:#f5f7fa;padding:8px;border-radius:6px;max-height:320px;overflow:auto}";
+    document.head.appendChild(st);
+    dlg.addEventListener("close", () => { if (dlg._opener) dlg._opener.focus(); });
+  }
+  dlg._opener = opener;
+  dlg.innerHTML = `<div style="padding:14px 18px"><div class="row" style="justify-content:space-between"><h2 id="ncdlg-h" style="margin:0">NC part ${esc(mark)}</h2>
+    <button class="btn" type="button" id="ncx" aria-label="Close">Close</button></div><div id="ncb" class="row" style="margin-top:10px"><div class="spinner" aria-hidden="true"></div> Writing the NC file…</div></div>`;
+  $("#ncx").addEventListener("click", () => dlg.close());
+  dlg.showModal();
+  try {
+    const r = await api(`/api/quotes/${q.number}/nc/${index}?mark=${encodeURIComponent(mark)}&assembly=${encodeURIComponent(assembly)}`);
+    const name = `${mark.replace(/[^\w.-]+/g, "_")}.nc1`;
+    $("#ncb").className = ""; $("#ncb").innerHTML = (r.error
+      ? `<div class="note warn"><b>No NC file can be written for this part yet:</b> ${esc(r.error)}.</div><div id="ncv"></div>`
+      : `<div class="note warn" style="margin-bottom:8px">A preview from the drawing: not released for NC until the part is approved.</div><div id="ncv"></div>`
+        + `<details style="margin-top:8px"><summary>NC1 text</summary><pre>${esc(r.nc)}</pre></details>
+        <div class="row" style="margin-top:8px"><button class="btn" type="button" id="ncdl">Download ${esc(name)}</button></div>`);
+    SYNC.mount($("#ncv"), r.part);
+    if (!r.error) $("#ncdl").addEventListener("click", () => {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([r.nc.replace(/\n/g, "\r\n")], {type: "text/plain"}));
+      a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
+  } catch (err) { $("#ncb").innerHTML = `<div class="note warn">${esc(err.message)}</div>`; }
+}
+
+const n1 = v => v == null || v === "" ? "–" : esc(v);
+function holeLabel(g) {
+  return g.kind === "SLOT" ? `${g.count} × slot ${n1(g.dia)}×${n1(g.slot)}` : `${g.count} × Ø${n1(g.dia)}`;
+}
+function featureSummary(parts) {
+  const t = k => parts.reduce((a, p) => a + (p[k] || []).length * (p.qty || 1), 0);
+  const cuts = parts.reduce((a, p) => a + p.end_cuts.filter(e => e.kind !== "square").length * (p.qty || 1), 0);
+  const both = parts.reduce((a, p) => a + (p.ends && p.ends.both ? (p.qty || 1) : 0), 0);
+  return `<div class="featsum">${parts.length} part mark${parts.length === 1 ? "" : "s"} ·
+    holes ${t("holes")} · copes ${t("copes")} · notches ${t("notches")} · corner cuts ${t("corner_cuts")} ·
+    bevel cuts ${cuts}${both ? ` (${both} piece${both === 1 ? "" : "s"} bevelled both ends)` : ""} · bends ${t("bends")} <span class="muted">(totals across all pieces)</span></div>`;
+}
+function chips(p) {
+  const c = [];
+  p.hole_groups.forEach(g => c.push(`${holeLabel(g)}${g.face ? " " + esc(g.face) : ""}`));
+  const outer = p.contours.find(x => x.outer), inner = p.contours.filter(x => !x.outer);
+  if (outer && outer.corners > 4) c.push(`shaped outline (${outer.corners} corners)`);
+  if (inner.length) c.push(`${inner.length} cut-out${inner.length > 1 ? "s" : ""}`);
+  if (p.ends) c.unshift(`<b>${p.ends.both ? "⧄ " : ""}${esc(p.ends.text)} · ${p.ends.cuts} cut${p.ends.cuts > 1 ? "s" : ""}</b>`);
+  if (p.copes.length) c.push(`${p.copes.length} cope${p.copes.length > 1 ? "s" : ""}`);
+  if (p.notches.length) c.push(`${p.notches.length} notch${p.notches.length > 1 ? "es" : ""}`);
+  if (p.corner_cuts.length) c.push(`${p.corner_cuts.length} corner cut${p.corner_cuts.length > 1 ? "s" : ""}`);
+  if (p.bends.length) c.push(`${p.bends.length} bend${p.bends.length > 1 ? "s" : ""}`);
+  p.welds.forEach(w => c.push(`assembly welds: ${esc(w.what || w.size)}${w.mm ? " · " + esc(Math.round(w.mm)) + " mm" : ""}`));
+  return c.length ? c.map(x => `<span class="fchip">${x}</span>`).join("") : `<span class="muted">no features read</span>`;
+}
+function plateSketch(p) {
+  if (!p.plate) {
+    const L = +p.length_mm || 0, H = +p.depth_mm || 0;
+    if (!L || !H) return "";
+    const copes = p.copes || [];
+    const getC = (end, fl) => copes.find(c => c.end === end && c.flange === fl);
+    const sb = getC("START", "BOTTOM"), fb = getC("FINISH", "BOTTOM");
+    const ft = getC("FINISH", "TOP"), st = getC("START", "TOP");
+    const pts = [];
+    if (sb) pts.push([0, sb.depth], [sb.length, sb.depth], [sb.length, 0]); else pts.push([0, 0]);
+    if (fb) pts.push([L - fb.length, 0], [L - fb.length, fb.depth], [L, fb.depth]); else pts.push([L, 0]);
+    if (ft) pts.push([L, H - ft.depth], [L - ft.length, H - ft.depth], [L - ft.length, H]); else pts.push([L, H]);
+    if (st) pts.push([st.length, H], [st.length, H - st.depth], [0, H - st.depth]); else pts.push([0, H]);
+    const scaleY = Math.max(1, (L / H) / 6.5);
+    const vh = H * scaleY, padX = L * 0.03, padY = vh * 0.14;
+    const vb = `${-padX} ${-(vh + padY)} ${L + 2 * padX} ${vh + 2 * padY}`;
+    const poly = `<polygon points="${pts.map(q => `${q[0]},${-(q[1] * scaleY)}`).join(" ")}" class="po"/>`;
+    const holes = (p.holes || []).filter(x => x.x != null && x.dia).map(x => {
+      const y = (x.y != null ? x.y : H / 2) * scaleY, rx = Math.max(x.dia / 2, L / 260), ry = Math.max((x.dia / 2) * scaleY, vh / 35);
+      return `<ellipse cx="${x.x}" cy="${-y}" rx="${rx}" ry="${ry}" class="ph"><title>${esc(x.id)} Ø${esc(x.dia)} at x ${esc(x.x)} mm</title></ellipse>`;
+    }).join("");
+    const sw = L / 280;
+    return `<svg class="sketch" viewBox="${vb}" style="--sw:${sw}" role="img" aria-label="Web elevation of ${esc(p.mark)}, ${esc(Math.round(L))} by ${esc(Math.round(H))} mm">
+      ${poly}${holes}</svg>
+      <div class="muted" style="font-size:12px">${esc(Math.round(L))} × ${esc(Math.round(H))} mm web elevation</div>`;
+  }
+  const outer = p.contours.find(x => x.outer && x.points.length > 2);
+  if (!outer) return "";
+  const pts = p.contours.flatMap(c => c.points);
+  const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+  const x0 = Math.min(...xs), y0 = Math.min(...ys), w = Math.max(...xs) - x0 || 1, h = Math.max(...ys) - y0 || 1;
+  const pad = Math.max(w, h) * 0.06, vb = `${x0 - pad} ${-(y0 + h) - pad} ${w + 2 * pad} ${h + 2 * pad}`;
+  const poly = c => `<polygon points="${c.points.map(q => `${q[0]},${-q[1]}`).join(" ")}" class="${c.outer ? "po" : "pi"}"/>`;
+  const holes = p.holes.filter(x => x.x != null && x.y != null && x.dia).map(x => {
+    if (x.kind === "SLOT" && x.slot) {
+      const full = +(x.dia + x.slot).toFixed(1), alongW = x.slot_axis === "WIDTH";
+      const sw = alongW ? x.dia : full, sh = alongW ? full : x.dia;
+      return `<rect x="${x.x - sw / 2}" y="${-x.y - sh / 2}" width="${sw}" height="${sh}" rx="${x.dia / 2}" class="ph"><title>${esc(x.id)} slot ${esc(x.dia)}×${esc(full)}</title></rect>`;
+    }
+    return `<circle cx="${x.x}" cy="${-x.y}" r="${x.dia / 2}" class="ph"><title>${esc(x.id)} Ø${esc(x.dia)} at ${esc(x.x)}, ${esc(x.y)}</title></circle>`;
+  }).join("");
+  const sw = Math.max(w, h) / 250;
+  return `<svg class="sketch" viewBox="${vb}" style="--sw:${sw}" role="img" aria-label="Outline of ${esc(p.mark)}, ${esc(Math.round(w))} by ${esc(Math.round(h))} mm, with ${p.holes.length} holes">
+    ${p.contours.map(poly).join("")}${holes}</svg>
+    <div class="muted" style="font-size:12px">${esc(Math.round(w))} × ${esc(Math.round(h))} mm, to scale</div>`;
+}
+function tbl(head, rows) {
+  return `<table class="ftab"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(r => `<tr>${r.map(v => `<td>${n1(v)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+}
+function partBlock(p, open) {
+  const sec = [];
+  if (p.holes.length) sec.push(`<h3>Holes (${p.holes.length})</h3>` + tbl(["ID","Type","Ø mm","Slot mm","Face","X mm","Y mm","Status"],
+    p.holes.map(h => [h.id, (h.kind||"").toLowerCase(), h.dia, h.slot, h.face, h.x, h.y, h.why ? `${h.status}: ${h.why}` : h.status])));
+  if (p.contours.length) sec.push(`<h3>Outline and cut-outs</h3>` + tbl(["ID","Kind","Size mm","Corners","Area mm²","Points (mm)"],
+    p.contours.map(c => [c.id, c.outer ? "outline" : "cut-out", c.size ? c.size.join(" × ") : null, c.corners, c.area_mm2,
+      c.points.slice(0, 12).map(q => `(${q[0]}, ${q[1]})`).join(" ") + (c.points.length > 12 ? " …" : "")])));
+  if (p.end_cuts.length) sec.push(`<h3>End cuts${p.ends ? ` · ${esc(p.ends.text)}` : ""}</h3>` + tbl(["End","Cut","Angle °","Leans in the","Offset mm","Over mm","Offset from","Read from"],
+    p.end_cuts.map(e => [e.end, e.kind, e.angle, e.plane, e.offset, e.over, e.offset == null ? null : e.printed ? "printed" : "angle × section", e.source])));
+  if (p.copes.length) sec.push(`<h3>Copes</h3>` + tbl(["End","Flange","Length mm","Depth mm","Radius mm"], p.copes.map(c => [c.end, c.flange, c.length, c.depth, c.radius])));
+  if (p.notches.length) sec.push(`<h3>Notches</h3>` + tbl(["Edge","Face","From mm","Length mm","Depth mm","Radius mm"], p.notches.map(n => [n.edge, n.face, n.start, n.length, n.depth, n.radius])));
+  if (p.corner_cuts.length) sec.push(`<h3>Corner cuts</h3>` + tbl(["End","Corner","Kind","Along mm","Across mm","Radius mm"], p.corner_cuts.map(c => [c.end, c.corner, (c.kind||"").toLowerCase(), c.along, c.across, c.radius])));
+  if (p.bends.length) sec.push(`<h3>Bends</h3>` + tbl(["ID","At mm","Angle °","Direction","Inside radius mm"], p.bends.map(b => [b.id, b.at, b.angle, b.direction, b.radius])));
+  if (p.welds.length) sec.push(`<h3>Assembly welds</h3>` + tbl(["What","Size","Length mm"], p.welds.map(w => [w.what, w.size, w.mm])));
+  const ends = [p.end1, p.end2].some(e => e && e !== "UNKNOWN") ? `ends: ${n1(p.end1)} / ${n1(p.end2)}` : "";
+  const extra = [ends, p.end_plate ? "end plate: " + esc(p.end_plate.toLowerCase().replace(/_/g, " ")) : "",
+                 p.corner_relief ? `corner relief: ${esc(p.corner_relief)} ${n1(p.corner_relief_mm)} mm` : ""].filter(Boolean).join(" · ");
+  return `<details class="part" ${open ? "open" : ""}>
+    <summary><span class="pm">${esc(p.mark)}</span>
+      <span>${n1(p.profile)}</span><span>${n1(p.grade)}</span>
+      <span>${n1(p.length_mm)} mm</span><span>× ${n1(p.qty)}</span><span>${n1(p.mass_kg)} kg</span>
+      <span class="chips">${chips(p)}</span></summary>
+    <div class="pbody">
+      <div class="muted" style="font-size:12px;margin-bottom:6px">${esc((p.type||"").toLowerCase().replace(/_/g, " "))}${p.assembly && p.assembly !== p.mark ? " in assembly " + esc(p.assembly) : ""}${extra ? " · " + extra : ""}
+        · geometry ${esc((p.geometry||"").toLowerCase().replace(/_/g, " "))} · ${esc(p.release)}</div>
+      <div class="row" style="margin-bottom:6px"><button class="btn" type="button" data-nc="${esc(p.mark)}" data-assembly="${esc(p.assembly || "")}">View NC part</button></div>
+      <div class="pgrid"><div>${sec.join("") || `<div class="muted">Nothing is cut into this part beyond its length, as far as the drawing shows.</div>`}</div>
+        <div>${plateSketch(p)}</div></div>
+      ${p.blocks.length ? `<details style="margin-top:6px"><summary class="muted">Why it is not released for NC (${p.blocks.length})</summary><ul class="issues">${p.blocks.map(b => `<li>${esc(b)}</li>`).join("")}</ul></details>` : ""}
+    </div></details>`;
+}
+
+function notesCard(q, r, fixed) {
+  const n = q.notes || {}, its = n.items || {};
+  const items = (r.items || []).filter(i => Number(i.sell ?? i.cost) > 0);
+  if (fixed) {
+    if (!n.customer && !n.internal && !Object.keys(its).length) return "";
+    return `<div class="card"><h2>Notes</h2>
+      ${n.customer ? `<p><b>On the quote:</b><br>${esc(n.customer).replace(/\n/g,"<br>")}</p>` : ""}
+      ${Object.keys(its).length ? `<p><b>On work lines:</b></p><ul>${Object.entries(its).map(([k,v]) => `<li>${esc(k.replace(/_/g," "))}: ${esc(v)}</li>`).join("")}</ul>` : ""}
+      ${n.internal ? `<p class="muted"><b>Internal:</b><br>${esc(n.internal).replace(/\n/g,"<br>")}</p>` : ""}</div>`;
+  }
+  return `<div class="card"><h2>Notes</h2>
+    <form id="notes" novalidate>
+      <div class="grid2">
+        <div><label for="n-cust">Note to customer <span class="muted" style="font-weight:400">(printed on the quote)</span></label><textarea id="n-cust" rows="4">${esc(n.customer || "")}</textarea></div>
+        <div><label for="n-int">Internal note <span class="muted" style="font-weight:400">(never printed)</span></label><textarea id="n-int" rows="4">${esc(n.internal || "")}</textarea></div>
+      </div>
+      <details ${Object.keys(its).length ? "open" : ""} style="margin-top:10px"><summary>Notes on work lines <span class="muted">(printed under the line)</span></summary>
+        <table style="margin-top:6px"><tbody>${items.map(i => `<tr><td style="width:160px;white-space:nowrap"><label for="ni-${esc(i.item)}" style="margin:0;font-weight:400">${esc(i.item.replace(/_/g," "))}</label></td>
+          <td style="width:100%"><input type="text" id="ni-${esc(i.item)}" class="inote" data-item="${esc(i.item)}" value="${esc(its[i.item] || "")}" style="width:100%"></td></tr>`).join("")}</tbody></table>
+      </details>
+      <div id="nerr" class="err" role="alert"></div>
+      <div class="row" style="margin-top:10px"><button class="btn" type="submit">Save notes</button><span class="why" id="nok" role="status"></span></div>
+    </form></div>`;
+}
+
+function bomCard(q, r, fixed) {
+  const a = r.adjustments || {};
+  const n = (a.edited||0) + (a.removed||0) + (a.added||0);
+  return `<div class="card"><div class="row" style="justify-content:space-between">
+    <div><h2 style="margin:0">Bill of materials</h2>
+    <div class="muted">${esc((r.part_lines||0).toLocaleString())} part lines${n ? ` · adjusted: ${a.edited||0} changed, ${a.removed||0} removed, ${a.added||0} added` : " · as read from the files"}</div></div>
+    <button class="btn" type="button" id="bomopen">${fixed ? "View bill of materials" : "Adjust bill of materials"}</button></div></div>`;
+}
+
+function approvePanel(q, ex) {
+  if (q.status === "APPROVED" || q.status === "SENT")
+    return `<div class="card"><h2>3 · Approve</h2><div class="note ok">Approved by ${esc(q.approved_by)} on ${esc(day(q.date_quoted))}. The price and files are now fixed.</div></div>`;
+  return `<div class="card"><h2>3 · Approve</h2>
+    <label for="apop">Approved by</label><input type="text" id="apop" value="${esc(operator() || q.operator)}" style="max-width:320px" autocomplete="name">
+    ${ex.length ? `<div class="row" style="margin-top:12px"><input type="checkbox" id="accept"><label for="accept" style="font-weight:400;margin:0">Quote with the ${ex.length} item${ex.length === 1 ? "" : "s"} above listed as not included</label></div>` : ""}
+    <div id="aperr" class="err" role="alert"></div>
+    <div class="row" style="margin-top:12px"><button class="btn primary" type="button" id="approve" ${ex.length ? "disabled" : ""}>Approve quote</button>
+    ${ex.length ? `<span class="why" id="apwhy">Tick the box to quote with exclusions</span>` : ""}</div></div>`;
+}
+
+function sendPanel(q) {
+  if (q.status !== "APPROVED" && q.status !== "SENT") return "";
+  const sent = q.status === "SENT";
+  return `<div class="card"><h2>4 · Send quote</h2>
+    ${sent ? `<div class="note ok">Sent ${esc(day(q.sent_at))}${q.email ? " to " + esc(q.email) : ""}.</div>` : ""}
+    <label for="email">Customer email <span class="muted" style="font-weight:400">(optional)</span></label>
+    <input type="email" id="email" value="${esc(q.email || "")}" style="max-width:360px" autocomplete="email">
+    <div id="snerr" class="err" role="alert"></div>
+    <div class="row" style="margin-top:12px">
+      <a class="btn" href="/quotes/${esc(q.number)}/quote.html" target="_blank" rel="noopener">Preview quote</a>
+      <button class="btn primary" type="button" id="send">${sent ? "Send again" : "Send quote"}</button></div>
+    <p class="muted" style="font-size:12px">Sending opens your email with the quote summary. Attach the quote from the preview (Print, then Save as PDF).</p></div>`;
+}
+
+function wire(q) {
+  SY2.wireSales(q);
+  SY2.wireMaterial(q);
+  const drop = $("#drop");
+  if (drop) {
+    const picker = $("#picker");
+    $("#browse").addEventListener("click", () => picker.click());
+    picker.addEventListener("change", () => upload([...picker.files]));
+    ["dragenter","dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
+    ["dragleave","drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
+    drop.addEventListener("drop", e => upload([...e.dataTransfer.files]));
+    $("#files").addEventListener("click", async e => { const b = e.target.closest("[data-rm]"); if (!b) return;
+      current = await post(`/api/quotes/${q.number}/remove`, {name: b.dataset.rm}); say(`Removed ${b.dataset.rm}.`); render(); loadList(); });
+    $("#price").addEventListener("click", async () => {
+      try { current = await post(`/api/quotes/${q.number}/price`); say("Pricing started."); render(); startPoll(); loadList(); }
+      catch (err) { $("#uperr").textContent = err.message; } });
+    const c = $("#cancel-edit"); if (c) c.addEventListener("click", () => { current.editing = false; render(); });
+  }
+  const tf = $("#terms");
+  if (tf && $("#t-markup")) tf.addEventListener("submit", async e => {
+    e.preventDefault(); $("#terr").textContent = "";
+    const item_markup = {};
+    tf.querySelectorAll(".mk").forEach(i => { if (i.value.trim() !== "") item_markup[i.dataset.item] = i.value; });
+    const terms = {markup_percent: $("#t-markup").value, item_markup, currency: $("#t-cur").value,
+      discount: {type: $("#t-dtype").value, value: $("#t-dval").value, reason: $("#t-dreason").value}};
+    try { current = await post(`/api/quotes/${q.number}/terms`, {operator: operator() || q.operator, terms});
+      say(`Price now ${money(current.result.total, current.result.currency)}.`); render(); loadList();
+      $("#tok").textContent = "Applied."; }
+    catch (err) { $("#terr").textContent = err.message; } });
+  const nf = $("#notes");
+  if (nf) nf.addEventListener("submit", async e => {
+    e.preventDefault(); $("#nerr").textContent = "";
+    const items = {}; nf.querySelectorAll("input.inote").forEach(i => { if (i.value.trim()) items[i.dataset.item] = i.value; });
+    try { current = await post(`/api/quotes/${q.number}/notes`, {operator: operator() || q.operator,
+        notes: {customer: $("#n-cust").value, internal: $("#n-int").value, items}});
+      render(); $("#nok").textContent = "Saved."; say("Notes saved."); }
+    catch (err) { $("#nerr").textContent = err.message; } });
+  $("#main").querySelectorAll("[data-detail]").forEach(b => b.addEventListener("click", () => showDetails(q, Number(b.dataset.detail))));
+  const bo = $("#bomopen"); if (bo) bo.addEventListener("click", () => showBom(q));
+  const gb = $("#gobrand"); if (gb) gb.addEventListener("click", showBrand);
+  const ed = $("#edit"); if (ed) ed.addEventListener("click", () => { current.editing = true; render(); });
+  const acc = $("#accept"); if (acc) acc.addEventListener("change", () => { $("#approve").disabled = !acc.checked; $("#apwhy").textContent = acc.checked ? "" : "Tick the box to quote with exclusions"; });
+  const ap = $("#approve");
+  if (ap) ap.addEventListener("click", async () => {
+    const op = $("#apop").value.trim();
+    if (!op) { $("#aperr").textContent = "Enter your name to approve."; $("#apop").focus(); return; }
+    try { localStorage.setItem("sy.operator", op);
+      current = await post(`/api/quotes/${q.number}/approve`, {operator: op, accept_exclusions: !!(acc && acc.checked)});
+      say(`Quote ${q.number} approved.`); render(); loadList(); }
+    catch (err) { $("#aperr").textContent = err.message; } });
+  const sd = $("#send");
+  if (sd) sd.addEventListener("click", async () => {
+    const email = $("#email").value.trim();
+    try { current = await post(`/api/quotes/${q.number}/send`, {operator: operator(), email});
+      say(`Quote ${q.number} marked sent.`); render(); loadList();
+      const r = current.result;
+      const subject = `Quotation ${current.number} - ${current.customer}`;
+      const text = `Dear ${current.customer},\n\nPlease find attached our quotation ${current.number}, `
+        + `${money(r.total, r.currency)} excluding VAT, valid for 30 days.\n\nKind regards,\n${current.approved_by}\nSteelYield`;
+      window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+    } catch (err) { $("#snerr").textContent = err.message; } });
+}
+
+const BOMCOLS = [["drawing","Drawing"],["mark","Mark"],["line","Line"],["description","Description",1],["profile","Profile",1],
+  ["grade","Grade",1],["qty_total","Qty",1],["length_mm","Length mm",1],["kg_each","kg each",1],["kg_total","kg total"],
+  ["holes_by_diameter","Holes per piece (dia x no.)",1],["weld_size","Weld",1],["weld_mm","Weld mm",1],["note","Note (internal)",1]];
+const BOMEXTRA = [["assembly","Assembly"],["width_mm","Width mm"],["thickness_mm","Thickness mm"],["kg_per_m","kg/m"],
+  ["paint_m2_each","Paint m² each"],["slots_total","Slots"],["copes_notches_total","Copes"],["release","Release"]];
+/* The columns chosen under Settings, Bill of works; mark and line always show. */
+function bomCols() {
+  const want = new Set((SY2.S.bill_columns || []).concat(["mark", "line"]));
+  const all = BOMCOLS.concat(BOMEXTRA).filter(([k]) => want.has(k));
+  return all.length > 2 ? all : BOMCOLS;
+}
+let bomState = null;
+async function showBom(q) {
+  stopPoll();
+  try { bomState = await api(`/api/quotes/${q.number}/bom`); }
+  catch (err) { $("#uperr") ? $("#uperr").textContent = err.message : alert(err.message); return; }
+  bomState.filter = ""; bomState.pending = {}; renderBom(); $("#main").scrollTop = 0;
+}
+function renderBom() {
+  const q = current, b = bomState, fixed = q.status !== "READY";
+  const f = b.filter.toLowerCase();
+  const rows = b.rows.filter(r => !f || bomCols().some(([k]) => String(r[k]||"").toLowerCase().includes(f)));
+  const shown = rows.slice(0, 300), np = Object.keys(b.pending).length;
+  const cell = (r, k, edit) => {
+    const v = b.pending[r._id]?.[k] ?? r[k] ?? "", chg = (r._changed||[]).includes(k) || b.pending[r._id]?.[k] !== undefined;
+    const can = edit && !fixed && !r._removed && (b.editable.includes(k)) && !(r.line !== "WELD" && k.startsWith("weld")) && !(r.line === "WELD" && !k.startsWith("weld") && k !== "description" && k !== "note");
+    return `<td class="${chg ? "chg" : ""}">${can ? `<input data-id="${esc(r._id)}" data-k="${esc(k)}" value="${esc(v)}" aria-label="${esc(k.replace(/_/g," "))} for ${esc(r.mark || r.description)}">` : esc(v)}</td>`;
+  };
+  $("#main").innerHTML = `
+  <div class="card" style="max-width:none">
+    <div class="row" style="justify-content:space-between">
+      <div><h1>${esc(q.number)} · Bill of materials</h1>
+      <div class="muted">Changes are laid over the bill as read from the files and logged against your name. Reading the files again keeps them.</div></div>
+      <button class="btn" type="button" id="bomback">Back to the price</button></div>
+    <div class="row" style="margin:14px 0">
+      <input type="search" id="bomfilter" placeholder="Filter by mark, profile, grade, drawing…" aria-label="Filter the bill" value="${esc(b.filter)}" style="max-width:360px">
+      <span class="muted">${rows.length.toLocaleString()} line${rows.length === 1 ? "" : "s"}${rows.length > shown.length ? ` - showing the first ${shown.length}; filter to find others` : ""}</span>
+      ${!fixed ? `<span style="flex:1"></span><button class="btn primary" type="button" id="bomsave" ${np ? "" : "disabled"}>Save ${np ? np + " line change" + (np === 1 ? "" : "s") + " and re-price" : "changes"}</button>` : ""}
+    </div>
+    <div id="bomerr" class="err" role="alert"></div>
+    <div class="bomwrap"><table class="bom"><thead><tr>${bomCols().map(([, h]) => `<th>${esc(h)}</th>`).join("")}<th></th></tr></thead><tbody>
+    ${shown.map(r => `<tr class="${r._removed ? "gone" : r._added ? "added" : ""}">${bomCols().map(([k,, e]) => cell(r, k, e)).join("")}
+      <td>${fixed ? "" : r._removed ? `<button class="btn link" type="button" data-restore="${esc(r._id)}">Restore</button>`
+        : `${(r._changed||[]).length && !r._added ? `<button class="btn link" type="button" data-undo="${esc(r._id)}">Undo</button>` : ""}<button class="btn link" type="button" data-del="${esc(r._id)}" aria-label="Remove ${esc(r.mark || r.description)}">Remove</button>`}</td></tr>`).join("")}
+    </tbody></table></div>
+    ${fixed ? "" : `<div class="row" style="justify-content:space-between;margin-top:12px">
+      <button class="btn link" type="button" id="bomreset">Undo every adjustment</button></div>
+    <h2 style="margin-top:18px">Add a line</h2>
+    <form id="addline" class="row" style="align-items:flex-end;gap:10px" novalidate>
+      <div><label for="a-kind">Kind</label><select id="a-kind" style="padding:8px;border:1px solid var(--line);border-radius:8px;font:inherit"><option value="PART">Part</option><option value="BOUGHT_IN">Bought-in item</option></select></div>
+      <div style="flex:2;min-width:180px"><label for="a-desc">Description</label><input type="text" id="a-desc"></div>
+      <div><label for="a-mark">Mark</label><input type="text" id="a-mark" style="width:90px"></div>
+      <div><label for="a-profile">Profile</label><input type="text" id="a-profile" style="width:110px"></div>
+      <div><label for="a-grade">Grade</label><input type="text" id="a-grade" style="width:90px"></div>
+      <div><label for="a-qty">Qty</label><input type="number" min="0" id="a-qty" style="width:70px"></div>
+      <div><label for="a-len">Length mm</label><input type="number" min="0" id="a-len" style="width:90px"></div>
+      <div><label for="a-kgm">kg/m</label><input type="number" min="0" step="0.1" id="a-kgm" style="width:80px"></div>
+      <div><label for="a-kg">kg each</label><input type="number" min="0" step="0.01" id="a-kg" style="width:80px"></div>
+      <button class="btn" type="submit">Add line</button>
+    </form><div id="adderr" class="err" role="alert"></div>`}
+  </div>`;
+  $("#bomback").addEventListener("click", () => render());
+  const fi = $("#bomfilter");
+  fi.addEventListener("input", () => { b.filter = fi.value; const pos = fi.selectionStart; renderBom(); const n = $("#bomfilter"); n.focus(); n.setSelectionRange(pos, pos); });
+  if (fixed) return;
+  $("#main").querySelectorAll(".bom input").forEach(inp => inp.addEventListener("change", () => {
+    const r = b.rows.find(x => x._id === inp.dataset.id), k = inp.dataset.k;
+    (b.pending[r._id] ||= {})[k] = inp.value;
+    const same = String(r[k] ?? "") === inp.value;
+    if (same) { delete b.pending[r._id][k]; if (!Object.keys(b.pending[r._id]).length) delete b.pending[r._id]; }
+    inp.parentElement.classList.toggle("chg", !same || (r._changed||[]).includes(k));
+    const np = Object.keys(b.pending).length, sv = $("#bomsave");   // no re-render: keep focus while tabbing
+    sv.disabled = !np; sv.textContent = np ? `Save ${np} line change${np === 1 ? "" : "s"} and re-price` : "Save changes";
+  }));
+  const send = async (req, okmsg) => {
+    $("#bomerr").textContent = "";
+    try { current = await post(`/api/quotes/${q.number}/bom`, {operator: operator() || q.operator, ...req});
+      bomState = {...(await api(`/api/quotes/${q.number}/bom`)), filter: b.filter, pending: {}};
+      renderBom(); loadList(); say(`${okmsg} Price now ${money(current.result.total, current.result.currency)}.`); return true; }
+    catch (err) { $("#bomerr").textContent = err.message; return false; }
+  };
+  $("#bomsave").addEventListener("click", () => send({set: b.pending}, "Saved."));
+  $("#main").querySelector(".bom").addEventListener("click", e => {
+    const t = e.target;
+    if (t.dataset.del) send({remove: [t.dataset.del]}, "Line removed.");
+    if (t.dataset.restore) send({restore: [t.dataset.restore]}, "Line restored.");
+    if (t.dataset.undo) send({reset: [t.dataset.undo]}, "Changes undone.");
+  });
+  $("#bomreset").addEventListener("click", () => { if (confirm("Undo every adjustment to this bill of materials?")) send({reset_all: true}, "All adjustments undone."); });
+  $("#addline").addEventListener("submit", async e => {
+    e.preventDefault();
+    const add = {kind: $("#a-kind").value, description: $("#a-desc").value, mark: $("#a-mark").value, profile: $("#a-profile").value,
+      grade: $("#a-grade").value, qty_total: $("#a-qty").value, length_mm: $("#a-len").value, kg_per_m: $("#a-kgm").value, kg_each: $("#a-kg").value};
+    $("#bomerr").textContent = "";
+    if (!(await send({add}, "Line added."))) { $("#adderr").textContent = $("#bomerr").textContent; $("#bomerr").textContent = ""; }
+  });
+}
+
+async function upload(files) {
+  $("#uperr").textContent = "";
+  const errs = [];
+  for (const f of files) {
+    const ext = "." + f.name.split(".").pop().toLowerCase();
+    if (config.disabled[ext]) { errs.push(`${f.name}: ${config.disabled[ext]}`); continue; }
+    if (!config.accept.includes(ext) && ext !== ".nc") { errs.push(`${f.name} is not a PDF, DXF, DWG, NC1, IFC or zip.`); continue; }
+    say(`Loading ${f.name}…`);
+    try { current = await api(`/api/quotes/${current.number}/files?name=${encodeURIComponent(f.name)}`, {method:"POST", body:f}); }
+    catch (err) { errs.push(err.message); }
+  }
+  current.editing = current.status === "READY";
+  render(); loadList();
+  if (errs.length) { $("#uperr").innerHTML = errs.map(esc).join("<br>"); say(errs.join(" ")); }
+  else say(`${files.length} file${files.length === 1 ? "" : "s"} loaded.`);
+}
+
+(async () => {
+  if (!(await AUTH.start())) return;
+  SY2.header();
+  await SY2.load().catch(() => null);
+  config = await api("/api/config");
+  brand = await api("/api/branding");
+  fx = await api("/api/currencies");
+  await loadList();
+  SY2.quotesPage();
+})();
+</script>
+</body>
+</html>

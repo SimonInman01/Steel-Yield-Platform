@@ -1,0 +1,304 @@
+{
+  "exchange_view": "LogicSteel Fabrication Manufacturing View v0.1",
+  "ifc_schema": "IFC2X3",
+  "source_status": "DRAWING_DERIVED_DRAFT",
+  "coordinate_system": "Local fabrication coordinates in millimetres",
+  "generated_utc": "2026-12-11T12:24:00+00:00",
+  "assemblies": [
+    {
+      "assembly_mark": "UNKNOWN",
+      "quantity": null,
+      "overall_length_mm": null,
+      "total_mass_kg": 81.1,
+      "total_mass_kg_computed": 81.0828,
+      "finish": null,
+      "release_state": "BLOCKED_RFI",
+      "parts": [
+        {
+          "part_mark": "RB7/2",
+          "assembly_mark": "UNKNOWN",
+          "parent_mark": null,
+          "mark_kind": null,
+          "part_type": "MAIN_MEMBER",
+          "ifc_class": "IfcMember",
+          "profile": {
+            "designation": "UB200*22",
+            "raw_text": "UB200*22",
+            "catalogue_id": "AS/NZS3679.1:UB200*22",
+            "family": "UB",
+            "ifc_profile_class": "IfcIShapeProfileDef",
+            "dstv_code": "I",
+            "resolved": true,
+            "depth_mm": 202.0,
+            "width_mm": 133.0,
+            "web_thickness_mm": 5.0,
+            "flange_thickness_mm": 7.0,
+            "fillet_radius_mm": 8.9,
+            "thickness_mm": null,
+            "mass_per_m": 22.3,
+            "block_reason": null,
+            "evidence": {
+              "source_object_ids": [
+                "text_0001",
+                "text_0002",
+                "text_0003",
+                "text_0005",
+                "text_0004",
+                "text_0007"
+              ],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "pos=RB7/2 | profile=UB200*22 | material=300PLUS | qty=1 | length=3636 | weight=81.10",
+              "confidence": 1.0,
+              "note": null,
+              "ink": null
+            }
+          },
+          "material": {
+            "grade": "300PLUS",
+            "raw_text": "300PLUS",
+            "standard": "AS/NZS 3679.1",
+            "density_kg_m3": 7850.0,
+            "resolved": true,
+            "evidence": {
+              "source_object_ids": [
+                "text_0001",
+                "text_0002",
+                "text_0003",
+                "text_0005",
+                "text_0004",
+                "text_0007"
+              ],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "pos=RB7/2 | profile=UB200*22 | material=300PLUS | qty=1 | length=3636 | weight=81.10",
+              "confidence": 1.0,
+              "note": null,
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 1,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 3636.0,
+          "width_mm": 133.0,
+          "height_mm": 202.0,
+          "thickness_mm": null,
+          "mass_kg": 81.1,
+          "mass_kg_computed": 81.0828,
+          "placement_xyz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "placement_status": "VALIDATED",
+          "instance_placements": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ]
+          ],
+          "instance_labels": [
+            "RB7/2"
+          ],
+          "instance_notes": [
+            ""
+          ],
+          "instance_axes": [],
+          "local_datum_convention": "MEMBER_LOCAL_END1_ORIGIN_X_ALONG_AXIS",
+          "profile_rotation_deg": 0.0,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [
+              {
+                "feature_id": "H001",
+                "kind": "ROUND",
+                "diameter_mm": 22.0,
+                "slot_length_mm": null,
+                "slot_axis": null,
+                "x_mm": null,
+                "y_mm": null,
+                "face": "v",
+                "datum": null,
+                "coordinate_status": "UNPLACED",
+                "evidence_cx": null,
+                "validation_status": "REVIEW_REQUIRED",
+                "block_reason": "NO_DIMENSION_UNDER_THE_HOLE",
+                "evidence": {
+                  "source_object_ids": [],
+                  "page": 1,
+                  "extraction_method": "NATIVE_TEXT",
+                  "raw_value": "D22 by callout; station ? (NO_DIMENSION_UNDER_THE_HOLE); 141.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+                  "confidence": 0.5,
+                  "note": null,
+                  "ink": null
+                }
+              },
+              {
+                "feature_id": "H002",
+                "kind": "ROUND",
+                "diameter_mm": 22.0,
+                "slot_length_mm": null,
+                "slot_axis": null,
+                "x_mm": null,
+                "y_mm": null,
+                "face": "v",
+                "datum": null,
+                "coordinate_status": "UNPLACED",
+                "evidence_cx": null,
+                "validation_status": "REVIEW_REQUIRED",
+                "block_reason": "NO_DIMENSION_UNDER_THE_HOLE",
+                "evidence": {
+                  "source_object_ids": [],
+                  "page": 1,
+                  "extraction_method": "NATIVE_TEXT",
+                  "raw_value": "D22 by callout; station ? (NO_DIMENSION_UNDER_THE_HOLE); 141.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+                  "confidence": 0.5,
+                  "note": null,
+                  "ink": null
+                }
+              },
+              {
+                "feature_id": "H003",
+                "kind": "ROUND",
+                "diameter_mm": 22.0,
+                "slot_length_mm": null,
+                "slot_axis": null,
+                "x_mm": null,
+                "y_mm": null,
+                "face": "v",
+                "datum": null,
+                "coordinate_status": "UNPLACED",
+                "evidence_cx": null,
+                "validation_status": "REVIEW_REQUIRED",
+                "block_reason": "NO_DIMENSION_UNDER_THE_HOLE",
+                "evidence": {
+                  "source_object_ids": [],
+                  "page": 1,
+                  "extraction_method": "NATIVE_TEXT",
+                  "raw_value": "D22 by callout; station ? (NO_DIMENSION_UNDER_THE_HOLE); 61.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+                  "confidence": 0.5,
+                  "note": null,
+                  "ink": null
+                }
+              },
+              {
+                "feature_id": "H004",
+                "kind": "ROUND",
+                "diameter_mm": 22.0,
+                "slot_length_mm": null,
+                "slot_axis": null,
+                "x_mm": null,
+                "y_mm": null,
+                "face": "v",
+                "datum": null,
+                "coordinate_status": "UNPLACED",
+                "evidence_cx": null,
+                "validation_status": "REVIEW_REQUIRED",
+                "block_reason": "NO_DIMENSION_UNDER_THE_HOLE",
+                "evidence": {
+                  "source_object_ids": [],
+                  "page": 1,
+                  "extraction_method": "NATIVE_TEXT",
+                  "raw_value": "D22 by callout; station ? (NO_DIMENSION_UNDER_THE_HOLE); 61.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+                  "confidence": 0.5,
+                  "note": null,
+                  "ink": null
+                }
+              }
+            ],
+            "contours": [],
+            "end_cuts": [
+              {
+                "end": "START",
+                "normal": [
+                  -0.996195,
+                  0.087154,
+                  0.0
+                ],
+                "x_at_centre": 9.0,
+                "angle_deg": 5.09,
+                "source": "DRAWING",
+                "evidence": {
+                  "source_object_ids": [],
+                  "page": 1,
+                  "extraction_method": "NATIVE_VECTOR",
+                  "raw_value": "START end leans 5.09 deg over the 202 mm depth; offset 18 printed",
+                  "confidence": 1.0,
+                  "note": null,
+                  "ink": null
+                }
+              },
+              {
+                "end": "FINISH",
+                "normal": [
+                  0.996194,
+                  -0.087163,
+                  0.0
+                ],
+                "x_at_centre": 3627.0,
+                "angle_deg": 5.09,
+                "source": "DRAWING",
+                "evidence": {
+                  "source_object_ids": [],
+                  "page": 1,
+                  "extraction_method": "NATIVE_VECTOR",
+                  "raw_value": "FINISH end leans 5.09 deg over the 202 mm depth; offset 18 printed",
+                  "confidence": 1.0,
+                  "note": null,
+                  "ink": null
+                }
+              }
+            ],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 2,
+            "scribes": 0,
+            "weld_instruction": null,
+            "validation_status": "REVIEW_REQUIRED"
+          },
+          "geometry_status": "CANDIDATE_FEATURES",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_REVISION_UNKNOWN (UB-UC-PFC - DRIOUN p15.pdf): no revision identified in the title block.",
+            "DRAWING_STATUS_UNKNOWN (UB-UC-PFC - DRIOUN p15.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "HOLE_UNVALIDATED:H001:NO_DIMENSION_UNDER_THE_HOLE",
+            "HOLE_UNVALIDATED:H002:NO_DIMENSION_UNDER_THE_HOLE",
+            "HOLE_UNVALIDATED:H003:NO_DIMENSION_UNDER_THE_HOLE",
+            "HOLE_UNVALIDATED:H004:NO_DIMENSION_UNDER_THE_HOLE",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": "V-807",
+          "evidence": {
+            "source_object_ids": [
+              "text_0001",
+              "text_0002",
+              "text_0003",
+              "text_0005",
+              "text_0004",
+              "text_0007"
+            ],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "pos=RB7/2 | profile=UB200*22 | material=300PLUS | qty=1 | length=3636 | weight=81.10",
+            "confidence": 1.0,
+            "note": null,
+            "ink": null
+          },
+          "validation_messages": []
+        }
+      ]
+    }
+  ]
+}

@@ -236,3 +236,69 @@ def test_the_corpus_notches_are_all_sane():
                 assert 0 < n["depth_mm"] < limit, (f.stem, n)
                 assert n["length_mm"] > 0, (f.stem, n)
                 assert n["start_mm"] >= -1.0, (f.stem, n)
+
+
+# -- a bite out of an edge that is not square to the part -----------------
+
+#: Plate 1304 on SC34 Człon I, exactly as the sheet draws it: a tapered
+#: gusset 399.18 long rising to an apex, with a half round relief cut into
+#: the middle of its sloping bottom edge. The arc arrives as a polyline,
+#: which is how a CAD export writes one.
+SC34_1304 = [(0.0, 0.0), (189.59, 11.80), (190.73, 17.10), (194.40, 21.00),
+             (199.59, 22.45), (204.78, 21.00), (208.44, 17.10),
+             (209.59, 11.80), (399.18, 0.0), (399.18, 10.0),
+             (199.59, 99.99), (0.0, 10.0)]
+SC34_L, SC34_W = 399.18, 100.0
+
+
+def test_a_tapered_edge_is_not_a_notch_in_itself():
+    """The whole length of an edge is not a bite taken out of that edge.
+
+    A tapered plate touches y=0 only at its two corners, so the search for
+    vertices sitting *on* an edge found exactly those two and called
+    everything between them one excursion. 1304 came back as a single notch
+    399.18 mm long on a part 399.18 mm long - a bite with no material either
+    side of it anywhere, which is the one thing a notch must have.
+    """
+    got = notches_from_outline(SC34_1304, SC34_L, SC34_W)
+    assert not any(n["length_mm"] > 0.9 * SC34_L for n in got), got
+
+
+def test_a_half_round_cut_into_a_sloping_edge_is_read():
+    """The relief is the only thing cut into this plate, and it is central.
+
+    Twenty millimetres across and ten deep: an R10 half round, at 189.59 on a
+    399.18 plate, which puts its centre on the part's centre line.
+    """
+    got = notches_from_outline(SC34_1304, SC34_L, SC34_W)
+    assert len(got) == 1, got
+    n = got[0]
+    assert n["edge"] == "BOTTOM"
+    assert n["start_mm"] == 189.59
+    assert n["length_mm"] == 20.0
+    assert abs(n["depth_mm"] - 10.65) < 0.01
+    assert n["radius_mm"] == 10.0
+    assert abs((n["start_mm"] + n["length_mm"] / 2) - SC34_L / 2) < 0.1
+
+
+def test_one_arc_is_reported_once():
+    """An arc's shoulders are another pair of feet at equal depth.
+
+    Each inner pair is a real excursion, so the half round was read three
+    times over - 20.00 wide and 10.65 deep, then 17.71 and 5.35 inside it.
+    The outer reading is the cut; the rest measure the same steel from
+    further down it.
+    """
+    got = notches_from_outline(SC34_1304, SC34_L, SC34_W)
+    spans = [(n["start_mm"], n["start_mm"] + n["length_mm"]) for n in got]
+    for i, (a0, a1) in enumerate(spans):
+        for j, (b0, b1) in enumerate(spans):
+            assert i == j or not (a0 <= b0 and a1 >= b1), spans
+
+
+def test_a_square_notch_keeps_no_radius():
+    """A radius is said only where the outline curves through it."""
+    pts = [(0.0, 0.0), (300.0, 0.0), (300.0, 100.0), (200.0, 100.0),
+           (200.0, 70.0), (100.0, 70.0), (100.0, 100.0), (0.0, 100.0)]
+    got = notches_from_outline(pts, 300.0, 100.0)
+    assert len(got) == 1 and got[0]["radius_mm"] is None

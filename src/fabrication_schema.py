@@ -170,7 +170,15 @@ class Hole(BaseModel):
     feature_id: str
     kind: Literal["ROUND", "SLOT", "COUNTERSUNK", "UNKNOWN"] = "ROUND"
     diameter_mm: float | None = None
+    # A slot's travel: centre to centre of its two end arcs, so the overall
+    # length is diameter_mm + slot_length_mm. One meaning everywhere - the
+    # reader that stored the overall length here and the writer that took it as
+    # travel made a 22 x 52 slot 74 mm long.
     slot_length_mm: float | None = None
+    # Which way a slot runs in the part's own frame: "LENGTH" along the part,
+    # "WIDTH" across it. A slot is cut oversize in one direction so the steel
+    # can move that way on site, so the direction cannot be left to a default.
+    slot_axis: str | None = None
     # Plate/member local coordinates. None == not proven.
     x_mm: float | None = None
     y_mm: float | None = None
@@ -337,6 +345,41 @@ class Notch(BaseModel):
     evidence: SourceEvidence = Field(default_factory=SourceEvidence)
 
 
+class Bend(BaseModel):
+    """A fold: the plate stops lying in one plane and carries on at an angle.
+
+    Not a cut. Nothing is removed - the blank is the full developed length
+    and the forming happens after it leaves the cutting machine, which is why
+    a bent plate that reaches a machine described as flat is cut to the right
+    size and folded nowhere.
+
+    ``at_mm`` is measured along the plate from its start, to the fold.
+    ``angle_deg`` is how far the material turns through there, so a flat
+    plate has no bend at all rather than one of zero degrees.
+
+    ``developed_mm`` is the length before forming - the legs added up - and
+    it is the figure a blank is cut to. The schedule states it, and this is
+    read independently so the two can be compared.
+    """
+
+    bend_id: str
+    at_mm: float
+    angle_deg: float
+    #: Which way the material turns, where the drawing shows it.
+    direction: Literal["UP", "DOWN", "UNKNOWN"] = "UNKNOWN"
+    #: Which of the plate's two sides the developed length runs along, so
+    #: the fold line can be placed. A bend measured along the wrong side is
+    #: drawn square to where it belongs.
+    along: Literal["LENGTH", "WIDTH", "UNKNOWN"] = "UNKNOWN"
+    #: The legs either side, in order along the plate.
+    leg_mm: list[float] = Field(default_factory=list)
+    inside_radius_mm: float | None = None
+    developed_mm: float | None = None
+    face: str | None = None
+    source: str = "DRAWING"
+    evidence: SourceEvidence = Field(default_factory=SourceEvidence)
+
+
 def corner_cut_id(part_mark: str, cut: CornerCut, n: int) -> str:
     """A stable handle for one clip on one part.
 
@@ -360,8 +403,10 @@ class ManufacturingFeatures(BaseModel):
     cope_features: list[Cope] = Field(default_factory=list)
     corner_cuts: list[CornerCut] = Field(default_factory=list)
     notch_features: list[Notch] = Field(default_factory=list)
+    bend_features: list[Bend] = Field(default_factory=list)
     copes: int = 0
     notches: int = 0
+    bends: int = 0
     mitres: int = 0
     scribes: int = 0
     weld_instruction: str | None = None
@@ -506,21 +551,90 @@ class Assembly(BaseModel):
 
     @property
     def main_part(self) -> Part | None:
+        """The piece the rest of the assembly is fitted to.
+
+        Asked in order of how directly the sheet says it:
+
+        1. a row typed ``MAIN_MEMBER`` - the schedule said so outright
+        2. the row carrying the assembly's own mark
+        3. the row the assembly's length is built on
+        4. the longest row
+
+        Three and four are the same fact seen with and without the envelope
+        to check it against: **a fitting cannot be longer than the thing it
+        is fitted to.** A cleat, a cap, a gusset or a base plate spans part
+        of the assembly; the main piece spans all of it, less whatever sits
+        on its ends. So the longest row is the only one that *can* be the
+        main piece, and where the overall length is printed the residue says
+        whether that reading holds.
+
+        Falling through to whichever row the schedule happened to list first
+        made a 110 mm plate the main part of SP8, a 295 mm assembly, and the
+        length reconciliation was then asked to explain 185 mm of nothing.
+        It did it again on every KOLOM column in VS21-0097: a 500 mm base
+        plate was called the main piece of an 11,690 mm column, and with the
+        datum on the wrong part not one fitting could be placed.
+
+        Ties are not broken by length, because there is nothing to break
+        them with - two rows of equal length are equally able to span the
+        assembly. A member is preferred to a plate there, and only then does
+        the schedule's own order decide.
+        """
         for p in self.parts:
             if p.part_type == "MAIN_MEMBER":
                 return p
         # An assembly can be built from plates alone, and a plate is typed as a
         # plate whatever else it is - so none of its rows is a MAIN_MEMBER. The
-        # part carrying the assembly's own mark is still its main part. Falling
-        # through to whichever row the schedule happened to list first made a
-        # 110 mm plate the main part of SP8, a 295 mm assembly, and the length
-        # reconciliation was then asked to explain 185 mm of nothing.
+        # part carrying the assembly's own mark is still its main part.
         mark = (self.assembly_mark or "").strip().upper()
         if mark:
             for p in self.parts:
                 if (p.part_mark or "").strip().upper() == mark:
                     return p
-        return self.parts[0] if self.parts else None
+        return self._longest_part() or (self.parts[0] if self.parts else None)
+
+    #: How far a part may overrun the printed envelope and still be read as
+    #: the piece inside it. The sheets print to the millimetre and the
+    #: envelope carries its own rounding, so this is the printing, not a
+    #: tolerance on the steel.
+    _ENVELOPE_SLACK_MM = 2.0
+
+    def _longest_part(self) -> Part | None:
+        """The longest row, where one row is longer than all the others.
+
+        Rows with no length say nothing and are passed over - a part the
+        reader could not measure is not evidence about the envelope. Where
+        the overall length is printed, a row longer than the envelope cannot
+        be the piece inside it and is passed over too: that is a misread
+        length, and letting it win would move the datum onto the misread.
+        """
+        envelope = self.overall_length_mm
+        best: Part | None = None
+        best_len = -1.0
+        tied = False
+        for p in self.parts:
+            length = p.manufacturing_length_mm
+            if length is None:
+                continue
+            length = float(length)
+            if envelope is not None and length > float(envelope) + self._ENVELOPE_SLACK_MM:
+                continue
+            if length > best_len:
+                best, best_len, tied = p, length, False
+            elif length == best_len:
+                tied = True
+        if best is None or best_len <= 0.0:
+            return None
+        if not tied:
+            return best
+        # Equal longest rows: nothing in the lengths decides, so prefer a
+        # member over a plate and leave the rest to the schedule's order.
+        for p in self.parts:
+            if (p.manufacturing_length_mm is not None
+                    and float(p.manufacturing_length_mm) == best_len
+                    and p.part_type in ("MAIN_MEMBER", "SECONDARY_MEMBER")):
+                return p
+        return best
 
 
 class DrawingSheet(BaseModel):

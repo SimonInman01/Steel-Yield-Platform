@@ -21,7 +21,8 @@ from .fabrication_schema import (Contour, EndCut, Hole, ReleaseState,
                                  Resolution, SourceEvidence)
 from .tekla_source import adopt_placements, adopt_welds, audit_placements, load_assembly
 from .weld_rules import generate_welds
-from .weld_symbols import apply_to_welds, dedupe, extract_symbols
+from .weld_symbols import (apply_to_welds, dedupe, extract_symbols,
+                           fillet_sizes)
 from .ifc_fmv_writer import FmvWriter
 from .intake import intake
 from .decisions import DecisionStore
@@ -48,17 +49,25 @@ from .validation import (
 )
 
 
-_WELD_LEG_RE = re.compile(r"a\s*=\s*(\d+(?:[.,]\d+)?)", re.IGNORECASE)
+_WELD_SIZE_RE = re.compile(r"([az])\s*=\s*(\d+(?:[.,]\d+)?)", re.IGNORECASE)
 
 
+def _weld_size_from_notes(notes):
+    """The sheet's default fillet size, and which dimension it is.
 
-def _weld_leg_from_notes(notes) -> float | None:
-    """Default fillet size from the general note, e.g. 'Lassen a=4, tenzij ...'."""
+    "Lassen a=4, tenzij anders vermeld, volgens NEN-EN-ISO 2553" states a 4 mm
+    *throat*. Reading that number as a leg - which is what this did - recorded
+    a 2.83 mm throat and specified every weld about thirty per cent under on
+    the dimension that carries the load.
+
+    Returns ``(kind, value)`` so the letter the sheet used travels with the
+    number instead of being discarded at the first step.
+    """
     for note in notes or []:
-        m = _WELD_LEG_RE.search(note)
+        m = _WELD_SIZE_RE.search(note)
         if m:
             try:
-                return float(m.group(1).replace(",", "."))
+                return m.group(1).lower(), float(m.group(2).replace(",", "."))
             except ValueError:
                 return None
     return None
@@ -142,9 +151,41 @@ def convert(pdf: Path, out_dir: Path, schema: str = "IFC2X3", page: int = 0,
     # force *before* the sheet is read, because not recognising it is what
     # stopped the sheet being read.
     store = DecisionStore.load(decisions)
-    project, diag = run(pdf, schema=schema, page=page,
-                        notation_profile=notation,
-                        notation_words=store.notation_words(pdf.stem))
+    from .mech_sheet import build as build_mech, is_mech_sheet
+
+    mech = notation is None and is_mech_sheet(pdf)
+    us_handled = False
+    if mech:
+        # Weldment sheets have their own reader; their welds are read from the
+        # ISO callouts, not generated from part contact, so the weld stage
+        # below is skipped for them and says why.
+        project, diag = build_mech(pdf)
+        skip_welds = True
+    else:
+        if notation is None and page == 0:
+            try:
+                import pymupdf as _pm
+                from . import us_beam_sheet as _ubs, us_column_sheet as _ucs
+                _pg = _pm.open(str(pdf))[0]
+                _bom = _ubs.bill_of_material(_pg)
+                _rows = _bom.get("rows") or []
+                if _bom.get("found") and _rows and any(
+                    re.match(r"^W\d+X\d+", (r.get("description") or "").replace(" ", "").upper())
+                    for r in _rows
+                ):
+                    _plates = [r for r in _rows if r.get("mark") and _ucs.plate_size(
+                        r.get("description") or "", r.get("length") or "")]
+                    _mod = _ucs if _plates else _ubs
+                    project, _rep, _sh = _mod.bundle(pdf)
+                    diag = {"us_sheet": _rep, "us_kind": "ASSEMBLY" if _plates else "MEMBER"}
+                    skip_welds = True
+                    us_handled = True
+            except Exception:
+                us_handled = False
+        if not us_handled:
+            project, diag = run(pdf, schema=schema, page=page,
+                                notation_profile=notation,
+                                notation_words=store.notation_words(pdf.stem))
 
     _prov, _doc = intake(pdf, page_index=page)
     idx_for_symbols = extract(_doc[page])
@@ -1055,18 +1096,31 @@ def convert(pdf: Path, out_dir: Path, schema: str = "IFC2X3", page: int = 0,
             "note": "no weld was generated or written; this is not a finding "
                     "that the assembly has none",
         }
+        if mech:
+            diag.pop("welds_skipped")
+            diag["weld_rules"] = {
+                a.assembly_mark: {"welds": len(a.welds), "source": "ISO 2553 callouts",
+                                  "total_length_mm": diag.get("weld_length_mm")}
+                for s in project.sheets for a in s.assemblies}
     for sheet in (() if skip_welds else project.sheets):
         for asm in sheet.assemblies:
-            leg = _weld_leg_from_notes(sheet.general_notes) or 4.0
-            info = generate_welds(asm, leg)
+            kind, size = _weld_size_from_notes(sheet.general_notes) or ("a", 4.0)
+            info = generate_welds(asm, size, kind)
             # The note gives the default; a weld symbol overrides it per joint.
-            symbols = dedupe(extract_symbols(idx_for_symbols, drawings_for_symbols))
+            # The sheet's own letter is the default for a bare numeral beside
+            # a symbol, so one drawing cannot be read in two conventions.
+            symbols = dedupe(extract_symbols(idx_for_symbols,
+                                             drawings_for_symbols, kind))
             info["symbols"] = apply_to_welds(
                 asm, symbols, idx_for_symbols, None, None,
                 member_band=_member_page_extent(idx_for_symbols, asm),
                 elevation_scale=_elevation_scale(diag),
             )
-            info["default_leg_from_note_mm"] = leg
+            # Both, and which the sheet actually stated. Recording only one
+            # number is how the two got confused in the first place.
+            info["default_size_from_note"] = {"kind": kind, "value": size}
+            info["default_throat_a_mm"], info["default_leg_z_mm"] = \
+                fillet_sizes(kind, size)
             diag.setdefault("weld_rules", {})[asm.assembly_mark] = info
 
     # Decisions a reviewer already made, applied before release is graded so a
@@ -1110,6 +1164,9 @@ def convert(pdf: Path, out_dir: Path, schema: str = "IFC2X3", page: int = 0,
     editor_path = write_feature_evidence(project, ifc_path)
     evidence_path = write_evidence_json(project, diag, out_dir / f"{stem}_Evidence_and_Validation.json")
     register_path = write_nc_register(project, out_dir / f"{stem}_NC_Release_Register.csv")
+    from . import bill_of_work
+    bow_rows = bill_of_work.rows_for(project, diag, drawing=stem)
+    bow_path = bill_of_work.write(bow_rows, out_dir / f"{stem}_Bill_of_Work.csv")
 
     prov, doc = intake(pdf, page_index=page)
     idx = extract(doc[page])
@@ -1130,6 +1187,7 @@ def convert(pdf: Path, out_dir: Path, schema: str = "IFC2X3", page: int = 0,
         "Evidence JSON": evidence_path.name,
         **({"Evidence overlay": overlay_path.name} if overlay_path else {}),
         "NC release register": register_path.name,
+        "Bill of work": bow_path.name,
     }
     report_path = write_report(project, diag, ifc_check, outputs, out_dir / f"{stem}_Validation_Report.md")
     outputs["Validation report"] = report_path.name
@@ -1230,6 +1288,19 @@ def _batch_job(task: tuple) -> dict:
         return row
 
 
+def _price(args, bill: Path) -> None:
+    """Price a written bill of work when a rates table was given."""
+    if not getattr(args, "rates", None):
+        return
+    from . import bill_of_work, pricing
+    rates = pricing.load(args.rates)
+    stem = bill.stem.replace("_Bill_of_Work", "").replace("bill_of_work", "job")
+    p1, p2, total = pricing.write(bill_of_work.read(bill), rates, bill.parent, stem)
+    print(f"Price           : {total['cost']:,.2f} {rates.get('currency', '')}"
+          + (f"  - {total['unpriced_lines']} line(s) UNPRICED, total incomplete"
+             if total["unpriced_lines"] else "") + f"  ({p2.name})")
+
+
 def run_batch(args) -> int:
     """Convert every PDF in a folder and report one line each."""
     used = [flag for dest, flag in PER_DRAWING_FLAGS.items() if getattr(args, dest, None)]
@@ -1238,8 +1309,13 @@ def run_batch(args) -> int:
               "a folder: " + ", ".join(sorted(used)), file=sys.stderr)
         return 2
 
-    pdfs = sorted(p for p in args.pdf.iterdir()
-                  if p.is_file() and p.suffix.lower() == ".pdf")
+    from .pdf_pages import split
+    pdfs = []
+    for p in sorted(q for q in args.pdf.iterdir()
+                    if q.is_file() and q.suffix.lower() == ".pdf"):
+        # A combined PDF is read sheet by sheet, each as its own drawing.
+        pdfs += split(p, args.out / "_pages") if args.page is None else [p]
+    args.page = args.page or 0
     if not pdfs:
         print(f"error: no PDFs in {args.pdf}", file=sys.stderr)
         return 2
@@ -1299,6 +1375,16 @@ def run_batch(args) -> int:
         for r in rows:
             writer.writerow(r)
 
+    # One bill of work for the job: every drawing's rows, then the totals.
+    from . import bill_of_work
+    bow = []
+    for r in ok:
+        sheet_bow = args.out / r["drawing"] / f"{r['drawing']}_Bill_of_Work.csv"
+        if sheet_bow.is_file():
+            bow.extend(bill_of_work.read(sheet_bow))
+    bow_path = bill_of_work.write(bow, args.out / "bill_of_work.csv")
+    bow_sum = bill_of_work.write_summary(bow, args.out / "bill_of_work_summary.csv")
+
     print("")
     print(f"Drawings        : {len(rows)}  ({len(ok)} converted, {len(failed)} failed)")
     print(f"Parts           : {sum(r['parts'] for r in ok)}  "
@@ -1317,6 +1403,8 @@ def run_batch(args) -> int:
     print(f"Elapsed         : {elapsed:.1f} s on {jobs} {unit} "
           f"({elapsed / len(rows):.2f} s per drawing)")
     print(f"Summary         : {summary_path}")
+    print(f"Bill of work    : {bow_path}  (totals: {bow_sum.name})")
+    _price(args, bow_path)
     return 1 if failed else 0
 
 
@@ -1340,6 +1428,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Convert a fabrication PDF into an IFC Fabrication Manufacturing View draft.")
     ap.add_argument("pdf", type=Path,
                     help="A drawing, or a folder of drawings to convert as a batch.")
+    ap.add_argument("--rates", type=Path, default=None,
+                    help="A rates table (see rates/example_rates.yaml). With it, the "
+                         "bill of work is priced: *_Priced.csv and *_Price_Summary.csv.")
     ap.add_argument("--out", type=Path, default=Path("out"),
                     help="Output folder. In batch mode each drawing gets a "
                          "sub-folder named after it, beside a batch_summary.csv.")
@@ -1359,7 +1450,9 @@ def main(argv: list[str] | None = None) -> int:
                     help="Batch only: worker processes. 1 (the default) keeps "
                          "one process, 0 uses every core.")
     ap.add_argument("--schema", default="IFC2X3", choices=["IFC2X3", "IFC4"])
-    ap.add_argument("--page", type=int, default=0)
+    ap.add_argument("--page", type=int, default=None,
+                    help="read only this page (0-based) of a combined PDF; "
+                         "default: every page, each as its own sheet")
     ap.add_argument("--author", default=None)
     ap.add_argument(
         "--member-is-drilled",
@@ -1611,12 +1704,42 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = ap.parse_args(argv)
 
+    from .model_convert import convert_model, kind_of, print_summary
+    if args.pdf.is_file() and args.pdf.suffix.lower() in (".dxf", ".dwg"):
+        from .dxf_reader import DxfError, classify, render_pdf
+        try:
+            if classify(args.pdf) == "DRAWING":
+                # A drawing sheet: put on a PDF page, text as text, and read as a drawing.
+                sheet = render_pdf(args.pdf, args.out / args.pdf.stem / f"{args.pdf.stem}.pdf")
+                print(f"DXF/DWG sheet drawn to {sheet}")
+                args.pdf = sheet
+        except DxfError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+    if kind_of(args.pdf):
+        # NC1 files or an IFC model, not a drawing: same outputs, its own reader.
+        result = convert_model(args.pdf, args.out / args.pdf.stem, schema=args.schema,
+                               author=args.author, reviewer=args.reviewer)
+        print_summary(result)
+        _price(args, Path(result["outputs"]["Bill of work"]))
+        return 0
+
     if args.pdf.is_dir():
         return run_batch(args)
 
     if not args.pdf.is_file():
         print(f"error: not a file or folder: {args.pdf}", file=sys.stderr)
         return 2
+
+    if args.page is None and args.pdf.suffix.lower() == ".pdf":
+        from .pdf_pages import page_count, split
+        if page_count(args.pdf) > 1:
+            sheets = args.out / args.pdf.stem / "_sheets"
+            split(args.pdf, sheets)
+            print(f"{args.pdf.name}: {page_count(args.pdf)} sheets, each read as its own drawing")
+            args.pdf, args.out = sheets, args.out / args.pdf.stem
+            return run_batch(args)
+    args.page = args.page or 0
 
     # Keyword arguments throughout: this call had drifted out of step with the
     # signature as options were added, and a float landed where a list belonged.
@@ -1672,9 +1795,15 @@ def main(argv: list[str] | None = None) -> int:
     wr = result["diag"].get("weld_rules")
     if wr:
         for mark, r in wr.items():
-            rules = ", ".join(f"{k}:{v}" for k, v in sorted(r["by_rule"].items()))
-            print(f"Welds (rules)   : {mark} -> {r['welds']} welds, "
-                  f"{r['total_length_mm']:.0f} mm at leg {r['leg_mm']:g} ({rules})")
+            if not isinstance(r, dict):
+                continue
+            by_rule = r.get("by_rule") or {}
+            rules = ", ".join(f"{k}:{v}" for k, v in sorted(by_rule.items())) or r.get("source", "")
+            leg = r.get("leg_mm")
+            leg_str = f" at leg {leg:g}" if isinstance(leg, (int, float)) else ""
+            tot_len = float(r.get("total_length_mm") or 0.0)
+            print(f"Welds (rules)   : {mark} -> {r.get('welds', 0)} welds, "
+                  f"{tot_len:.0f} mm{leg_str} ({rules})")
     audit = result["diag"].get("nc1_audit")
     if audit:
         print(f"NC1 audit       : {audit['summary']['parts_audited']} parts, "
@@ -1689,6 +1818,7 @@ def main(argv: list[str] | None = None) -> int:
     print("")
     for name, path in result["outputs"].items():
         print(f"  {name:<22} {path}")
+    _price(args, Path(result["outputs"]["Bill of work"]))
     return 0
 
 

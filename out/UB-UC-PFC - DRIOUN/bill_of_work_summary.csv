@@ -1,0 +1,12 @@
+﻿group;key;value;unit;note
+steel;total;0.0;t;
+steel;pieces;0;count;
+work;paint_area;0;m2;
+work;holes_in_parts;0;count;
+work;slots;0;count;
+work;copes_notches;0;count;
+work;skew_mitre_cuts;0;count;
+work;section_end_cuts;0;count;
+work;plate_cut_perimeter;0;mm;
+open;parts_not_released;0;lines;included in the totals above, not left out
+open;bought_in_lines;0;lines;

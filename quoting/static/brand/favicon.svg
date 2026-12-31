@@ -1,0 +1,9 @@
+<!-- Tab icon. Flange/web thickened and corner radii dropped: the 3.6u bars of
+     the full mark silt up below ~20px, so this variant carries the weight. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="SteelYield">
+  <title>SteelYield</title>
+  <rect width="32" height="32" rx="6" fill="#22D3EE"/>
+  <rect x="6" y="6.5" width="20" height="4.5" fill="#173A5E"/>
+  <rect x="13.75" y="11" width="4.5" height="10" fill="#173A5E"/>
+  <rect x="6" y="21" width="20" height="4.5" fill="#173A5E"/>
+</svg>

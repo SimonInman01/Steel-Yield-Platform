@@ -311,12 +311,27 @@ def test_welds_lie_on_the_joint(model):
 
 
 def test_weld_symbol_overrides_the_general_note(model):
-    """B50's note says 'Lassen a=4, tenzij anders vermeld' but every end-plate
-    joint carries an a=3 symbol, so the symbol governs - and Tekla agrees (z=3)."""
-    legs, sources = set(), set()
+    """B50 notes 'Lassen a=4' and every end-plate joint carries a 3.
+
+    So the symbol governs, and the sheet's own convention says what the 3
+    means: the note is written 'a=4, volgens NEN-EN-ISO 2553:2014', and in
+    ISO 2553 'a' is the design throat. A bare numeral beside a symbol takes
+    the sheet's convention, so 3 is a 3 mm throat and the leg is 4.24.
+
+    This previously recorded leg 3 and throat 2.12 - the same number read as
+    the other dimension, specifying every weld on the drawing about thirty
+    per cent under. An earlier version of this docstring asserted "Tekla
+    agrees (z=3)" with nothing in the repository checking it, and in the same
+    breath called the symbol a=3; if the fabricator's model really does hold
+    z=3 for an a=3 symbol then the model disagrees with its own drawing note,
+    which is worth their knowing either way.
+    """
+    throats, legs, sources = set(), set(), set()
     for w in model.by_type("IfcFastener"):
         p = _psets(w)["Pset_FabricationWeld"]
+        throats.add(p["ThroatThickness_a"])
         legs.add(p["LegLength_z"])
         sources.add(p["SourceOfRecord"])
-    assert legs == {3.0}
+    assert throats == {3.0}, "the symbol states a 3 mm throat"
+    assert legs == {4.24}, "and an equal-leg fillet of 3 mm throat has a 4.24 leg"
     assert sources == {"DRAWING_SYMBOL"}

@@ -1,0 +1,26 @@
+name: us_tekla_shop
+title: US Tekla shop sheet (imperial, KERR2 / ACY9 template)
+description: >
+  A single beam or a column assembly drawn from Tekla on a US fabricator's
+  template: feet-and-inch dimensions with stacked fractions, a BILL OF MATERIAL
+  table, the hole size in the title block as "13/16Ø U.N.O" and revision
+  triangles. A bill that lists plates beside the W-shape is an assembly.
+reader: us_tekla
+identify:
+  text_must:
+    - BILL OF MATERIAL
+  text_any:
+    - Tekla Structures
+    - U.N.O
+    - DRG No.
+    - FAB CODE
+sheet:
+  units: inch
+reading:
+  note: >
+    See the us-tekla-sheet-feature-detection skill. Read the bill first: plate
+    rows beside the W-shape make it an assembly (us_column_sheet), otherwise a
+    single member (us_beam_sheet).
+learned:
+  sheets: []
+  parameters: {}

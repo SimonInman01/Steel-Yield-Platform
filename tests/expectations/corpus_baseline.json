@@ -1,11 +1,15 @@
 {
   "parts": 296,
-  "read": 0,
+  "read": 264,
   "errors": 0,
   "nc_holes": 797,
-  "model_holes": 0,
-  "holes_matched": 0,
-  "designation_ok": 0,
-  "length_ok": 0,
-  "grade_ok": 0
+  "model_holes": 489,
+  "holes_matched": 475,
+  "designation_ok": 264,
+  "length_ok": 254,
+  "grade_ok": 240,
+  "nc_bevels": 86,
+  "model_bevels": 76,
+  "bevels_matched": 76,
+  "ends_square_agreed": 442
 }

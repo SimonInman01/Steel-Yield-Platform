@@ -1,0 +1,1995 @@
+{
+  "exchange_view": "LogicSteel Fabrication Manufacturing View v0.1",
+  "ifc_schema": "IFC2X3",
+  "source_status": "DRAWING_DERIVED_DRAFT",
+  "coordinate_system": "Local fabrication coordinates in millimetres",
+  "generated_utc": "2026-12-11T12:23:58+00:00",
+  "assemblies": [
+    {
+      "assembly_mark": "012-6873",
+      "quantity": 1,
+      "overall_length_mm": null,
+      "total_mass_kg": 30.9,
+      "total_mass_kg_computed": 58.08,
+      "finish": null,
+      "release_state": "BLOCKED_RFI",
+      "parts": [
+        {
+          "part_mark": "012-6872",
+          "assembly_mark": "012-6873",
+          "parent_mark": null,
+          "mark_kind": "PART",
+          "part_type": "PLATE",
+          "ifc_class": "IfcPlate",
+          "profile": {
+            "designation": "PLT10*455.5",
+            "raw_text": "Cutting plate 773x455,5x10",
+            "catalogue_id": null,
+            "family": "PLT",
+            "ifc_profile_class": "IfcArbitraryClosedProfileDef",
+            "dstv_code": "B",
+            "resolved": true,
+            "depth_mm": null,
+            "width_mm": 455.5,
+            "web_thickness_mm": null,
+            "flange_thickness_mm": null,
+            "fillet_radius_mm": null,
+            "thickness_mm": 10.0,
+            "mass_per_m": null,
+            "block_reason": null,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "Cutting plate 773x455,5x10",
+              "confidence": 1.0,
+              "note": null,
+              "ink": [
+                3038.8798828125,
+                2006.581298828125,
+                3323.526611328125,
+                2016.8599853515625
+              ]
+            }
+          },
+          "material": {
+            "grade": "S235JR",
+            "raw_text": "S235JRG2",
+            "standard": null,
+            "density_kg_m3": 7850.0,
+            "resolved": true,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "S235JRG2",
+              "confidence": 1.0,
+              "note": "S235JRG2 is the EN 10025:1990 name; read as S235JR",
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 1,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 773.0,
+          "width_mm": 455.5,
+          "height_mm": null,
+          "thickness_mm": 10.0,
+          "mass_kg": null,
+          "mass_kg_computed": 27.64,
+          "placement_xyz": [
+            0.0,
+            555.5,
+            0.0
+          ],
+          "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+          "instance_placements": [
+            [
+              0.0,
+              555.5,
+              0.0
+            ]
+          ],
+          "instance_labels": [],
+          "instance_notes": [
+            "nominal rack position for viewing - how 012-6872 fits is shown on weldment drawing 012-6873"
+          ],
+          "instance_axes": [],
+          "local_datum_convention": "UNRESOLVED",
+          "profile_rotation_deg": null,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [],
+            "contours": [
+              {
+                "contour_id": "012-6872-BLANK",
+                "points": [
+                  [
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    773.0,
+                    0.0
+                  ],
+                  [
+                    773.0,
+                    455.5
+                  ],
+                  [
+                    0.0,
+                    455.5
+                  ],
+                  [
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "is_outer": true,
+                "closed": true,
+                "simple": true,
+                "area_mm2": 352101.5,
+                "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+                "evidence": {
+                  "source_object_ids": [],
+                  "page": 1,
+                  "extraction_method": "SCHEDULE_TABLE",
+                  "raw_value": "Cutting plate 773x455,5x10",
+                  "confidence": 1.0,
+                  "note": "rectangle of the stated size; the finished outline is on drawing 012-6872",
+                  "ink": [
+                    3038.8798828125,
+                    2006.581298828125,
+                    3323.526611328125,
+                    2016.8599853515625
+                  ]
+                }
+              }
+            ],
+            "end_cuts": [],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 0,
+            "scribes": 0,
+            "weld_instruction": null,
+            "validation_status": "EXTRACTED"
+          },
+          "geometry_status": "BASE_SOLID_ONLY",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_STATUS_UNKNOWN (012-6873.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "MEMBER_DATUM_CONVENTION_UNRESOLVED",
+            "PART_DETAILED_ON_OWN_DRAWING:012-6872",
+            "PART_PLACEMENT_LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+            "PROFILE_ROTATION_UNRESOLVED",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": "V-325",
+          "evidence": {
+            "source_object_ids": [],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "Cutting plate 773x455,5x10",
+            "confidence": 1.0,
+            "note": null,
+            "ink": [
+              3038.8798828125,
+              2006.581298828125,
+              3323.526611328125,
+              2016.8599853515625
+            ]
+          },
+          "validation_messages": [
+            "PARTS_LIST_ROW: item 12, 1 off, 'Cutting plate 773x455,5x10', version 00"
+          ]
+        },
+        {
+          "part_mark": "011-7223",
+          "assembly_mark": "012-6873",
+          "parent_mark": null,
+          "mark_kind": "PART",
+          "part_type": "PLATE",
+          "ifc_class": "IfcPlate",
+          "profile": {
+            "designation": "PLT10*202.5",
+            "raw_text": "Cutting plate 773x202,5x10",
+            "catalogue_id": null,
+            "family": "PLT",
+            "ifc_profile_class": "IfcArbitraryClosedProfileDef",
+            "dstv_code": "B",
+            "resolved": true,
+            "depth_mm": null,
+            "width_mm": 202.5,
+            "web_thickness_mm": null,
+            "flange_thickness_mm": null,
+            "fillet_radius_mm": null,
+            "thickness_mm": 10.0,
+            "mass_per_m": null,
+            "block_reason": null,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "Cutting plate 773x202,5x10",
+              "confidence": 1.0,
+              "note": null,
+              "ink": [
+                3038.8798828125,
+                2021.4613037109375,
+                3323.526611328125,
+                2031.739990234375
+              ]
+            }
+          },
+          "material": {
+            "grade": "S235JR",
+            "raw_text": "S235JRG2",
+            "standard": null,
+            "density_kg_m3": 7850.0,
+            "resolved": true,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "S235JRG2",
+              "confidence": 1.0,
+              "note": "S235JRG2 is the EN 10025:1990 name; read as S235JR",
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 1,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 773.0,
+          "width_mm": 202.5,
+          "height_mm": null,
+          "thickness_mm": 10.0,
+          "mass_kg": null,
+          "mass_kg_computed": 12.288,
+          "placement_xyz": [
+            0.0,
+            858.0,
+            0.0
+          ],
+          "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+          "instance_placements": [
+            [
+              0.0,
+              858.0,
+              0.0
+            ]
+          ],
+          "instance_labels": [],
+          "instance_notes": [
+            "nominal rack position for viewing - how 011-7223 fits is shown on weldment drawing 012-6873"
+          ],
+          "instance_axes": [],
+          "local_datum_convention": "UNRESOLVED",
+          "profile_rotation_deg": null,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [],
+            "contours": [
+              {
+                "contour_id": "011-7223-BLANK",
+                "points": [
+                  [
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    773.0,
+                    0.0
+                  ],
+                  [
+                    773.0,
+                    202.5
+                  ],
+                  [
+                    0.0,
+                    202.5
+                  ],
+                  [
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "is_outer": true,
+                "closed": true,
+                "simple": true,
+                "area_mm2": 156532.5,
+                "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+                "evidence": {
+                  "source_object_ids": [],
+                  "page": 1,
+                  "extraction_method": "SCHEDULE_TABLE",
+                  "raw_value": "Cutting plate 773x202,5x10",
+                  "confidence": 1.0,
+                  "note": "rectangle of the stated size; the finished outline is on drawing 011-7223",
+                  "ink": [
+                    3038.8798828125,
+                    2021.4613037109375,
+                    3323.526611328125,
+                    2031.739990234375
+                  ]
+                }
+              }
+            ],
+            "end_cuts": [],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 0,
+            "scribes": 0,
+            "weld_instruction": null,
+            "validation_status": "EXTRACTED"
+          },
+          "geometry_status": "BASE_SOLID_ONLY",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_STATUS_UNKNOWN (012-6873.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "MEMBER_DATUM_CONVENTION_UNRESOLVED",
+            "PART_DETAILED_ON_OWN_DRAWING:011-7223",
+            "PART_PLACEMENT_LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+            "PROFILE_ROTATION_UNRESOLVED",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": "V-325",
+          "evidence": {
+            "source_object_ids": [],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "Cutting plate 773x202,5x10",
+            "confidence": 1.0,
+            "note": null,
+            "ink": [
+              3038.8798828125,
+              2021.4613037109375,
+              3323.526611328125,
+              2031.739990234375
+            ]
+          },
+          "validation_messages": [
+            "PARTS_LIST_ROW: item 11, 1 off, 'Cutting plate 773x202,5x10', version 00"
+          ]
+        },
+        {
+          "part_mark": "011-7168",
+          "assembly_mark": "012-6873",
+          "parent_mark": null,
+          "mark_kind": "PART",
+          "part_type": "PLATE",
+          "ifc_class": "IfcPlate",
+          "profile": {
+            "designation": "PLT10*80",
+            "raw_text": "Cutting plate 100x80x10",
+            "catalogue_id": null,
+            "family": "PLT",
+            "ifc_profile_class": "IfcArbitraryClosedProfileDef",
+            "dstv_code": "B",
+            "resolved": true,
+            "depth_mm": null,
+            "width_mm": 80.0,
+            "web_thickness_mm": null,
+            "flange_thickness_mm": null,
+            "fillet_radius_mm": null,
+            "thickness_mm": 10.0,
+            "mass_per_m": null,
+            "block_reason": null,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "Cutting plate 100x80x10",
+              "confidence": 1.0,
+              "note": null,
+              "ink": [
+                3038.8798828125,
+                2036.2213134765625,
+                3352.39697265625,
+                2048.181884765625
+              ]
+            }
+          },
+          "material": {
+            "grade": "S235JR",
+            "raw_text": "S235JRG2 O",
+            "standard": null,
+            "density_kg_m3": 7850.0,
+            "resolved": true,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "S235JRG2 O",
+              "confidence": 1.0,
+              "note": "S235JRG2 is the EN 10025:1990 name; read as S235JR",
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 1,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 100.0,
+          "width_mm": 80.0,
+          "height_mm": null,
+          "thickness_mm": 10.0,
+          "mass_kg": null,
+          "mass_kg_computed": 0.628,
+          "placement_xyz": [
+            0.0,
+            2362.0,
+            0.0
+          ],
+          "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+          "instance_placements": [
+            [
+              0.0,
+              2362.0,
+              0.0
+            ]
+          ],
+          "instance_labels": [],
+          "instance_notes": [
+            "nominal rack position for viewing - how 011-7168 fits is shown on weldment drawing 012-6873"
+          ],
+          "instance_axes": [],
+          "local_datum_convention": "UNRESOLVED",
+          "profile_rotation_deg": null,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [],
+            "contours": [
+              {
+                "contour_id": "011-7168-BLANK",
+                "points": [
+                  [
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    100.0,
+                    0.0
+                  ],
+                  [
+                    100.0,
+                    80.0
+                  ],
+                  [
+                    0.0,
+                    80.0
+                  ],
+                  [
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "is_outer": true,
+                "closed": true,
+                "simple": true,
+                "area_mm2": 8000.0,
+                "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+                "evidence": {
+                  "source_object_ids": [],
+                  "page": 1,
+                  "extraction_method": "SCHEDULE_TABLE",
+                  "raw_value": "Cutting plate 100x80x10",
+                  "confidence": 1.0,
+                  "note": "rectangle of the stated size; the finished outline is on drawing 011-7168",
+                  "ink": [
+                    3038.8798828125,
+                    2036.2213134765625,
+                    3352.39697265625,
+                    2048.181884765625
+                  ]
+                }
+              }
+            ],
+            "end_cuts": [],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 0,
+            "scribes": 0,
+            "weld_instruction": null,
+            "validation_status": "EXTRACTED"
+          },
+          "geometry_status": "BASE_SOLID_ONLY",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_STATUS_UNKNOWN (012-6873.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "MEMBER_DATUM_CONVENTION_UNRESOLVED",
+            "PART_DETAILED_ON_OWN_DRAWING:011-7168",
+            "PART_PLACEMENT_LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+            "PROFILE_ROTATION_UNRESOLVED",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": "V-325",
+          "evidence": {
+            "source_object_ids": [],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "Cutting plate 100x80x10",
+            "confidence": 1.0,
+            "note": null,
+            "ink": [
+              3038.8798828125,
+              2036.2213134765625,
+              3352.39697265625,
+              2048.181884765625
+            ]
+          },
+          "validation_messages": [
+            "PARTS_LIST_ROW: item 10, 1 off, 'Cutting plate 100x80x10', version 00"
+          ]
+        },
+        {
+          "part_mark": "009-6899",
+          "assembly_mark": "012-6873",
+          "parent_mark": null,
+          "mark_kind": "PART",
+          "part_type": "PLATE",
+          "ifc_class": "IfcPlate",
+          "profile": {
+            "designation": "PLT10*87",
+            "raw_text": "Cutting plate 87x263x10",
+            "catalogue_id": null,
+            "family": "PLT",
+            "ifc_profile_class": "IfcArbitraryClosedProfileDef",
+            "dstv_code": "B",
+            "resolved": true,
+            "depth_mm": null,
+            "width_mm": 87.0,
+            "web_thickness_mm": null,
+            "flange_thickness_mm": null,
+            "fillet_radius_mm": null,
+            "thickness_mm": 10.0,
+            "mass_per_m": null,
+            "block_reason": null,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "Cutting plate 87x263x10",
+              "confidence": 1.0,
+              "note": null,
+              "ink": [
+                3043.31982421875,
+                2051.101318359375,
+                3323.526611328125,
+                2061.380126953125
+              ]
+            }
+          },
+          "material": {
+            "grade": "S235JR",
+            "raw_text": "S235JRG2",
+            "standard": null,
+            "density_kg_m3": 7850.0,
+            "resolved": true,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "S235JRG2",
+              "confidence": 1.0,
+              "note": "S235JRG2 is the EN 10025:1990 name; read as S235JR",
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 1,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 263.0,
+          "width_mm": 87.0,
+          "height_mm": null,
+          "thickness_mm": 10.0,
+          "mass_kg": null,
+          "mass_kg_computed": 1.796,
+          "placement_xyz": [
+            0.0,
+            1579.0,
+            0.0
+          ],
+          "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+          "instance_placements": [
+            [
+              0.0,
+              1579.0,
+              0.0
+            ]
+          ],
+          "instance_labels": [],
+          "instance_notes": [
+            "nominal rack position for viewing - how 009-6899 fits is shown on weldment drawing 012-6873"
+          ],
+          "instance_axes": [],
+          "local_datum_convention": "UNRESOLVED",
+          "profile_rotation_deg": null,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [],
+            "contours": [
+              {
+                "contour_id": "009-6899-BLANK",
+                "points": [
+                  [
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    263.0,
+                    0.0
+                  ],
+                  [
+                    263.0,
+                    87.0
+                  ],
+                  [
+                    0.0,
+                    87.0
+                  ],
+                  [
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "is_outer": true,
+                "closed": true,
+                "simple": true,
+                "area_mm2": 22881.0,
+                "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+                "evidence": {
+                  "source_object_ids": [],
+                  "page": 1,
+                  "extraction_method": "SCHEDULE_TABLE",
+                  "raw_value": "Cutting plate 87x263x10",
+                  "confidence": 1.0,
+                  "note": "rectangle of the stated size; the finished outline is on drawing 009-6899",
+                  "ink": [
+                    3043.31982421875,
+                    2051.101318359375,
+                    3323.526611328125,
+                    2061.380126953125
+                  ]
+                }
+              }
+            ],
+            "end_cuts": [],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 0,
+            "scribes": 0,
+            "weld_instruction": null,
+            "validation_status": "EXTRACTED"
+          },
+          "geometry_status": "BASE_SOLID_ONLY",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_STATUS_UNKNOWN (012-6873.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "MEMBER_DATUM_CONVENTION_UNRESOLVED",
+            "PART_DETAILED_ON_OWN_DRAWING:009-6899",
+            "PART_PLACEMENT_LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+            "PROFILE_ROTATION_UNRESOLVED",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": "V-325",
+          "evidence": {
+            "source_object_ids": [],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "Cutting plate 87x263x10",
+            "confidence": 1.0,
+            "note": null,
+            "ink": [
+              3043.31982421875,
+              2051.101318359375,
+              3323.526611328125,
+              2061.380126953125
+            ]
+          },
+          "validation_messages": [
+            "PARTS_LIST_ROW: item 9, 1 off, 'Cutting plate 87x263x10', version 00"
+          ]
+        },
+        {
+          "part_mark": "006-8890",
+          "assembly_mark": "012-6873",
+          "parent_mark": null,
+          "mark_kind": "PART",
+          "part_type": "PLATE",
+          "ifc_class": "IfcPlate",
+          "profile": {
+            "designation": "PLT10*90",
+            "raw_text": "Cutting plate 270x90x10",
+            "catalogue_id": null,
+            "family": "PLT",
+            "ifc_profile_class": "IfcArbitraryClosedProfileDef",
+            "dstv_code": "B",
+            "resolved": true,
+            "depth_mm": null,
+            "width_mm": 90.0,
+            "web_thickness_mm": null,
+            "flange_thickness_mm": null,
+            "fillet_radius_mm": null,
+            "thickness_mm": 10.0,
+            "mass_per_m": null,
+            "block_reason": null,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "Cutting plate 270x90x10",
+              "confidence": 1.0,
+              "note": null,
+              "ink": [
+                3043.31982421875,
+                2065.9814453125,
+                3323.526611328125,
+                2076.26025390625
+              ]
+            }
+          },
+          "material": {
+            "grade": "S235JR",
+            "raw_text": "S235JRG2",
+            "standard": null,
+            "density_kg_m3": 7850.0,
+            "resolved": true,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "S235JRG2",
+              "confidence": 1.0,
+              "note": "S235JRG2 is the EN 10025:1990 name; read as S235JR",
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 1,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 270.0,
+          "width_mm": 90.0,
+          "height_mm": null,
+          "thickness_mm": 10.0,
+          "mass_kg": null,
+          "mass_kg_computed": 1.908,
+          "placement_xyz": [
+            0.0,
+            1392.0,
+            0.0
+          ],
+          "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+          "instance_placements": [
+            [
+              0.0,
+              1392.0,
+              0.0
+            ]
+          ],
+          "instance_labels": [],
+          "instance_notes": [
+            "nominal rack position for viewing - how 006-8890 fits is shown on weldment drawing 012-6873"
+          ],
+          "instance_axes": [],
+          "local_datum_convention": "UNRESOLVED",
+          "profile_rotation_deg": null,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [],
+            "contours": [
+              {
+                "contour_id": "006-8890-BLANK",
+                "points": [
+                  [
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    270.0,
+                    0.0
+                  ],
+                  [
+                    270.0,
+                    90.0
+                  ],
+                  [
+                    0.0,
+                    90.0
+                  ],
+                  [
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "is_outer": true,
+                "closed": true,
+                "simple": true,
+                "area_mm2": 24300.0,
+                "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+                "evidence": {
+                  "source_object_ids": [],
+                  "page": 1,
+                  "extraction_method": "SCHEDULE_TABLE",
+                  "raw_value": "Cutting plate 270x90x10",
+                  "confidence": 1.0,
+                  "note": "rectangle of the stated size; the finished outline is on drawing 006-8890",
+                  "ink": [
+                    3043.31982421875,
+                    2065.9814453125,
+                    3323.526611328125,
+                    2076.26025390625
+                  ]
+                }
+              }
+            ],
+            "end_cuts": [],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 0,
+            "scribes": 0,
+            "weld_instruction": null,
+            "validation_status": "EXTRACTED"
+          },
+          "geometry_status": "BASE_SOLID_ONLY",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_STATUS_UNKNOWN (012-6873.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "MEMBER_DATUM_CONVENTION_UNRESOLVED",
+            "PART_DETAILED_ON_OWN_DRAWING:006-8890",
+            "PART_PLACEMENT_LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+            "PROFILE_ROTATION_UNRESOLVED",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": "V-325",
+          "evidence": {
+            "source_object_ids": [],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "Cutting plate 270x90x10",
+            "confidence": 1.0,
+            "note": null,
+            "ink": [
+              3043.31982421875,
+              2065.9814453125,
+              3323.526611328125,
+              2076.26025390625
+            ]
+          },
+          "validation_messages": [
+            "PARTS_LIST_ROW: item 8, 1 off, 'Cutting plate 270x90x10', version 00"
+          ]
+        },
+        {
+          "part_mark": "006-8886",
+          "assembly_mark": "012-6873",
+          "parent_mark": null,
+          "mark_kind": "PART",
+          "part_type": "PLATE",
+          "ifc_class": "IfcPlate",
+          "profile": {
+            "designation": "PLT10*55",
+            "raw_text": "Cutting plate 60x55x10",
+            "catalogue_id": null,
+            "family": "PLT",
+            "ifc_profile_class": "IfcArbitraryClosedProfileDef",
+            "dstv_code": "B",
+            "resolved": true,
+            "depth_mm": null,
+            "width_mm": 55.0,
+            "web_thickness_mm": null,
+            "flange_thickness_mm": null,
+            "fillet_radius_mm": null,
+            "thickness_mm": 10.0,
+            "mass_per_m": null,
+            "block_reason": null,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "Cutting plate 60x55x10",
+              "confidence": 1.0,
+              "note": null,
+              "ink": [
+                3043.31982421875,
+                2080.861328125,
+                3323.526611328125,
+                2091.14013671875
+              ]
+            }
+          },
+          "material": {
+            "grade": "S235JR",
+            "raw_text": "S235JRG2",
+            "standard": null,
+            "density_kg_m3": 7850.0,
+            "resolved": true,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "S235JRG2",
+              "confidence": 1.0,
+              "note": "S235JRG2 is the EN 10025:1990 name; read as S235JR",
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 1,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 60.0,
+          "width_mm": 55.0,
+          "height_mm": null,
+          "thickness_mm": 10.0,
+          "mass_kg": null,
+          "mass_kg_computed": 0.259,
+          "placement_xyz": [
+            0.0,
+            2917.0,
+            0.0
+          ],
+          "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+          "instance_placements": [
+            [
+              0.0,
+              2917.0,
+              0.0
+            ]
+          ],
+          "instance_labels": [],
+          "instance_notes": [
+            "nominal rack position for viewing - how 006-8886 fits is shown on weldment drawing 012-6873"
+          ],
+          "instance_axes": [],
+          "local_datum_convention": "UNRESOLVED",
+          "profile_rotation_deg": null,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [],
+            "contours": [
+              {
+                "contour_id": "006-8886-BLANK",
+                "points": [
+                  [
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    60.0,
+                    0.0
+                  ],
+                  [
+                    60.0,
+                    55.0
+                  ],
+                  [
+                    0.0,
+                    55.0
+                  ],
+                  [
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "is_outer": true,
+                "closed": true,
+                "simple": true,
+                "area_mm2": 3300.0,
+                "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+                "evidence": {
+                  "source_object_ids": [],
+                  "page": 1,
+                  "extraction_method": "SCHEDULE_TABLE",
+                  "raw_value": "Cutting plate 60x55x10",
+                  "confidence": 1.0,
+                  "note": "rectangle of the stated size; the finished outline is on drawing 006-8886",
+                  "ink": [
+                    3043.31982421875,
+                    2080.861328125,
+                    3323.526611328125,
+                    2091.14013671875
+                  ]
+                }
+              }
+            ],
+            "end_cuts": [],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 0,
+            "scribes": 0,
+            "weld_instruction": null,
+            "validation_status": "EXTRACTED"
+          },
+          "geometry_status": "BASE_SOLID_ONLY",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_STATUS_UNKNOWN (012-6873.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "MEMBER_DATUM_CONVENTION_UNRESOLVED",
+            "PART_DETAILED_ON_OWN_DRAWING:006-8886",
+            "PART_PLACEMENT_LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+            "PROFILE_ROTATION_UNRESOLVED",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": "V-325",
+          "evidence": {
+            "source_object_ids": [],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "Cutting plate 60x55x10",
+            "confidence": 1.0,
+            "note": null,
+            "ink": [
+              3043.31982421875,
+              2080.861328125,
+              3323.526611328125,
+              2091.14013671875
+            ]
+          },
+          "validation_messages": [
+            "PARTS_LIST_ROW: item 7, 1 off, 'Cutting plate 60x55x10', version 00"
+          ]
+        },
+        {
+          "part_mark": "006-5905",
+          "assembly_mark": "012-6873",
+          "parent_mark": null,
+          "mark_kind": "PART",
+          "part_type": "PLATE",
+          "ifc_class": "IfcPlate",
+          "profile": {
+            "designation": "PLT10*80",
+            "raw_text": "Cutting plate 80x107,5x10",
+            "catalogue_id": null,
+            "family": "PLT",
+            "ifc_profile_class": "IfcArbitraryClosedProfileDef",
+            "dstv_code": "B",
+            "resolved": true,
+            "depth_mm": null,
+            "width_mm": 80.0,
+            "web_thickness_mm": null,
+            "flange_thickness_mm": null,
+            "fillet_radius_mm": null,
+            "thickness_mm": 10.0,
+            "mass_per_m": null,
+            "block_reason": null,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "Cutting plate 80x107,5x10",
+              "confidence": 1.0,
+              "note": null,
+              "ink": [
+                3043.31982421875,
+                2095.7412109375,
+                3323.526611328125,
+                2106.02001953125
+              ]
+            }
+          },
+          "material": {
+            "grade": "S235JR",
+            "raw_text": "S235JRG2",
+            "standard": null,
+            "density_kg_m3": 7850.0,
+            "resolved": true,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "S235JRG2",
+              "confidence": 1.0,
+              "note": "S235JRG2 is the EN 10025:1990 name; read as S235JR",
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 1,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 107.5,
+          "width_mm": 80.0,
+          "height_mm": null,
+          "thickness_mm": 10.0,
+          "mass_kg": null,
+          "mass_kg_computed": 0.675,
+          "placement_xyz": [
+            0.0,
+            2182.0,
+            0.0
+          ],
+          "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+          "instance_placements": [
+            [
+              0.0,
+              2182.0,
+              0.0
+            ]
+          ],
+          "instance_labels": [],
+          "instance_notes": [
+            "nominal rack position for viewing - how 006-5905 fits is shown on weldment drawing 012-6873"
+          ],
+          "instance_axes": [],
+          "local_datum_convention": "UNRESOLVED",
+          "profile_rotation_deg": null,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [],
+            "contours": [
+              {
+                "contour_id": "006-5905-BLANK",
+                "points": [
+                  [
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    107.5,
+                    0.0
+                  ],
+                  [
+                    107.5,
+                    80.0
+                  ],
+                  [
+                    0.0,
+                    80.0
+                  ],
+                  [
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "is_outer": true,
+                "closed": true,
+                "simple": true,
+                "area_mm2": 8600.0,
+                "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+                "evidence": {
+                  "source_object_ids": [],
+                  "page": 1,
+                  "extraction_method": "SCHEDULE_TABLE",
+                  "raw_value": "Cutting plate 80x107,5x10",
+                  "confidence": 1.0,
+                  "note": "rectangle of the stated size; the finished outline is on drawing 006-5905",
+                  "ink": [
+                    3043.31982421875,
+                    2095.7412109375,
+                    3323.526611328125,
+                    2106.02001953125
+                  ]
+                }
+              }
+            ],
+            "end_cuts": [],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 0,
+            "scribes": 0,
+            "weld_instruction": null,
+            "validation_status": "EXTRACTED"
+          },
+          "geometry_status": "BASE_SOLID_ONLY",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_STATUS_UNKNOWN (012-6873.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "MEMBER_DATUM_CONVENTION_UNRESOLVED",
+            "PART_DETAILED_ON_OWN_DRAWING:006-5905",
+            "PART_PLACEMENT_LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+            "PROFILE_ROTATION_UNRESOLVED",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": "V-325",
+          "evidence": {
+            "source_object_ids": [],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "Cutting plate 80x107,5x10",
+            "confidence": 1.0,
+            "note": null,
+            "ink": [
+              3043.31982421875,
+              2095.7412109375,
+              3323.526611328125,
+              2106.02001953125
+            ]
+          },
+          "validation_messages": [
+            "PARTS_LIST_ROW: item 6, 1 off, 'Cutting plate 80x107,5x10', version 01"
+          ]
+        },
+        {
+          "part_mark": "006-5903",
+          "assembly_mark": "012-6873",
+          "parent_mark": null,
+          "mark_kind": "PART",
+          "part_type": "PLATE",
+          "ifc_class": "IfcPlate",
+          "profile": {
+            "designation": "PLT10*90",
+            "raw_text": "Cutting plate 90x192,5x10",
+            "catalogue_id": null,
+            "family": "PLT",
+            "ifc_profile_class": "IfcArbitraryClosedProfileDef",
+            "dstv_code": "B",
+            "resolved": true,
+            "depth_mm": null,
+            "width_mm": 90.0,
+            "web_thickness_mm": null,
+            "flange_thickness_mm": null,
+            "fillet_radius_mm": null,
+            "thickness_mm": 10.0,
+            "mass_per_m": null,
+            "block_reason": null,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "Cutting plate 90x192,5x10",
+              "confidence": 1.0,
+              "note": null,
+              "ink": [
+                3043.31982421875,
+                2110.501220703125,
+                3323.526611328125,
+                2120.780029296875
+              ]
+            }
+          },
+          "material": {
+            "grade": "S235JR",
+            "raw_text": "S235JRG2",
+            "standard": null,
+            "density_kg_m3": 7850.0,
+            "resolved": true,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "S235JRG2",
+              "confidence": 1.0,
+              "note": "S235JRG2 is the EN 10025:1990 name; read as S235JR",
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 1,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 192.5,
+          "width_mm": 90.0,
+          "height_mm": null,
+          "thickness_mm": 10.0,
+          "mass_kg": null,
+          "mass_kg_computed": 1.36,
+          "placement_xyz": [
+            0.0,
+            2002.0,
+            0.0
+          ],
+          "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+          "instance_placements": [
+            [
+              0.0,
+              2002.0,
+              0.0
+            ]
+          ],
+          "instance_labels": [],
+          "instance_notes": [
+            "nominal rack position for viewing - how 006-5903 fits is shown on weldment drawing 012-6873"
+          ],
+          "instance_axes": [],
+          "local_datum_convention": "UNRESOLVED",
+          "profile_rotation_deg": null,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [],
+            "contours": [
+              {
+                "contour_id": "006-5903-BLANK",
+                "points": [
+                  [
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    192.5,
+                    0.0
+                  ],
+                  [
+                    192.5,
+                    90.0
+                  ],
+                  [
+                    0.0,
+                    90.0
+                  ],
+                  [
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "is_outer": true,
+                "closed": true,
+                "simple": true,
+                "area_mm2": 17325.0,
+                "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+                "evidence": {
+                  "source_object_ids": [],
+                  "page": 1,
+                  "extraction_method": "SCHEDULE_TABLE",
+                  "raw_value": "Cutting plate 90x192,5x10",
+                  "confidence": 1.0,
+                  "note": "rectangle of the stated size; the finished outline is on drawing 006-5903",
+                  "ink": [
+                    3043.31982421875,
+                    2110.501220703125,
+                    3323.526611328125,
+                    2120.780029296875
+                  ]
+                }
+              }
+            ],
+            "end_cuts": [],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 0,
+            "scribes": 0,
+            "weld_instruction": null,
+            "validation_status": "EXTRACTED"
+          },
+          "geometry_status": "BASE_SOLID_ONLY",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_STATUS_UNKNOWN (012-6873.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "MEMBER_DATUM_CONVENTION_UNRESOLVED",
+            "PART_DETAILED_ON_OWN_DRAWING:006-5903",
+            "PART_PLACEMENT_LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+            "PROFILE_ROTATION_UNRESOLVED",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": "V-325",
+          "evidence": {
+            "source_object_ids": [],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "Cutting plate 90x192,5x10",
+            "confidence": 1.0,
+            "note": null,
+            "ink": [
+              3043.31982421875,
+              2110.501220703125,
+              3323.526611328125,
+              2120.780029296875
+            ]
+          },
+          "validation_messages": [
+            "PARTS_LIST_ROW: item 5, 1 off, 'Cutting plate 90x192,5x10', version 01"
+          ]
+        },
+        {
+          "part_mark": "006-3683",
+          "assembly_mark": "012-6873",
+          "parent_mark": null,
+          "mark_kind": "PART",
+          "part_type": "PLATE",
+          "ifc_class": "IfcPlate",
+          "profile": {
+            "designation": "PLT10*133",
+            "raw_text": "Cutting plate 225x133x10",
+            "catalogue_id": null,
+            "family": "PLT",
+            "ifc_profile_class": "IfcArbitraryClosedProfileDef",
+            "dstv_code": "B",
+            "resolved": true,
+            "depth_mm": null,
+            "width_mm": 133.0,
+            "web_thickness_mm": null,
+            "flange_thickness_mm": null,
+            "fillet_radius_mm": null,
+            "thickness_mm": 10.0,
+            "mass_per_m": null,
+            "block_reason": null,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "Cutting plate 225x133x10",
+              "confidence": 1.0,
+              "note": null,
+              "ink": [
+                3043.31982421875,
+                2125.38134765625,
+                3323.526611328125,
+                2135.66015625
+              ]
+            }
+          },
+          "material": {
+            "grade": "S235JR",
+            "raw_text": "S235JRG2",
+            "standard": null,
+            "density_kg_m3": 7850.0,
+            "resolved": true,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "S235JRG2",
+              "confidence": 1.0,
+              "note": "S235JRG2 is the EN 10025:1990 name; read as S235JR",
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 1,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 225.0,
+          "width_mm": 133.0,
+          "height_mm": null,
+          "thickness_mm": 10.0,
+          "mass_kg": null,
+          "mass_kg_computed": 2.349,
+          "placement_xyz": [
+            0.0,
+            1812.0,
+            0.0
+          ],
+          "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+          "instance_placements": [
+            [
+              0.0,
+              1812.0,
+              0.0
+            ]
+          ],
+          "instance_labels": [],
+          "instance_notes": [
+            "nominal rack position for viewing - how 006-3683 fits is shown on weldment drawing 012-6873"
+          ],
+          "instance_axes": [],
+          "local_datum_convention": "UNRESOLVED",
+          "profile_rotation_deg": null,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [],
+            "contours": [
+              {
+                "contour_id": "006-3683-BLANK",
+                "points": [
+                  [
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    225.0,
+                    0.0
+                  ],
+                  [
+                    225.0,
+                    133.0
+                  ],
+                  [
+                    0.0,
+                    133.0
+                  ],
+                  [
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "is_outer": true,
+                "closed": true,
+                "simple": true,
+                "area_mm2": 29925.0,
+                "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+                "evidence": {
+                  "source_object_ids": [],
+                  "page": 1,
+                  "extraction_method": "SCHEDULE_TABLE",
+                  "raw_value": "Cutting plate 225x133x10",
+                  "confidence": 1.0,
+                  "note": "rectangle of the stated size; the finished outline is on drawing 006-3683",
+                  "ink": [
+                    3043.31982421875,
+                    2125.38134765625,
+                    3323.526611328125,
+                    2135.66015625
+                  ]
+                }
+              }
+            ],
+            "end_cuts": [],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 0,
+            "scribes": 0,
+            "weld_instruction": null,
+            "validation_status": "EXTRACTED"
+          },
+          "geometry_status": "BASE_SOLID_ONLY",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_STATUS_UNKNOWN (012-6873.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "MEMBER_DATUM_CONVENTION_UNRESOLVED",
+            "PART_DETAILED_ON_OWN_DRAWING:006-3683",
+            "PART_PLACEMENT_LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+            "PROFILE_ROTATION_UNRESOLVED",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": "V-325",
+          "evidence": {
+            "source_object_ids": [],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "Cutting plate 225x133x10",
+            "confidence": 1.0,
+            "note": null,
+            "ink": [
+              3043.31982421875,
+              2125.38134765625,
+              3323.526611328125,
+              2135.66015625
+            ]
+          },
+          "validation_messages": [
+            "PARTS_LIST_ROW: item 4, 1 off, 'Cutting plate 225x133x10', version 00"
+          ]
+        },
+        {
+          "part_mark": "004-8103",
+          "assembly_mark": "012-6873",
+          "parent_mark": null,
+          "mark_kind": "PART",
+          "part_type": "PLATE",
+          "ifc_class": "IfcPlate",
+          "profile": {
+            "designation": "PLT10*100",
+            "raw_text": "Cutting plate 100x100x10",
+            "catalogue_id": null,
+            "family": "PLT",
+            "ifc_profile_class": "IfcArbitraryClosedProfileDef",
+            "dstv_code": "B",
+            "resolved": true,
+            "depth_mm": null,
+            "width_mm": 100.0,
+            "web_thickness_mm": null,
+            "flange_thickness_mm": null,
+            "fillet_radius_mm": null,
+            "thickness_mm": 10.0,
+            "mass_per_m": null,
+            "block_reason": null,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "Cutting plate 100x100x10",
+              "confidence": 1.0,
+              "note": null,
+              "ink": [
+                3043.31982421875,
+                2140.26123046875,
+                3323.526611328125,
+                2150.5400390625
+              ]
+            }
+          },
+          "material": {
+            "grade": "S235JR",
+            "raw_text": "S235JRG2",
+            "standard": null,
+            "density_kg_m3": 7850.0,
+            "resolved": true,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "S235JRG2",
+              "confidence": 1.0,
+              "note": "S235JRG2 is the EN 10025:1990 name; read as S235JR",
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 2,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 100.0,
+          "width_mm": 100.0,
+          "height_mm": null,
+          "thickness_mm": 10.0,
+          "mass_kg": null,
+          "mass_kg_computed": 0.785,
+          "placement_xyz": [
+            0.0,
+            2562.0,
+            0.0
+          ],
+          "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+          "instance_placements": [
+            [
+              0.0,
+              2562.0,
+              0.0
+            ],
+            [
+              0.0,
+              2762.0,
+              0.0
+            ]
+          ],
+          "instance_labels": [],
+          "instance_notes": [
+            "nominal rack position for viewing - how 004-8103 fits is shown on weldment drawing 012-6873",
+            "nominal rack position for viewing - how 004-8103 fits is shown on weldment drawing 012-6873"
+          ],
+          "instance_axes": [],
+          "local_datum_convention": "UNRESOLVED",
+          "profile_rotation_deg": null,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [],
+            "contours": [
+              {
+                "contour_id": "004-8103-BLANK",
+                "points": [
+                  [
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    100.0,
+                    0.0
+                  ],
+                  [
+                    100.0,
+                    100.0
+                  ],
+                  [
+                    0.0,
+                    100.0
+                  ],
+                  [
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "is_outer": true,
+                "closed": true,
+                "simple": true,
+                "area_mm2": 10000.0,
+                "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+                "evidence": {
+                  "source_object_ids": [],
+                  "page": 1,
+                  "extraction_method": "SCHEDULE_TABLE",
+                  "raw_value": "Cutting plate 100x100x10",
+                  "confidence": 1.0,
+                  "note": "rectangle of the stated size; the finished outline is on drawing 004-8103",
+                  "ink": [
+                    3043.31982421875,
+                    2140.26123046875,
+                    3323.526611328125,
+                    2150.5400390625
+                  ]
+                }
+              }
+            ],
+            "end_cuts": [],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 0,
+            "scribes": 0,
+            "weld_instruction": null,
+            "validation_status": "EXTRACTED"
+          },
+          "geometry_status": "BASE_SOLID_ONLY",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_STATUS_UNKNOWN (012-6873.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "MEMBER_DATUM_CONVENTION_UNRESOLVED",
+            "PART_DETAILED_ON_OWN_DRAWING:004-8103",
+            "PART_PLACEMENT_LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+            "PROFILE_ROTATION_UNRESOLVED",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": "V-325",
+          "evidence": {
+            "source_object_ids": [],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "Cutting plate 100x100x10",
+            "confidence": 1.0,
+            "note": null,
+            "ink": [
+              3043.31982421875,
+              2140.26123046875,
+              3323.526611328125,
+              2150.5400390625
+            ]
+          },
+          "validation_messages": [
+            "PARTS_LIST_ROW: item 3, 2 off, 'Cutting plate 100x100x10', version 01"
+          ]
+        },
+        {
+          "part_mark": "004-8100",
+          "assembly_mark": "012-6873",
+          "parent_mark": null,
+          "mark_kind": "PART",
+          "part_type": "PLATE",
+          "ifc_class": "IfcPlate",
+          "profile": {
+            "designation": "PLT10*244",
+            "raw_text": "Cutting plate 244x397x10",
+            "catalogue_id": null,
+            "family": "PLT",
+            "ifc_profile_class": "IfcArbitraryClosedProfileDef",
+            "dstv_code": "B",
+            "resolved": true,
+            "depth_mm": null,
+            "width_mm": 244.0,
+            "web_thickness_mm": null,
+            "flange_thickness_mm": null,
+            "fillet_radius_mm": null,
+            "thickness_mm": 10.0,
+            "mass_per_m": null,
+            "block_reason": null,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "Cutting plate 244x397x10",
+              "confidence": 1.0,
+              "note": null,
+              "ink": [
+                3043.31982421875,
+                2155.141357421875,
+                3323.526611328125,
+                2165.420166015625
+              ]
+            }
+          },
+          "material": {
+            "grade": "S235JR",
+            "raw_text": "S235JRG2",
+            "standard": null,
+            "density_kg_m3": 7850.0,
+            "resolved": true,
+            "evidence": {
+              "source_object_ids": [],
+              "page": 1,
+              "extraction_method": "SCHEDULE_TABLE",
+              "raw_value": "S235JRG2",
+              "confidence": 1.0,
+              "note": "S235JRG2 is the EN 10025:1990 name; read as S235JR",
+              "ink": null
+            }
+          },
+          "quantity_per_assembly": 1,
+          "quantity_in_project": null,
+          "manufacturing_length_mm": 397.0,
+          "width_mm": 244.0,
+          "height_mm": null,
+          "thickness_mm": 10.0,
+          "mass_kg": null,
+          "mass_kg_computed": 7.604,
+          "placement_xyz": [
+            0.0,
+            1202.0,
+            0.0
+          ],
+          "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+          "instance_placements": [
+            [
+              0.0,
+              1202.0,
+              0.0
+            ]
+          ],
+          "instance_labels": [],
+          "instance_notes": [
+            "nominal rack position for viewing - how 004-8100 fits is shown on weldment drawing 012-6873"
+          ],
+          "instance_axes": [],
+          "local_datum_convention": "UNRESOLVED",
+          "profile_rotation_deg": null,
+          "end_plate_class": null,
+          "weld_land_top_mm": null,
+          "weld_land_bottom_mm": null,
+          "corner_relief": null,
+          "corner_relief_mm": null,
+          "end1_condition": "UNKNOWN",
+          "end2_condition": "UNKNOWN",
+          "features": {
+            "holes": [],
+            "contours": [
+              {
+                "contour_id": "004-8100-BLANK",
+                "points": [
+                  [
+                    0.0,
+                    0.0
+                  ],
+                  [
+                    397.0,
+                    0.0
+                  ],
+                  [
+                    397.0,
+                    244.0
+                  ],
+                  [
+                    0.0,
+                    244.0
+                  ],
+                  [
+                    0.0,
+                    0.0
+                  ]
+                ],
+                "is_outer": true,
+                "closed": true,
+                "simple": true,
+                "area_mm2": 96868.0,
+                "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+                "evidence": {
+                  "source_object_ids": [],
+                  "page": 1,
+                  "extraction_method": "SCHEDULE_TABLE",
+                  "raw_value": "Cutting plate 244x397x10",
+                  "confidence": 1.0,
+                  "note": "rectangle of the stated size; the finished outline is on drawing 004-8100",
+                  "ink": [
+                    3043.31982421875,
+                    2155.141357421875,
+                    3323.526611328125,
+                    2165.420166015625
+                  ]
+                }
+              }
+            ],
+            "end_cuts": [],
+            "cope_features": [],
+            "corner_cuts": [],
+            "notch_features": [],
+            "bend_features": [],
+            "copes": 0,
+            "notches": 0,
+            "bends": 0,
+            "mitres": 0,
+            "scribes": 0,
+            "weld_instruction": null,
+            "validation_status": "EXTRACTED"
+          },
+          "geometry_status": "BASE_SOLID_ONLY",
+          "release_state": "BLOCKED_RFI",
+          "nc_block_reasons": [
+            "DRAWING_STATUS_UNKNOWN (012-6873.pdf): the title block status field is empty or unresolved; approval state cannot be established.",
+            "MEMBER_DATUM_CONVENTION_UNRESOLVED",
+            "PART_DETAILED_ON_OWN_DRAWING:004-8100",
+            "PART_PLACEMENT_LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+            "PROFILE_ROTATION_UNRESOLVED",
+            "REVIEWER_APPROVAL_NOT_RECORDED"
+          ],
+          "machine_route": "V-325",
+          "evidence": {
+            "source_object_ids": [],
+            "page": 1,
+            "extraction_method": "SCHEDULE_TABLE",
+            "raw_value": "Cutting plate 244x397x10",
+            "confidence": 1.0,
+            "note": null,
+            "ink": [
+              3043.31982421875,
+              2155.141357421875,
+              3323.526611328125,
+              2165.420166015625
+            ]
+          },
+          "validation_messages": [
+            "PARTS_LIST_ROW: item 2, 1 off, 'Cutting plate 244x397x10', version 04"
+          ]
+        }
+      ]
+    }
+  ]
+}

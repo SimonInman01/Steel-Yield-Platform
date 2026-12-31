@@ -1,0 +1,85 @@
+name: tekla_bare
+title: Tekla assembly drawing issued with no template
+description: 'A single assembly drawn from Tekla with the drawing template stripped
+  off: no frame, no title block, no cutting list, and nothing on the page but the
+  views, the dimensions, the part marks and a "Tekla Structures Partner" watermark
+  across the whole sheet. The drawing content sits wherever Tekla put it rather than
+  inside a frame, so the sheet size says nothing about the drawing size.
+
+  Everything the other profiles take from the title block is simply absent here -
+  the drawing number, the revision, the status, the execution class and the parts
+  list. What stands in for the list is Tekla''s own annotation against each member,
+  "8881 (CHS219.1*10.0 x 8855)", which states the mark, the profile and the
+  manufacturing length. src/bare_sheet.py reads those into a cutting list so the
+  rest of the pipeline has something to work from.
+
+  '
+reader: pipeline
+notation: default
+identify:
+  # There is no title block at all, and that absence is the signature: a profile
+  # keyed on a field being present cannot match this sheet, and this one must not
+  # match a sheet that has one.
+  no_title_block: true
+  member_note: ^\s*\w+\s*\(.+[x×]\s*\d+\s*\)\s*$
+  mark_pattern: ^[FM]\d{1,4}$
+  watermark: Tekla Structures
+sheet:
+  drawn_page: A0
+  frame: none
+  title_block: none
+  schedule: none
+reading:
+  part_list:
+    note: 'There is no cutting list. The member annotation is the only statement of
+      a profile anywhere on the sheet, and it covers the main member alone. Every
+      fitting - F22, F45, F145, F219, F248, F296, F300, F305, F313, F318, F319,
+      F320, F322, M23, M618, M619, M620, M621 on C10 - is a mark with a leader and
+      nothing else: no profile, no thickness, no length, no quantity. Their sizes
+      are drawn, not written, so they have to be measured off the sections, and
+      until that is built they are reported as marks seen and not resolved rather
+      than guessed at.
+
+      '
+  assembly_mark:
+    note: 'With one member annotation on the sheet, the mark in front of the bracket
+      is the assembly''s mark as well as the member''s - that is why Tekla writes
+      the assembly position there. With more than one there is nothing on the page
+      that says which assembly is being drawn, and the sheet has no banner to fall
+      back on.
+
+      '
+  scale:
+    solve_from: printed_dimensions
+    note: 'Nothing states a scale and nothing may be measured along the member: the
+      elevation is broken, twice on C10. The breaks leave the printed dimensions
+      reading true across the gap, so the member''s own ordinate chain measures
+      short - 0.102 pt/mm against the 0.266 the bolt gauges give - and a reader
+      that trusts it puts every fitting at roughly two fifths of its true station.
+
+      The scale that does hold up comes from the printed dimensions against the
+      distance they span: the 70-70-70 bolt gauge in the elevation and the 35/35
+      gauges in sections B-B, C-C and D-D all measure 0.2657 pt/mm, and the bolt
+      holes then come out at 22.5 mm, which is a Ø22 hole. Two independent
+      readings of the same number in different places is what makes it a scale
+      rather than a coincidence.
+
+      '
+  sections:
+    note: 'The sections are where this sheet keeps its fitting sizes. B-B, C-C and
+      D-D each draw the tube in section as a hatched annulus with the plates that
+      meet it, dimensioned across and along - C-C gives F145 at 251 and 116 with
+      four bolts, and F248 at 351 and 116 with its bolts at 35 either side of the
+      centre line. A reader that works the sections gets the fittings; one that
+      works only the elevations gets the member and nothing else.
+
+      '
+  profiles:
+    note: 'A hollow section states its own size, so CHS219.1*10.0 is read rather
+      than looked up: 219.1 outside diameter, 10 mm wall, and a mass per metre
+      computed from those two figures at 7850 kg/m3, which comes to 51.6 kg/m and
+      agrees with the published value. There is no catalogue entry to add anything,
+      and before this was read a tube resolved as nothing at all and the whole
+      sheet converted to an empty project.
+
+      '

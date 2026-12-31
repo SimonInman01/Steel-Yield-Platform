@@ -61,6 +61,13 @@ SEARCH += [
     Path(r"C:\TeklaStructuresModels\Reference DIGI-STEEL TEKLA-EXTEND-V11.0 1"
          r"\Reference DIGI-STEEL TEKLA-EXTEND-V11.0\PlotFiles"),
     Path.home() / "OneDrive - Voortman Steel Group" / "Pictures" / "PlotFiles",
+    # The VS21-0097 columns. These are the only sheets in reach that draw a
+    # third long view, and they are the ones the IFC reference in
+    # tools/assembly_check.py scores, so a reading of them is worth pinning
+    # here as well: that harness measures distance from the detailer's model
+    # and this one records what the reader actually said.
+    Path(r"C:\TeklaStructuresModels\VS21-0097 Nieuwbouw Engineering Center"
+         r"\VS21-0097 Nieuwbouw Engineering Center\PlotFiles"),
 ]
 
 
@@ -144,39 +151,336 @@ SHEETS: dict[str, Sheet] = {
     # fixing them arrives here as a reviewable diff.
     "B35": Sheet(
         "merk", "Merk B35 - MERK.pdf",
-        known_open={"placement": "2 plates UNRESOLVED_ALONG_MEMBER (F13, F59)"}),
+        known_open={"placement": "F46 is one instance short of its 7 - six "
+                                 "outlines are drawn and the seventh is not"}),
     "C11": Sheet(
         "merk", "Merk C11 - MERK.pdf",
-        known_open={"placement": "3 plates UNRESOLVED_ALONG_MEMBER "
-                                 "(F16, F50, P16)"}),
+        corroborated={
+            "end_plates": "F17 at -20 and the raked F23 reach 5817 mm over a "
+                          "5785 mm member, which is the printed envelope",
+            # Both were on the assembly origin. Each is drawn only inside a
+            # section - F50 in D - D, P16 in B - B - and each is drawn there
+            # *hatched*, which is the sheet saying the cutting plane passes
+            # through it rather than showing it beyond the cut.
+            #
+            # Three faults had to go first. D - D's station was being read off
+            # the arrow rather than the cutting line, 20 pt and 52 mm away;
+            # then off an ordinate row whose nearest tick was a shortened span
+            # distant, 918 mm of extrapolation; and P16, which measures like a
+            # cap at 216 x 206 on a 240 x 230 section, was being posted to an
+            # end of the member by that resemblance while B - B cuts it at
+            # 3439, out in the member.
+            "from_sections": "F50 at 4765 and P16 at 3439, both hatched in "
+                             "their own section so the plane cuts them there; "
+                             "4765 is the sheet's own printed ordinate, 13 pt "
+                             "from the cutting line",
+            # F16 moved from 3337 to 3414, and the move is a correction.
+            # 3337 came off one 10 x 100 strip in the plan, read as the plan
+            # outline of a 240-deep stiffener - in a section 230 deep. The
+            # plate is 10 x 240 x 100 lying on the flange, whose width is
+            # exactly 240, and once an edge is followed through its change of
+            # ink all three long views draw it at one x: 100 x 240 in the
+            # plan and in the underside, 100 x 10 on edge in the elevation.
+            # Its offsets are read now instead of assumed.
+            "f16_in_three_views": "F16 reads 3414 from three outlines at one "
+                                  "page x, its 240 mm matching the flange "
+                                  "width; the old 3337 came from a single "
+                                  "strip and a turn the section cannot hold",
+        },
+        known_open={
+            # The honest limit of a station taken off a cutting plane. Not a
+            # "placement" note: every part on this sheet is now placed, and
+            # that key is tied to the unresolved count.
+            # P16 came off this note. Its own 10 x 206 elevation outline is
+            # read now - it is drawn solid for part of its run and dashed
+            # where the member covers it - and it gives 3337, a printed
+            # ordinate, with the cutting plane at 3439 falling 102 mm into a
+            # 216 mm piece. The outline gives the origin; the cut only ever
+            # said the piece spans that station.
+            "section_station": "a cut says the piece spans that station, not "
+                               "where it starts: F50 is 116 long, so its "
+                               "origin carries that much uncertainty",
+        }),
     "B32": Sheet(
         "merk", "Merk B32 - MERK.pdf",
-        known_open={"placement": "6 plates UNRESOLVED_ALONG_MEMBER "
-                                 "(F13, F3, F4, F60, F62, F64)"}),
+        corroborated={
+            "end_plates": "15 + 5615 + 10 = 5640, the printed envelope: F4 "
+                          "sits at -15 and F62 at 5615, both found from their "
+                          "own outlines rather than from the length chain",
+            # Was 230 mm, which is off a 150 mm wide beam altogether. The
+            # plan's member band had been built from the lower flange edge
+            # and an ordinate chain row one width below it, so every offset
+            # measured in that view came out a width adrift. See B26.
+            "across_member": "F59 sits 80 mm off the centreline, 5 mm clear "
+                             "of a 150 mm flange - a 10 mm plate against its "
+                             "outside face",
+        },
+        # F59's second instance was found once the member's own face was
+        # allowed to close an outline: 755 and 4755, each 5 mm past one of the
+        # chain's two interior ticks at 750 and 4750.
+        known_open={"placement": "F3, F60 and F64 are "
+                                 "UNRESOLVED_ALONG_MEMBER"}),
     "B38": Sheet(
         "merk", "Merk B38 - MERK.pdf",
-        known_open={"placement": "4 plates UNRESOLVED_ALONG_MEMBER "
-                                 "(F13, F3, F4, F58)"}),
+        corroborated={
+            "end_plates": "15 + 5615 + 10 = 5640, the printed envelope, with "
+                          "F4 at -15 and F58 at 5615",
+            "across_member": "F46 sits 80 mm off the centreline, the same "
+                             "reading as B32's F59 on the same detail",
+        },
+        # Both F46 instances now read, 755 and 4755, the same pair as B32's
+        # F59 on the same detail.
+        known_open={"placement": "F3 is UNRESOLVED_ALONG_MEMBER"}),
     "C10": Sheet(
         "merk", "Merk C10 - MERK.pdf",
-        known_open={"placement": "3 plates UNRESOLVED_ALONG_MEMBER "
-                                 "(F17, F29, F7)"}),
+        corroborated={
+            "end_plates": "20 + 6668 + 12 = 6700, the printed envelope, with "
+                          "F17 at -20 and F29 at 6668",
+            "ordinate_rows": "F7's three read 1325, 2325 and 3325 and F19's "
+                             "pair 2330 and 3330 - every one of them a "
+                             "printed ordinate with its own tick at the "
+                             "plate",
+        },
+        # F7 used to have one of its three placed, at 2825. All three read
+        # now, at 1325, 2325 and 3325, and each of those is a printed
+        # ordinate with its own tick at the plate. 2825 was what reading all
+        # three off one row gives: that row runs 1325 straight to 3325 over a
+        # shortened stretch and the middle plate is 500 mm back from the far
+        # tick *across the break*. The row that dimensions it is a row of its
+        # own and prints 2325. Same for F19's pair, now 2330 and 3330, five
+        # millimetres past their own ticks the way every cleat on this sheet
+        # sits five past its own.
+        known_open={}),
     "B26": Sheet(
         "merk", "Merk B26 - MERK.pdf",
+        corroborated={
+            # Recorded here as -70 until an Onderaanzicht on the column
+            # sheets forced the member band to be resolved properly. The
+            # plan's best pair of parallels 150 mm apart was the beam's
+            # lower flange edge and an ordinate chain row 150 mm below it,
+            # which put the centreline a whole flange width low; every F46
+            # then read 70 mm the wrong side of it. The sheet draws its own
+            # plan centreline at page y 571, and the corrected band centre
+            # is 571.0.
+            "across_member": "F46's four read 80 mm off the centreline, 5 mm "
+                             "clear of a 150 mm flange, which is a 10 mm "
+                             "plate lying against its outside face - and the "
+                             "band they are measured from lands on the "
+                             "centreline the sheet itself draws",
+        },
         known_open={
-            "placement": "4 plates UNRESOLVED_ALONG_MEMBER (F13, F59, F60, SP4)",
+            # F13's six come out 780, 2780, 4780, 6780, 7165, 10780. Five
+            # of those are a 2000 mm grid and B35 draws the same plate on the
+            # same grid, so 7165 is the odd one and 8780 is the station it
+            # most likely belongs at. Recorded rather than corrected: there
+            # is no reference for this sheet, and a grid is a pattern, not
+            # evidence.
+            #
+            # F59 came off this list once the member's own face was allowed to
+            # close an outline: both its instances now read, at 7170 and
+            # 10785, and 7170 sits 5 mm past F13's 7165 the way every other
+            # cleat on the sheet sits 5 mm past its own tick.
+            #
+            # And F13's odd one is closed. It now reads 8780 - the station
+            # this note predicted from the grid - because it is read from the
+            # row that has a tick at it instead of from the first row on the
+            # sheet. F59's companion moved with it, 7170 to 8785, keeping the
+            # same 5 mm. A prediction that the sheet then confirms is worth
+            # more than the prediction was.
+            "placement": "F46 is one instance short of its 5; F60 and SP4 "
+                         "are UNRESOLVED_ALONG_MEMBER",
             # Found by recording this sheet. The schedule reader takes two rows
             # that are not parts: the column heading Pos, whose "designation"
             # is the heading PROFIEL, and the finish note "conservering:",
             # whose designation is the heading FINISH. Both come out typed
             # SECONDARY_MEMBER with no quantity and no length, and no other
             # sheet in this set does it - so it is a B26 reading fault, not a
-            # convention. It also drags the real member, B26 itself, out of
-            # MAIN_MEMBER and into SECONDARY_MEMBER.
+            # convention.
+            #
+            # It used to drag the real member, B26 itself, out of MAIN_MEMBER
+            # and into SECONDARY_MEMBER as well. That half is closed: the main
+            # part is now identified from the envelope and the lengths and the
+            # answer is recorded on the part, so the 11,570 mm IPE300 is typed
+            # MAIN_MEMBER whatever the heading rows do. The phantom rows are
+            # still read, and are still what this entry is for.
             "schedule": "two schedule heading rows are read as parts - 'Pos' "
-                        "(PROFIEL) and 'conservering:' (FINISH) - and the real "
-                        "member is typed SECONDARY_MEMBER as a result",
+                        "(PROFIEL) and 'conservering:' (FINISH)",
         }),
+
+    # -- the VS21-0097 columns --------------------------------------------
+    # The only sheets in reach that draw a third long view. Everything the
+    # beam sheets above exercise happens on two views; these are where an
+    # Onderaanzicht decides whether 28 of a column's 30 lugs are read at all.
+    # Recorded here as well as scored in tools/assembly_check.py, because the
+    # two ask different questions: that one measures how far the reading is
+    # from the detailer's model, this one pins what the reader said so a
+    # change arrives as a reviewable diff.
+    "K324": Sheet(
+        "merk", "Merk K324 - KOLOM.pdf",
+        corroborated={
+            # This sheet is here because it found the scale fault. Its solve
+            # answered 0.268306 pt/mm where eight printed hole callouts and
+            # the member's own 250 mm depth - measured 490 times over - all
+            # say 0.267173. Four tenths of one percent, invisible on a 100 mm
+            # cleat and 1.9 mm on a 460 mm plate, which is past the match
+            # tolerance: P1319, P1320 and Pr1866, the three largest fittings
+            # on the sheet, matched no outline at all and nine pieces sat on
+            # the origin for want of a number in the fifth decimal place.
+            "scale": "0.267173 pt/mm, which is what the hole callouts, the "
+                     "member band and K352's own solve all say",
+            "stubs": "P1317, P1318, P1320 and Pr1866 read 2910, 6030 and "
+                     "9150 and P1319 2850, 5970 and 9090 - the same stations "
+                     "K352 carries, every one of them within a millimetre of "
+                     "the detailer's model",
+            # The P1463 pair came off the known-open list with the view
+            # box. Both angles are drawn in full in the Bovenaanzicht and in
+            # the Onderaanzicht, as their own L cross-section, 70 x 70 - but
+            # they hang 3 mm over the end of the column and the plan's box
+            # stops 0.03 pt short of them, so every stroke of both was
+            # thrown out of the pool before anything could be walked. The
+            # elevation draws the pair on top of one another and sees one.
+            "overhanging_angles": "P1463's two read 11618 at 160 mm either "
+                                  "side of the column, which is where the "
+                                  "detailer's own model has them",
+            "every_piece": "all 62 of K324's pieces are placed within 25 mm "
+                           "of the detailer's own model",
+        },
+        known_open={}),
+    "K352": Sheet(
+        "merk", "Merk K352 - KOLOM.pdf",
+        corroborated={
+            "underside": "P1468's 28 read stations are every one of them "
+                         "exact against the detailer's model, in pairs 162.5 "
+                         "mm either side of the column and 132.5 under it - "
+                         "a 15 mm plate on the underside of a 250 section. "
+                         "The Onderaanzicht draws all 28 and the elevation "
+                         "shows 12 of them edge-on.",
+            "cap": "P1323 seats on the member end at 11650, which is the "
+                   "printed 11690 read from under the 20 mm base plate",
+            # Pr1866's three and P1319's third came off the known-open list
+            # with the hidden outlines: the elevation draws them dashed,
+            # behind the stub detail in front of them, and nothing here
+            # walked a dashed stroke. All seven new stations agree with the
+            # detailer's model.
+            "drawn_behind": "Pr1866 reads 2910, 6030 and 9150 and P1319's "
+                            "third reads 2850, every one of them exact "
+                            "against the detailer's model",
+            # P1320's three and the last two P1468 came with the ink-change
+            # walk: they are drawn partly behind the stub detail in front of
+            # them, so neither the solid strokes nor the dashed ones close
+            # their outline on their own.
+            "across_an_ink_change": "P1320 reads 2910, 6030 and 9150 and all "
+                                    "30 P1468 are now stationed",
+            # And the rest came with the backtracking walk: P1322's pair,
+            # P1253's six, P1318's third and P1454's second. P1322 is the
+            # case that needed it - 262 mm of its side lies along the 310 mm
+            # edge of the IPE300 bracket beside it, so the corner has two
+            # ways out and a greedy chain takes the wrong one.
+            "ambiguous_corners": "P1322 reads 5748 and 8892 and P1253 "
+                                 "all six at 3320, 6440 and 9560",
+            # The last two. P1463's pair is drawn in full in both of the
+            # views that count pieces, as its own L cross-section, and hangs
+            # 3 mm over the end of the column where the view's box stops.
+            # P1321 is drawn against the side of the IPE300 bracket and
+            # shares an edge with it: the walk went down the bracket's own
+            # 310 mm edge, turned back up the plate's, round three sides of
+            # the plate and on round the bracket, so the bracket closed with
+            # the plate's edges spliced into it and the plate closed
+            # nothing. An outline does not pass through the same corner
+            # twice.
+            "angles_over_the_end": "P1463's two read 11618 at 160 mm either "
+                                   "side of the column, exact against the "
+                                   "detailer's model",
+            "shares_an_edge": "P1321 reads 2653.4 against a modelled 2653.4",
+            "every_piece": "all 62 of K352's pieces are placed within 25 mm "
+                           "of the detailer's own model",
+        },
+        known_open={}),
+    "K323": Sheet(
+        "merk", "Merk K323 - KOLOM.pdf",
+        corroborated={
+            "cleats": "27 of P1496's 29 and all 3 of P1497 are exact against "
+                      "the detailer's model. The Bovenaanzicht and the "
+                      "Onderaanzicht draw the same cleats - the sheet is one "
+                      "picture seen twice - and the elevation's two rows are "
+                      "what tells the top-face ones from the bottom-face "
+                      "ones.",
+            # P1308 was on the known-open list. It is drawn in full in the
+            # elevation at the column base - 200 x 205 mm - but with three
+            # sides only, the member's own top face closing the fourth, and
+            # its near side split in two where the base plate lands on it.
+            # Neither a rectangle of four matching edges nor two sides of
+            # equal span could see it. Its mark could not rescue it either:
+            # the box sits 33 pt left of where the elevation's geometry
+            # begins, so it was in no view at all, though its leader lands on
+            # the member.
+            "base_plate_stiffener": "P1308 reads 100 mm, which is where the "
+                                    "detailer's own model has it",
+            # P1324 was on the known-open list, said to be drawn only in the
+            # sections. It is not: the Bovenaanzicht and the Onderaanzicht
+            # each draw three of them in full, and the elevation draws all
+            # six on edge - every one of them dashed, because the plate is
+            # packed under a UNP240 bracket and the member is in front of it.
+            # The solid copy of its far edge stops either side of where the
+            # bracket crosses; only the hidden outline runs the whole way
+            # round. Nothing here walked a dashed stroke, so six pieces of
+            # steel read as none.
+            "packers_under_the_brackets": "P1324's six read 2880, 6000 and "
+                                          "9120, two at each station, one on "
+                                          "the upper face and one on the "
+                                          "lower, within 0.1 mm of the "
+                                          "detailer's own model",
+            # The three stub plates were said here to be drawn only in the
+            # sections. They are not: the elevation draws each in full, every
+            # edge solid-dashed-solid, the ink changing where the plate goes
+            # behind the column's faces and behind the bracket's flanges.
+            # Neither pool closes such an outline alone. The third UNP240
+            # stub came with them - its outline was said to be drawn over by
+            # the zinkuitloop detail, and it closes too.
+            "stub_plates": "P1328 reads 2886.2 against a modelled 2886.2, "
+                           "P1329 6000.4 against 6000.0 and P1330 9075.8 "
+                           "against 9075.4; all three UNP240 stubs now read, "
+                           "at 2880, 6000 and 9120",
+            "every_piece": "all 47 of K323's pieces are placed within 25 mm "
+                           "of the detailer's own model - the 29 P1496 are "
+                           "15 on the upper face and 14 on the lower, the "
+                           "fifteenth lower position being a P1497",
+        },
+        # Nothing is left on the origin. The last P1496 was the one at 5760
+        # on the lower row: P1329 covers the top 10 mm of its far side, so
+        # that side is drawn solid for 50 mm and dashed again for 10, which
+        # leaves a short run inside a long one both starting at the same
+        # corner. The walk met two ways out and took the short one.
+        known_open={}),
+    "K345": Sheet(
+        "merk", "Merk K345 - KOLOM.pdf",
+        corroborated={
+            # Three of the six UNP220 brackets were on the origin. The
+            # elevation draws the pair at a station on top of one another
+            # and can only count one; the two views that *do* count them
+            # each draw both, 220 mm along the member by the channel's 80 mm
+            # flange - and a 199 x 175.5 stiffener stands across the inner
+            # edge of each, which the exporter deals with by not drawing
+            # that edge. Three sides and two 9 mm stubs close nothing. The
+            # stiffener's own outline is on the sheet, dashed, so the gap is
+            # measured rather than assumed.
+            "brackets": "Pr1904's six read 2905, 6008 and 9145, two at each "
+                        "station, 175.5 mm either side of the column - "
+                        "every one of them within 0.2 mm of the detailer's "
+                        "own model except the middle pair, 17.3 mm short "
+                        "where the sheet's own ordinate is",
+            # And the band they are measured from. The Onderaanzicht prints
+            # its last ordinate along the member's own near face, so the
+            # veto that keeps a chain row out of a member band took the face
+            # with it and the band came back 339 mm up the page. The two
+            # views then disagreed about which face each bracket was on.
+            "underside_band": "the Onderaanzicht's member band is the black "
+                              "contour at its own faces, not the row the "
+                              "navy ordinate line shares with one of them",
+            "every_piece": "all 24 of K345's pieces are placed within 25 mm "
+                           "of the detailer's own model",
+        },
+        known_open={}),
 }
 
 
@@ -278,6 +582,9 @@ def _part_entry(part) -> dict:
         "corner_cuts": cuts,
         "end_cuts": ends,
         "copes": len(f.cope_features or []),
+        "notches": sorted(
+            [n.edge, _r(n.start_mm), _r(n.length_mm), _r(n.depth_mm)]
+            for n in (f.notch_features or [])),
         # Where each physical instance of this schedule row ended up. A plate
         # left at the origin reads as (0, 0, 0) here, which is what a collapsed
         # instance looks like and why the figures are recorded rather than the
@@ -334,10 +641,31 @@ def read(sheet_id: str, pdf: Path, sheet: Sheet | None = None) -> dict:
             "outlines": sum(1 for p in parts.values() if p["contours"]),
             "corner_cuts": sum(len(p["corner_cuts"]) for p in parts.values()),
             "end_cuts": sum(len(p["end_cuts"]) for p in parts.values()),
+            "notches": sum(len(p["notches"]) for p in parts.values()),
             "instances": sum(len(p["instances"]) for p in parts.values()),
+            # Instances with nowhere to go, not parts with an unresolved
+            # status. Those were the same number until a pass could place
+            # some of a part's instances and not the rest: a PARTIAL plate
+            # has real gaps in it and counting the status recorded none of
+            # them, so C10 read "every part is now placed" while two of
+            # F7's three were still sitting on the datum.
+            # An instance with nowhere to go - which is not the same as an
+            # instance at nought. The main member sits at nought because it
+            # IS the datum, and so does a lone plate on a sheet of its own:
+            # both are the reader asserting a position, and counting them
+            # made every single-part sheet declare a fault it does not have.
+            # So a zero counts only where the reader has not claimed it.
+            #
+            # Counting the *status* instead, as this did, stopped working
+            # when a pass could place some of a part's instances and pad the
+            # rest: the part is then PARTIAL and its gaps went unrecorded,
+            # so C10 read "every part is now placed" while two of F7's three
+            # were still on the datum.
             "unresolved_placements": sum(
                 1 for p in parts.values()
-                if str(p["placement_status"]).startswith("UNRESOLVED")),
+                if p["part_type"] != "MAIN_MEMBER"
+                and not str(p["placement_status"]).startswith("VALIDATED")
+                for i in p["instances"] if not i or abs(float(i[0])) <= 1e-9),
         },
         # The envelope the sheet itself states, kept beside the parts that have
         # to add up to it.
@@ -426,7 +754,7 @@ def differences(want: dict, got: dict, tol_mm: float = 0.3) -> list[str]:
                     "placement_status"):
             if a.get(key) != b.get(key):
                 out.append(f"{mark}.{key}: expected {a.get(key)!r}, read {b.get(key)!r}")
-        for key in ("contours", "hole_faces"):
+        for key in ("contours", "hole_faces", "notches"):
             av = [list(x) for x in a.get(key) or []]
             bv = [list(x) for x in b.get(key) or []]
             if av != bv:

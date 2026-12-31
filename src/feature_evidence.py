@@ -26,6 +26,10 @@ def _hole(h) -> dict:
     ev = h.evidence
     return {
         "feature_id": h.feature_id,
+        # What shape it is, not only how big. Without this a slot arrives at
+        # the viewer as a circle and is drawn as one.
+        "kind": h.kind,
+        "slot_length_mm": h.slot_length_mm,
         "diameter_mm": h.diameter_mm,
         "x_mm": h.x_mm,
         "y_mm": h.y_mm,
@@ -112,6 +116,31 @@ def _end_cut(c) -> dict:
     }
 
 
+def _notch(n) -> dict:
+    """A bite out of an edge, in the terms it is cut in.
+
+    Everything runs along the edge that is bitten, so on a flange it runs
+    along the member and on an end it runs across it. Carried for the same
+    reason a hole is: the IFC holds it as a property set, which can say a part
+    has a notch but not what ink it was read from.
+    """
+    ev = n.evidence
+    return {
+        "edge": n.edge,
+        "start_mm": n.start_mm,
+        "length_mm": n.length_mm,
+        "depth_mm": n.depth_mm,
+        "radius_mm": n.radius_mm,
+        "face": n.face,
+        "source": n.source,
+        "evidence": {
+            "raw_value": ev.raw_value if ev else None,
+            "note": ev.note if ev else None,
+            "ink": list(ev.ink) if ev and ev.ink else None,
+        },
+    }
+
+
 def _part(p) -> dict:
     ev = p.evidence
     return {
@@ -121,12 +150,23 @@ def _part(p) -> dict:
         "assembly_mark": p.assembly_mark,
         "part_type": p.part_type,
         "designation": p.profile.designation if p.profile else None,
+        # The grade as the sheet states it. Checked, not trusted: a grade and
+        # a thickness are each read separately and one changes what the other
+        # means, so the editor confirms them together.
+        "grade": p.material.grade if p.material else None,
         # The section's own dimensions, not just its name. A face view has to
         # be drawn the true width of the leg it represents: drawn nominal, a
         # gauge lands in the wrong place by eye even though its number is right.
         "profile_width_mm": p.profile.width_mm if p.profile else None,
         "profile_depth_mm": p.profile.depth_mm if p.profile else None,
         "profile_family": p.profile.family if p.profile else None,
+        # The material thicknesses. A face view without them shows the outline
+        # of a part and not the steel: a fabricator reads the leg or web
+        # thickness off the view to know what is being cut.
+        "web_thickness_mm": p.profile.web_thickness_mm if p.profile else None,
+        "flange_thickness_mm": (p.profile.flange_thickness_mm
+                                if p.profile else None),
+        "fillet_radius_mm": p.profile.fillet_radius_mm if p.profile else None,
         "length_mm": p.manufacturing_length_mm,
         "thickness_mm": p.thickness_mm,
         "width_mm": p.width_mm,
@@ -142,8 +182,17 @@ def _part(p) -> dict:
         },
         "holes": [_hole(h) for h in p.features.holes],
         "end_cuts": [_end_cut(c) for c in p.features.end_cuts],
+        "notches": [_notch(n) for n in p.features.notch_features],
         "corner_cuts": [_corner_cut(c, p.part_mark, n)
                         for n, c in enumerate(p.features.corner_cuts, 1)],
+        "bends": [
+            {"bend_id": b.bend_id, "at_mm": b.at_mm,
+             "angle_deg": b.angle_deg, "along": b.along,
+             "leg_mm": list(b.leg_mm or []),
+             "developed_mm": b.developed_mm,
+             "evidence": b.evidence.raw_value if b.evidence else None}
+            for b in p.features.bend_features
+        ],
         "contours": [
             {"contour_id": c.contour_id, "status": c.status,
              "area_mm2": c.area_mm2, "points": [list(pt) for pt in c.points]}

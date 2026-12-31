@@ -1,0 +1,161 @@
+{
+ "format": "LogicSteel fabrication feature evidence",
+ "version": "0.1",
+ "sheets": [
+  {
+   "sheet_id": "UB-UC-PFC - DRIOUN p39.pdf",
+   "source_file": "UB-UC-PFC - DRIOUN p39.pdf",
+   "source_path": "/Users/simoninman/Documents/Project Work/pdf_fabrication_interpreter/out/UB-UC-PFC - DRIOUN/_sheets/UB-UC-PFC - DRIOUN p39.pdf",
+   "sha256": "6e893628d7479deb77541ae45ebc3f6e2c5160d6f1014fc3c4c400b459d9bf59",
+   "plate_details": [],
+   "assemblies": [
+    {
+     "assembly_mark": "UNKNOWN",
+     "parts": [
+      {
+       "part_mark": "RB18/4",
+       "parent_mark": null,
+       "mark_kind": null,
+       "assembly_mark": "UNKNOWN",
+       "part_type": "MAIN_MEMBER",
+       "designation": "UB180*18",
+       "grade": "300PLUS",
+       "profile_width_mm": 90.0,
+       "profile_depth_mm": 175.0,
+       "profile_family": "UB",
+       "web_thickness_mm": 5.0,
+       "flange_thickness_mm": 8.0,
+       "fillet_radius_mm": 8.9,
+       "length_mm": 4136.0,
+       "thickness_mm": null,
+       "width_mm": 90.0,
+       "quantity": 1,
+       "placement_status": "VALIDATED",
+       "validation_messages": [],
+       "evidence": {
+        "raw_value": "pos=RB18/4 | profile=UB180*18 | material=300PLUS | qty=1 | length=4136 | weight=74.87",
+        "ink": null
+       },
+       "holes": [
+        {
+         "feature_id": "H001",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": null,
+         "y_mm": null,
+         "face": "v",
+         "coordinate_status": "UNPLACED",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22 by callout; station ? (NO_DIMENSION_UNDER_THE_HOLE); 117.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 0.5,
+          "ink": null
+         }
+        },
+        {
+         "feature_id": "H002",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": null,
+         "y_mm": null,
+         "face": "v",
+         "coordinate_status": "UNPLACED",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22 by callout; station ? (NO_DIMENSION_UNDER_THE_HOLE); 117.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 0.5,
+          "ink": null
+         }
+        },
+        {
+         "feature_id": "H003",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": null,
+         "y_mm": null,
+         "face": "v",
+         "coordinate_status": "UNPLACED",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22 by callout; station ? (NO_DIMENSION_UNDER_THE_HOLE); 57.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 0.5,
+          "ink": null
+         }
+        },
+        {
+         "feature_id": "H004",
+         "kind": "ROUND",
+         "slot_length_mm": null,
+         "diameter_mm": 22.0,
+         "x_mm": null,
+         "y_mm": null,
+         "face": "v",
+         "coordinate_status": "UNPLACED",
+         "datum": null,
+         "evidence": {
+          "raw_value": "D22 by callout; station ? (NO_DIMENSION_UNDER_THE_HOLE); 57.0 across face v (SIDE_CHAIN_CLOSING_ON_THE_DEPTH)",
+          "page": 1,
+          "extraction_method": "NATIVE_TEXT",
+          "confidence": 0.5,
+          "ink": null
+         }
+        }
+       ],
+       "end_cuts": [
+        {
+         "end": "START",
+         "angle_deg": 4.9,
+         "x_at_centre": 7.5,
+         "normal": [
+          -0.996195,
+          0.087156,
+          0.0
+         ],
+         "source": "DRAWING",
+         "direction_read": false,
+         "evidence": {
+          "raw_value": "START end leans 4.90 deg over the 175 mm depth; offset 15 printed",
+          "note": null,
+          "extraction_method": "NATIVE_VECTOR",
+          "ink": null
+         }
+        },
+        {
+         "end": "FINISH",
+         "angle_deg": 4.9,
+         "x_at_centre": 4128.5,
+         "normal": [
+          0.996195,
+          -0.087156,
+          0.0
+         ],
+         "source": "DRAWING",
+         "direction_read": false,
+         "evidence": {
+          "raw_value": "FINISH end leans 4.90 deg over the 175 mm depth; offset 15 printed",
+          "note": null,
+          "extraction_method": "NATIVE_VECTOR",
+          "ink": null
+         }
+        }
+       ],
+       "notches": [],
+       "corner_cuts": [],
+       "bends": [],
+       "contours": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

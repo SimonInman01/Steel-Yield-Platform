@@ -400,7 +400,8 @@ def _member_holes_from_chain(main, idx, layout, view_scales, sheet_scale, dims,
     }
 
 
-def _place_from_ordinates(assembly, idx, layout, sheet_scale, diag, all_rects) -> dict:
+def _place_from_ordinates(assembly, idx, layout, sheet_scale, diag, all_rects,
+                          paths=()) -> dict:
     """Place the plates the length chain could not, from the ordinate chain.
 
     Reported rather than silently applied: the chain that was used, whether each
@@ -456,21 +457,588 @@ def _place_from_ordinates(assembly, idx, layout, sheet_scale, diag, all_rects) -
             ),
         )]
 
-    if not (elevation and plan):
-        out["status"] = "NEED_ELEVATION_AND_PLAN"
+    # A sheet draws a fitting in the view that faces the face it is fixed to,
+    # and these column sheets have three such views, not two: five of the six
+    # in the corpus carry an "Onderaanzicht" under the elevation, and every
+    # cleat on the underside of the column is drawn there and nowhere else.
+    # Reading two of the three left K352 with twelve of its thirty P1468.
+    others = [(v.kind, v.bbox) for v in layout.views
+              if v.kind in ("BOTTOM", "REAR") and v.bbox]
+    out["long_views"] = ([v.kind for v in (elevation, plan) if v]
+                         + [k for k, _b in others])
+    # One long view is enough to place from. Demanding both of the named two
+    # refused sheets that draw everything in a single view, and now that each
+    # view carries its own member band and its own reading of which offset it
+    # supplies, there is nothing the pair gives that one does not.
+    if not (elevation or plan or others):
+        out["status"] = "NEED_A_LONG_VIEW"
         return out
 
-    out["parts"] = place_plates(
+    # A cap on a raked cut goes first. It has no axis-aligned outline to
+    # match, only its two drawn faces, and those fix the rake as well as the
+    # position. A rectangle search will still find *something* for it - a
+    # raked 20 mm plate projects as an 11.1 mm strip in the view it leans
+    # away from - and that strip put C11's F23 20 mm past the end of the
+    # member, squared off, in place of a reading good to four decimals. Two
+    # drawn faces outrank one projected width, so they are read first and
+    # the pass below leaves a station it finds alone.
+    # A fitting welded to the top or bottom of the member is drawn with three
+    # sides, the member's own face closing the fourth - and that face is a line
+    # running the whole length of the sheet, not an edge of the plate. A
+    # rectangle finder looking for four edges of one extent cannot see it, so
+    # those outlines are added here before anything is matched. K323 draws
+    # P1308 in full at the column base, 200 x 205 mm, and read it as nothing.
+    from .ordinate_placement import plates_on_the_member_face
+    face_rects = []
+    for view, across in ((elevation, depth), (plan, width),
+                         *[(v, width) for v in layout.views
+                           if v.kind in ("BOTTOM", "REAR") and v.bbox]):
+        if view is None or not view.bbox or not across:
+            continue
+        band = member_band(idx.lines, scale, across, view.bbox,
+                           avoid_y=[c.row_y for c in chains])
+        if band:
+            face_rects.extend(
+                plates_on_the_member_face(idx.lines, band, view.bbox))
+    # Most of what the face closes is already closed: a plate drawn with all
+    # four of its own edges is found twice, and two rectangles for one piece
+    # count it twice, which runs it straight into the quantity cap. K323 has
+    # 29 P1496 cleats and declined every one of them that way.
+    def _already(r) -> bool:
+        return any(abs(r.x0 - q.x0) <= 1.0 and abs(r.x1 - q.x1) <= 1.0
+                   and abs(r.y0 - q.y0) <= 1.0 and abs(r.y1 - q.y1) <= 1.0
+                   for q in all_rects)
+
+    face_rects = [r for r in face_rects if not _already(r)]
+    out["outlines_closed_by_the_member_face"] = len(face_rects)
+    all_rects = list(all_rects) + face_rects
+
+    # And a part on the far face is drawn dashed. Its hidden outline is the
+    # complete one - where the part passes behind something the solid copy
+    # stops and the dashed copy carries on - but nothing here walked the
+    # hidden strokes at all, so such a part was not read as misplaced, it was
+    # not read. K323 packs a 185 x 219 plate under each of three UNP240
+    # brackets, one on the upper face and one on the lower, and draws all six
+    # of them that way.
+    # One outline at a time, and checked against what is already held: the
+    # view boxes overlap - K352's Onderaanzicht reaches 200 pt up into the
+    # Vooraanzicht - so a loop drawn once is offered by two views, and two
+    # outlines for one piece count it twice. Which view it belongs to is
+    # settled later, by the centreline it is nearest; what matters here is
+    # that it is held once.
+    # And a part that passes behind other steel part of the way is drawn in
+    # both inks at once, the line changing exactly where it goes behind.
+    # K323's three stub plates are drawn solid-dashed-solid on all four edges
+    # and neither pool closes them alone.
+    # And a section mark's box can be laid out large enough to swallow a long
+    # view's own geometry, taking the lines with it: three sides of K352's
+    # P1318 went to B - B and the fourth to D - D, so the outline closed in
+    # neither. Looking over the area a view covers finds it; which view it
+    # belongs to is settled afterwards, by the centreline it is nearest.
+    # And where a part crosses in front of an edge the exporter does not draw
+    # that edge dashed - it stops drawing it. The edge arrives as two stubs
+    # either side of the thing in front and nothing in between, so three
+    # sides and two stubs close nothing. K345 draws a pair of UNP220 brackets
+    # at each of three stations and a stiffener stands across the inner edge
+    # of every one of them; the elevation draws the pair on top of one
+    # another, so six brackets read as three. That one runs last, because
+    # what closes the gap is the covering part's own outline and the pass
+    # above is where the hidden ones are found.
+    from .ordinate_placement import (plates_behind_a_nearer_part,
+                                     plates_drawn_across_an_ink_change,
+                                     plates_drawn_hidden,
+                                     plates_the_view_covers)
+
+    def _covered(_paths, bbox):
+        return plates_the_view_covers(idx.lines, bbox)
+
+    long_boxes = [v for v in (elevation, plan,
+                              *[w for w in layout.views
+                                if w.kind in ("BOTTOM", "REAR")])
+                  if v is not None and v.bbox]
+    hidden_rects = []
+    counted = {}
+
+    def _held(r) -> bool:
+        return _already(r) or any(
+            abs(r.x0 - q.x0) <= 1.0 and abs(r.x1 - q.x1) <= 1.0
+            and abs(r.y0 - q.y0) <= 1.0 and abs(r.y1 - q.y1) <= 1.0
+            for q in hidden_rects)
+
+    for name, finder in (("outlines_drawn_hidden", plates_drawn_hidden),
+                         ("outlines_across_an_ink_change",
+                          plates_drawn_across_an_ink_change),
+                         ("outlines_a_section_box_had_taken", _covered)):
+        counted[name] = 0
+        for view in long_boxes:
+            for r in finder(paths, view.bbox):
+                if not _held(r):
+                    hidden_rects.append(r)
+                    counted[name] += 1
+
+    counted["outlines_a_nearer_part_interrupts"] = 0
+    for view in long_boxes:
+        x0, y0, x1, y1 = view.bbox
+        covers = [(q.x0, q.y0, q.x1, q.y1)
+                  for q in list(all_rects) + hidden_rects
+                  if x0 <= q.x0 and q.x1 <= x1 and y0 <= q.y0 and q.y1 <= y1]
+        if not covers:
+            continue
+        for r in plates_behind_a_nearer_part(paths, view.bbox, covers):
+            if not _held(r):
+                hidden_rects.append(r)
+                counted["outlines_a_nearer_part_interrupts"] += 1
+
+    out.update(counted)
+    all_rects = list(all_rects) + hidden_rects
+
+    out["parts"] = {}
+    if elevation is not None:
+        out["parts"].update(place_inclined_plates(
+            assembly, chains[0], scale, elevation.bbox, depth, idx.lines,
+            end_cut=cut,
+        ))
+    out["parts"].update(place_plates(
         assembly, all_rects, chains[0], scale,
-        elevation.bbox, plan.bbox, depth, width, idx.lines, idx.texts,
-    )
-    # Anything still unplaced may be an inclined plate - a cap on a raked cut has
-    # no axis-aligned outline to match, only its two drawn faces.
-    out["parts"].update(place_inclined_plates(
-        assembly, chains[0], scale, elevation.bbox, depth, idx.lines, end_cut=cut,
+        elevation.bbox if elevation else None,
+        plan.bbox if plan else None,
+        depth, width, idx.lines, idx.texts, extra_views=others,
+        chain_rows=[c.row_y for c in chains], chains=chains,
     ))
-    out["status"] = "APPLIED" if out["parts"] else "NO_PART_OUTLINES_MATCHED"
+    # A plate the two views could not match may still be placed, because it is
+    # drawn somewhere else: in a section of its own. See below.
+    out["from_sections"] = _place_from_sections(
+        assembly, idx, layout, chains[0], elevation, depth, scale,
+        chains=chains)
+    # Last, and only for what is still loose: the mark that names the part.
+    # A box with a leader states which piece and where, and on a column sheet
+    # it is the only route to the second - the fittings are drawn edge-on and
+    # a 10 mm plate is 1.6 pt wide in plan, a line with no outline to match.
+    # It runs after the others because an outline drawn in two views is a
+    # stronger statement than a leader, and must not be overruled by one.
+    out["from_balloons"] = _place_from_balloons(
+        assembly, idx, layout, chains[0])
+    out["status"] = ("APPLIED"
+                     if (out["parts"] or out["from_sections"]
+                         or out["from_balloons"])
+                     else "NO_PART_OUTLINES_MATCHED")
     return out
+
+
+def _pad_to_schedule(assembly) -> dict:
+    """Give every part as many instances as the schedule counts.
+
+    Never fewer, never more, and never a position: a padded instance sits at
+    the datum with a note saying the reader could not place it. Dropping one
+    instead would shrink the assembly quietly, and a part that is three
+    pieces short is harder to notice than a part sitting at nought.
+
+    Returns what it padded, per mark, so a reviewer sees it as a list rather
+    than having to count instances back out of the model.
+    """
+    main = assembly.main_part
+    report: dict[str, dict] = {}
+    for part in assembly.parts:
+        if part is main:
+            continue
+        qty = part.quantity_per_assembly or 0
+        locs = list(part.instance_placements or [])
+        if not qty or len(locs) >= qty:
+            continue
+        had = len(locs)
+        dy, dz = (part.placement_xyz or (0.0, 0.0, 0.0))[1:]
+        frame = (part.instance_axes
+                 or [((1.0, 0.0, 0.0), (0.0, 1.0, 0.0))])[0]
+        labels = list(part.instance_labels or [])
+        notes = list(part.instance_notes or [])
+        axes = list(part.instance_axes or [])
+        while len(locs) < qty:
+            locs.append((0.0, float(dy), float(dz)))
+            labels.append(f"{part.part_mark}-{len(locs):02d}")
+            notes.append("along-member position UNRESOLVED: the schedule "
+                         "counts this piece and no view places it")
+            axes.append(frame)
+        part.instance_placements = locs
+        part.instance_labels = labels
+        part.instance_notes = notes
+        part.instance_axes = axes
+        if had == 0 and not (part.placement_status or "").startswith(
+                ("CENTRED", "COUNTED", "STANDALONE", "LAID_OUT")):
+            part.placement_status = "UNRESOLVED_ALONG_MEMBER"
+        report[part.part_mark] = {"had": had, "scheduled": qty}
+    return report
+
+
+def _place_from_balloons(assembly, idx, layout, chain) -> dict:
+    """Station every still-unplaced part its own mark points at.
+
+    Reports per mark rather than silently placing: a reviewer needs to see
+    how many balloons were found against how many the schedule counts, and
+    which readings the chain refused.
+    """
+    from .balloon_placement import (balloons_for, leader_ink,
+                                    stations_by_mark)
+
+    main = assembly.main_part
+    if main is None or chain is None:
+        return {}
+    length = float(main.manufacturing_length_mm or 0.0)
+    if length <= 0:
+        return {}
+
+    waiting = [p for p in assembly.parts
+               if p is not main
+               and not (p.placement_status or "").startswith(
+                   ("VALIDATED", "PLACED", "PARTIAL", "STANDALONE",
+                    "LAID_OUT"))]
+    if not waiting:
+        return {}
+
+    ink = leader_ink(idx.lines)
+    found = stations_by_mark(
+        balloons_for([p.part_mark for p in waiting], idx.texts, ink,
+                     layout.views),
+        chain, length)
+
+    report: dict[str, dict] = {}
+    for part in waiting:
+        recs = found.get(part.part_mark) or []
+        good = sorted((r for r in recs if "refused" not in r),
+                      key=lambda r: r["station_mm"])
+        refused = [r for r in recs if "refused" in r]
+        if not good:
+            if refused:
+                report[part.part_mark] = {
+                    "status": "NOT_PLACED",
+                    "balloons": len(recs),
+                    "why": sorted({r["refused"] for r in refused})[0],
+                }
+            continue
+        qty = part.quantity_per_assembly
+        if qty and len(good) > qty:
+            # More marks than the schedule counts is a misread of the ink,
+            # not a part that exists more often than its own quantity.
+            report[part.part_mark] = {
+                "status": "NOT_PLACED",
+                "balloons": len(good),
+                "why": (f"{len(good)} marks found for a part the schedule "
+                        f"counts {qty} of"),
+            }
+            continue
+
+        # The marks COUNT the pieces. They do not station them.
+        #
+        # Stationing a part at its leader's foot was tried and measured
+        # against the detailer's own model on all five columns: it put 133
+        # pieces somewhere other than where they are, against 2 before. The
+        # foot is not a datum - it is wherever the arrow was drawn, so the
+        # error scales with the part's own size. K323's P1330 landed 911 mm
+        # from its plate, and P1324's six marks scattered 114 to 786 mm
+        # around three modelled positions, with no offset to solve for.
+        #
+        # A part at the origin is the reader declining to say. A part 911 mm
+        # from where it goes is the reader saying something false, and on a
+        # fabrication model that is the worse of the two by far.
+        #
+        # So what is taken is the count, which the sheet states plainly: one
+        # mark drawn per piece, and three Pr1909 marks for a schedule that
+        # says three. That is corroboration of the quantity from the drawing
+        # rather than from the schedule alone.
+        dy, dz = 0.0, 0.0
+        prior = list(part.instance_placements or [])
+        if prior:
+            dy, dz = float(prior[0][1]), float(prior[0][2])
+        frame = (part.instance_axes or [((1.0, 0.0, 0.0), (0.0, 1.0, 0.0))])[0]
+        n = len(good) if qty is None else min(len(good), qty)
+        if n <= len(prior):
+            # Something already knows at least as much about this part.
+            report[part.part_mark] = {
+                "status": "COUNT_ALREADY_KNOWN", "balloons": len(good),
+                "expected_qty": qty,
+            }
+            continue
+        locs, labels, notes, axes = [], [], [], []
+        for i in range(n):
+            locs.append(prior[i] if i < len(prior) else (0.0, dy, dz))
+            labels.append(f"{part.part_mark}-{i + 1:02d}")
+            axes.append(frame)
+            notes.append("along-member position UNRESOLVED; this piece is "
+                         "counted from its own part mark on the drawing")
+        part.instance_placements = locs
+        part.instance_labels = labels
+        part.instance_notes = notes
+        part.instance_axes = axes
+        part.placement_status = "COUNTED_FROM_PART_MARKS"
+        report[part.part_mark] = {
+            "status": "COUNTED",
+            "balloons": len(good),
+            "expected_qty": qty,
+            "agrees_with_the_schedule": qty is not None and len(good) == qty,
+            "views": sorted({r["view"] for r in good}),
+            "note": ("the marks say how many pieces there are; where each one "
+                     "goes is not read from them"),
+        }
+    return report
+
+
+#: A part may be labelled on several views - the elevation calls it out and the
+#: section details it. Only a part named in exactly ONE section is placed from
+#: sections, because two sections naming one mark cannot say which of them it
+#: sits at, and a plate welded at the wrong floor is worse than one left loose.
+def _place_from_sections(assembly, idx, layout, chain, elevation,
+                         depth_mm, scale, chains=()) -> dict:
+    """Place what the elevation and plan could not, from the sections.
+
+    ``place_plates`` wants a plate's outline drawn as a rectangle in *both*
+    the elevation and the plan, which is how a stiffener on a beam appears.
+    A fitting on a column is not drawn that way: seen from the front it is a
+    line on edge, and its real shape is given in a section cut through it.
+    That section is already dimensioned - the detailer had to say where to
+    cut - so the station is printed on the sheet and does not need measuring.
+
+    So the evidence is read the way the sheet offers it: the cutting mark
+    fixes the station, the part labelled inside the section view says what
+    sits there, and nothing is measured off a view that may be shortened.
+    """
+    from .balloon_placement import enclosing_box, leader_foot, leader_ink
+    from .section_views import (find_section_marks, hatched_at,
+                                is_section_label, parts_detailed_in,
+                                place_at_station)
+    from .section_views import member_band as section_band
+
+    report: dict[str, dict] = {}
+    main = assembly.main_part
+    if main is None or chain is None or elevation is None or not depth_mm:
+        return report
+    ink = leader_ink(idx.lines)
+    band = section_band(idx.lines, elevation.bbox, scale, depth_mm)
+    if not band:
+        return report
+
+    printed = []
+    for t in idx.texts:
+        raw = (getattr(t, "text", "") or "").strip().replace(",", ".")
+        try:
+            printed.append((t.cx, float(raw)))
+        except ValueError:
+            continue
+    marks = {m.label: m for m in
+             find_section_marks(idx, elevation.bbox, band, chain, printed,
+                                chains=chains)}
+    if not marks:
+        return report
+
+    # Which sections name which part. A mark is only usable if exactly one
+    # section claims it and that section's own station is known.
+    #
+    # A label drawn *inside the elevation* is the elevation calling the part
+    # out, whatever view segmentation assigned it to. Views on a column sheet
+    # overlap heavily and the seed rule gives a text to whichever label sits
+    # nearest below it, so a callout in the middle of the elevation can end up
+    # owned by a section two metres away. On K323 that put P1328 at D-D's
+    # 9170 when the plate is at 3120 - six metres wrong, welded at the wrong
+    # floor. A section is drawn clear of the elevation, so its own labels are
+    # outside it, and that is the test.
+    from .section_views import label_owner
+    by_text = {t.id: t for t in idx.texts}
+    ex0, ey0, ex1, ey1 = elevation.bbox
+
+    def drawn_in_the_elevation(t) -> bool:
+        return ex0 <= t.cx <= ex1 and ey0 <= t.cy <= ey1
+
+    claims: dict[str, list] = {}
+    feet: dict[str, list] = {}
+    for view in layout.views:
+        if view.kind != "SECTION" or not is_section_label(view.label):
+            continue
+        mark = marks.get(view.label.strip())
+        named = set()
+        for tid in view.text_ids:
+            t = by_text.get(tid)
+            if t is None or drawn_in_the_elevation(t):
+                continue
+            part_mark = label_owner(t.text)
+            if part_mark:
+                named.add(part_mark)
+                feet.setdefault(part_mark, []).append(t)
+        for part_mark in sorted(named):
+            claims.setdefault(part_mark, []).append((view.label, mark))
+
+    by_mark = {p.part_mark: p for p in assembly.parts}
+    for part_mark, seen in sorted(claims.items()):
+        part = by_mark.get(part_mark)
+        if part is None or part is main or part.part_type != "PLATE":
+            continue
+        if part.placement_status.startswith(("VALIDATED", "PLACED_")):
+            continue
+        # More than one instance and a single station cannot be reconciled:
+        # the station says where one of them is, and placing them all there
+        # would stack six cleats inside each other.
+        if len(part.instance_placements or []) > 1:
+            report[part_mark] = {
+                "status": "NOT_PLACED",
+                "why": (f"{len(part.instance_placements)} instances against one "
+                        f"section station"),
+                "sections": [lbl for lbl, _ in seen],
+            }
+            continue
+        if len(seen) > 1:
+            report[part_mark] = {
+                "status": "NOT_PLACED",
+                "why": "named in more than one section, so which is not said",
+                "sections": [lbl for lbl, _ in seen],
+            }
+            continue
+        label, mark = seen[0]
+        # A section's station is where the *cut* is, not where every part it
+        # shows sits. The sheet says which of those two a part is: material the
+        # plane passes through is hatched, material merely visible beyond it is
+        # drawn as a bare outline. C11 hatches F50 in D - D, so the plane goes
+        # through that plate and the cut's station is the plate's station.
+        # K352 draws P1321 in B - B as a plain outline with its holes, so B - B
+        # says only which region - taking its station puts the plate 330 mm
+        # wrong.
+        #
+        # This is read before the extremity test below, because it is the
+        # drawing's own statement where that test is an inference from size.
+        # C11's P16 is 216 x 206 on a 240 x 230 section, so it measures like a
+        # cap and the inference sends it to an end of the member - but B - B
+        # cuts it at 3439, out in the member, where the hatching says it is.
+        cut_here = False
+        if mark is not None and mark.station_mm is not None:
+            for t in feet.get(part_mark, ()):
+                box = enclosing_box(t, ink)
+                foot = leader_foot(box, ink) if box else None
+                if foot is not None and hatched_at(idx.lines, foot):
+                    cut_here = True
+                    break
+        if cut_here:
+            station = float(mark.station_mm)
+            placed = place_at_station(part, station, member=main,
+                                      basis="SECTION_STATION_HATCHED")
+            report[part_mark] = {
+                "status": "PLACED" if placed else "NOT_PLACED",
+                "section": label,
+                "station_mm": station,
+                "why": "hatched in the section, so the plane cuts it here",
+                "basis": mark.basis,
+                "printed_mm": mark.printed_mm,
+            }
+            continue
+        from .weld_rules import fits_section_extremity
+        if not fits_section_extremity(part, main):
+            report[part_mark] = {
+                "status": "NOT_PLACED",
+                "why": ("does not cover the section, so the cutting plane "
+                        "says which region and not where"),
+                "sections": [lbl for lbl, _ in seen],
+            }
+            continue
+        if mark is None or mark.station_mm is None:
+            report[part_mark] = {
+                "status": "NOT_PLACED",
+                "why": f"{label} has no station of its own",
+                "sections": [label],
+            }
+            continue
+        # A plate that covers the cross section belongs at an end of the
+        # member, wherever it was drawn - the same rule that identified it.
+        # So a cut through it is an end cut, and a station out in the middle
+        # of the member contradicts the reading rather than completing it.
+        # K352's B-B cuts at 3110 on an 11650 column and names P1321, which
+        # sits at 2780: the section shows the plate, it does not cut it.
+        # A plate cannot lie further from its own end than its own size.
+        reach = float(part.manufacturing_length_mm or 0.0)
+        span = float(main.manufacturing_length_mm or 0.0)
+        station = float(mark.station_mm)
+        if span and min(abs(station), abs(span - station)) > reach:
+            report[part_mark] = {
+                "status": "NOT_PLACED",
+                "why": (f"{label} cuts at {station:g} mm, out in the member, "
+                        f"and a plate covering the section belongs at an end"),
+                "sections": [label],
+            }
+            continue
+        # The printed figure beside a section through a cap says *which* end
+        # the cap is on. It does not say where the cap is, and on these
+        # sheets it often is not a station at all: K324's C-C prints 11690,
+        # which is the assembly envelope measured from under a 20 mm base
+        # plate on an 11650 column - -20 to 11670. Read as the cap's near
+        # face it stood the plate 40 mm proud of the steel it is welded to,
+        # the same 40 mm on K324, K352 and K354.
+        #
+        # So the member's own end is used instead, which is the fabricator's
+        # rule for a plate that covers the cross section and the rule that
+        # identified it as one. The start end seats the plate outside the
+        # member, at minus its own thickness, the way the length-chain pair
+        # rule already does.
+        station = float(mark.station_mm)
+        seated = None
+        if span:
+            thick = float(part.thickness_mm or 0.0)
+            at_start = abs(station) < abs(span - station)
+            seated = -thick if at_start else span
+            if abs(seated - station) > 0.5:
+                station = seated
+        placed = place_at_station(part, station, member=main,
+                                  basis="SECTION_STATION")
+        report[part_mark] = {
+            "status": "PLACED" if placed else "NOT_PLACED",
+            "section": label,
+            "station_mm": station,
+            "seated_on_the_member_end": seated,
+            "printed_station_mm": mark.station_mm,
+            "basis": mark.basis,
+            "printed_mm": mark.printed_mm,
+        }
+    return report
+
+
+def record_main_member(assembly) -> dict | None:
+    """Write the identified main part's role onto the part itself.
+
+    The schedule types a row ``MAIN_MEMBER`` only when its part mark repeats
+    the assembly mark, and on the KOLOM sheets it never does: every row of
+    K323 came out ``SECONDARY_MEMBER``, the 11,650 mm column among them.
+    ``Assembly.main_part`` identifies it anyway, from the envelope and the
+    lengths - but that identification lived only inside the property, and
+    everything downstream asks the *part* what it is.
+
+    ``is_unplaced`` is the one that matters. It exempts the main member from
+    the origin rule, because on an assembly the origin is what the main member
+    *is*. Typed a secondary member, the column read as a fitting dumped at the
+    datum: it was written out with its schedule data and **no solid**, and with
+    no column standing there was nothing for the fittings to weld to either, so
+    the sheet produced no welds on top of no steel.
+
+    Two limits, both deliberate:
+
+    * Where the schedule typed a main member outright, nothing here touches
+      it. A stated fact outranks a derived one.
+    * Only a member is retyped. An assembly built from plates alone - SP8 -
+      has a plate for its main part, and a plate is typed by what it is, not
+      by the job it happens to be doing. Retyping it would send it through
+      the member openings and cope passes in the writer.
+
+    The IFC class is left as the schedule set it. Which entity a part is
+    written as is a classification question the reader has not been asked;
+    this is about where the part stands.
+    """
+    if any(p.part_type == "MAIN_MEMBER" for p in assembly.parts):
+        return None
+    main = assembly.main_part
+    if main is None or main.part_type != "SECONDARY_MEMBER":
+        return None
+    main.part_type = "MAIN_MEMBER"
+    return {
+        "part": main.part_mark,
+        "profile": main.profile.designation if main.profile else None,
+        "length_mm": main.manufacturing_length_mm,
+        "envelope_mm": assembly.overall_length_mm,
+        "why": "identified as the assembly's main part; the schedule typed it "
+               "SECONDARY_MEMBER because its mark does not repeat the "
+               "assembly mark",
+    }
 
 
 def run(pdf_path: str | Path, schema: str = "IFC2X3", page: int = 0,
@@ -667,6 +1235,11 @@ def run(pdf_path: str | Path, schema: str = "IFC2X3", page: int = 0,
             part.mass_kg_computed = profile.mass_per_m * (length / 1000) * qty
 
         assembly.parts.append(part)
+
+    # -- Stage 4b: record which row is the main member --------------------
+    retyped = record_main_member(assembly)
+    if retyped:
+        diag["main_member_retyped"] = retyped
 
     sheet.assemblies.append(assembly)
     assembly.total_mass_kg_computed = sum(
@@ -872,7 +1445,10 @@ def run(pdf_path: str | Path, schema: str = "IFC2X3", page: int = 0,
                                        f"{nch['edge'].lower()} edge at "
                                        f"{nch['start_mm']:g} and returns to it "
                                        f"{nch['length_mm']:g} mm later, "
-                                       f"{nch['depth_mm']:g} mm in"),
+                                       f"{nch['depth_mm']:g} mm in"
+                                       + (f", curving through it on a "
+                                          f"{nch['radius_mm']:g} mm radius"
+                                          if nch.get("radius_mm") else "")),
                             note="named from the traced outline")))
                 part.local_datum_convention = (
                     "PLATE_LOCAL_DSTV_X_ALONG_LENGTH_Y_ACROSS_WIDTH")
@@ -937,8 +1513,36 @@ def run(pdf_path: str | Path, schema: str = "IFC2X3", page: int = 0,
             [lines_by_id[i] for i in view.line_ids if i in lines_by_id], s, main_profile,
         )
         member_frame = None
+        dy = dz = None
         if member:
             dy, dz = plate_offset_from_member(rect, member, s)
+            # A fitting is welded to the member, so its own material has to
+            # reach it: at the furthest, half the section plus the fitting's
+            # own longest dimension. K352's P1454 came back 1091.7 mm off the
+            # centreline of a 250 mm column - the plate's face rectangle and
+            # the member outline were found in different views, so the
+            # subtraction measured the gap between two drawings. The
+            # along-member score never sees an offset like that, because it
+            # measures x; it rides into the model as steel a metre out in
+            # mid-air. Where the pair is impossible the measurement is
+            # declined and the convention below is used instead.
+            reach = max(float(part.width_mm or 0.0),
+                        float(part.manufacturing_length_mm or 0.0))
+            cap = max(float(main_profile.width_mm or 0.0),
+                      float(main_profile.depth_mm or 0.0)) / 2.0 + reach
+            if cap and (abs(dy) > cap or abs(dz) > cap):
+                geom_report.append({
+                    "part": part.part_mark,
+                    "offset_declined": f"dy {dy:.1f}, dz {dz:.1f} mm",
+                    "note": (f"a fitting {reach:g} mm long cannot sit that far "
+                             f"off the centreline of a "
+                             f"{main_profile.width_mm:g} x "
+                             f"{main_profile.depth_mm:g} member; the plate "
+                             f"rectangle and the member outline are not in "
+                             f"the same view"),
+                })
+                member, dy, dz = None, None, None
+        if member:
             part.placement_xyz = (0.0, round(dy, 3), round(dz, 3))
             part.placement_status = "VALIDATED"
             member_frame = {
@@ -1135,6 +1739,20 @@ def run(pdf_path: str | Path, schema: str = "IFC2X3", page: int = 0,
                                  "distance; nothing measured"),
                         **printed_report,
                     }
+            # Single-part sheets that state every hole by callout ("3 - 22ø")
+            # and place it by the dimension its extension line runs to. The
+            # count stands even where a position is not printed.
+            if not recovered:
+                from .callout_holes import holes_from_callouts
+                called, called_report = holes_from_callouts(main, idx)
+                diag["callout_holes"] = called_report
+                if called:
+                    main.features.holes = called
+                    recovered = {"part": main.part_mark, **called_report}
+                    if called_report["unplaced"]:
+                        main.nc_block_reasons.append(
+                            f"HOLES_NOT_ALL_PLACED: {called_report['unplaced']} of "
+                            f"{len(called)} stated holes have no printed position")
             if recovered:
                 diag["member_holes"] = recovered
             else:
@@ -1175,6 +1793,16 @@ def run(pdf_path: str | Path, schema: str = "IFC2X3", page: int = 0,
                 ]
                 break
         main.features.cope_features = copes
+
+        # Ends cut on the skew, read off the web view's outline and checked
+        # against the slope or offset the sheet prints.
+        if not main.features.end_cuts:
+            from .callout_holes import skewed_ends
+            cuts, ends_report = skewed_ends(main, idx)
+            diag["skewed_ends"] = ends_report
+            if cuts:
+                main.features.end_cuts = cuts
+                main.features.mitres = max(main.features.mitres, len(cuts))
         diag["copes"] = [
             {"part": main.part_mark, "end": c.end, "flange": c.flange,
              "length_mm": c.length_mm, "depth_mm": c.depth_mm}
@@ -1268,7 +1896,23 @@ def run(pdf_path: str | Path, schema: str = "IFC2X3", page: int = 0,
         diag["ordinate_placement"] = _place_from_ordinates(
             assembly, idx, layout, sheet_scale, diag,
             [r for rs in rects_by_view.values() for r in rs],
+            paths=pg.get_drawings(),
         )
+
+        # Every piece the schedule counts is in the assembly, whether or not
+        # a view says where. A part left with no instances at all is not
+        # unplaced - it is absent, and an absent part is absent from the
+        # count as well, which is the one failure here that is hardest to
+        # see. K352 schedules three IPE300 stubs as Pr1866, no long view
+        # draws an outline that matches them, and the assembly came out
+        # three pieces short with nothing saying so.
+        #
+        # The plate loop above has always padded to the scheduled quantity
+        # for this reason. Everything else is padded here, and says in its
+        # own note that the position is the reader declining rather than an
+        # answer; the writer withholds geometry at a zero station and the NC
+        # gate blocks on it.
+        diag["padded_to_schedule"] = _pad_to_schedule(assembly)
 
     classify_end_plates(project)
 

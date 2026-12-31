@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import math
 
-from .weld_rules import is_unplaced
+from .weld_rules import is_unplaced, on_a_member
 
 SAMPLES_PER_EDGE = 5
 SURFACE_TOL_MM = 0.35
@@ -72,7 +72,7 @@ def build_material_tester(assembly, tol: float = SURFACE_TOL_MM):
             # Believing that puts a phantom plate across the start of the member,
             # and every weld on the base plate then reads as buried in steel that
             # is not there - which is how six good runs on C11 were condemned.
-            if is_unplaced(part, i):
+            if is_unplaced(part, i, on_a_member(assembly)):
                 continue
             axis, ref = frames[i] if i < len(frames) else ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
             axis, ref = _norm(axis), _norm(ref)

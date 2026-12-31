@@ -1,0 +1,167 @@
+{
+  "generated_utc": "2026-12-11T13:10:17+00:00",
+  "provenance": [
+    {
+      "source_file": "Merk L3063 - STEIGERBUIS- Rev1.pdf",
+      "source_path": "/Users/simoninman/Documents/SteelYield/PDF-IFC/PDF/Merk L3063 - STEIGERBUIS- Rev1.pdf",
+      "sha256": "7adef64832bde5f09d54c9903ebbc0b31b8be5a5a7d5e51c7ed503582739737e",
+      "file_size": 16906,
+      "page_count": 1,
+      "page": 1,
+      "source_system": "Tekla Structures Educational 2018 Service Pack 1",
+      "producer": "PDFsharp 1.32.2608-h (www.pdfsharp.net)",
+      "drawing_title": "Merk L3063 - STEIGERBUIS- Rev1",
+      "drawing_number": null,
+      "drawing_revision": null,
+      "drawing_status": "UNKNOWN",
+      "drawing_date": "2018-11-09T10:17:32",
+      "project_name": "DHL Zaltbommel",
+      "project_number": "VS18-0069",
+      "drawn_by": null,
+      "sheet_format": null,
+      "drawing_scale": null,
+      "source_status": "ORIGINAL_PDF",
+      "geometry_mode": "VECTOR",
+      "language": "nl",
+      "units": "mm"
+    }
+  ],
+  "source_index": {
+    "text_objects": 98,
+    "line_objects": 1288,
+    "circle_objects": 0,
+    "image_objects": 0
+  },
+  "layout": {
+    "frame": [
+      14.17,
+      14.17,
+      1176.38,
+      827.72
+    ],
+    "title_block": [
+      14.17,
+      540.130615234375,
+      1176.38,
+      827.72
+    ],
+    "views": [
+      {
+        "view_id": "view_001",
+        "kind": "SECTION",
+        "label": "A - A",
+        "bbox": [
+          445.03900146484375,
+          291.96875,
+          711.4550170898438,
+          466.8677673339844
+        ],
+        "line_count": 129,
+        "circle_count": 0,
+        "text_count": 7
+      }
+    ]
+  },
+  "title_block_keys": {
+    "Aantal": "2",
+    "conservering": "conservering",
+    "Merk": "L3063",
+    "lengte (mm)": "740",
+    "Uitvoeringsklasse": "EXC2",
+    "Functionele tolerantie klasse": "1"
+  },
+  "general_notes": [
+    "Fabricage en montage volgens",
+    "Buizen en kokers S275",
+    "Alle lassen A=4 tenzij anders aangegeven",
+    "dit kan worden gelast dmv kettinglassen",
+    "Samensteller nr:               -                                           -",
+    "Aflasser nr:                 -                                                 -",
+    "Plaagslagen 16 7463 PH",
+    "PO Box 83 7460 AB"
+  ],
+  "scoped_note_grades": null,
+  "schedule": {
+    "found": false,
+    "columns": {
+      "qty": [
+        841.9733276367188,
+        870.1841430664062
+      ],
+      "material": [
+        759.4935302734375,
+        784.3527221679688
+      ],
+      "length": [
+        836.5039672851562,
+        870.7662963867188
+      ],
+      "weight": [
+        882.9921264648438,
+        916.9097900390625
+      ],
+      "pos": [
+        642.2410278320312,
+        655.677490234375
+      ],
+      "profile": [
+        686.638671875,
+        703.7637329101562
+      ]
+    },
+    "rows": [],
+    "totals": {
+      "pos": "L3063",
+      "profile": "B48.3/2.6",
+      "material": "S275J0H",
+      "length": "740",
+      "weight": "2.2"
+    }
+  },
+  "scale_calibration": null,
+  "scale_per_view": null,
+  "scale_is_uniform_across_views": null,
+  "geometry_reconstruction": null,
+  "member_holes": null,
+  "notation": {
+    "scores": {
+      "eltel_pl": 0,
+      "us_bom": 0
+    },
+    "profile": "default",
+    "basis": "DEFAULT",
+    "extended_by_reviewer": [],
+    "description": "Dutch and English Tekla sheets, as issued on the MERK set.",
+    "inherits": [
+      "default"
+    ]
+  },
+  "view_breaks": null,
+  "printed_holes": null,
+  "printed_stations": null,
+  "drawn_hole_ledger": null,
+  "copes": null,
+  "end_plate_pair": null,
+  "nc1_audit": null,
+  "nc1_adoption": null,
+  "tekla_model": null,
+  "weld_rules": null,
+  "welds_skipped": null,
+  "decisions": {
+    "store": null,
+    "decisions_in_store": 0,
+    "applied": [],
+    "stale": [],
+    "not_relevant_to_this_drawing": [],
+    "title_block_answers_used": 0,
+    "conflicts_settled": 0
+  },
+  "open_questions": [],
+  "dimensions": [],
+  "conflicts": [],
+  "blockers": [
+    "PART_SCHEDULE_NOT_FOUND: no cutting list could be located on the sheet."
+  ],
+  "reviewer_answers": {},
+  "warnings": []
+}

@@ -22,9 +22,13 @@ import html
 import json
 from pathlib import Path
 
+from .brand import Brand, load as load_brand
 from .faces import to_svg
 from .model_load import Sheet
 from .resolve import as_dict, questions_for
+from .viewer3d import CSS as _THREE_CSS
+from .viewer3d import HTML as _THREE_HTML
+from .viewer3d import JS as _THREE_JS
 
 CROP_DPI = 240
 
@@ -56,6 +60,24 @@ def _safe_crop(pdf_path, ink, pad=90.0):
         return crop(pdf_path, ink, pad, WIDE_DPI if pad > 200 else CROP_DPI)
     except Exception:
         return "", (0.0, 0.0, 1.0, 1.0)
+
+
+def _material(part) -> dict:
+    """The stated grade, confirmed against the standard at this thickness.
+
+    A grade and a thickness are read separately and one changes what the
+    other means - S355 is 355 N/mm2 at 10 mm and 315 at 90 - so they are
+    confirmed together or not at all.
+    """
+    from src.materials import check, suggestions
+
+    t = part.thickness_mm or part.web_thickness_mm
+    v = check(part.grade, t)
+    return {"stated": part.grade or "", "known": v.known,
+            "summary": v.summary, "yield": v.yield_mpa,
+            "impact": v.impact_c, "problems": v.problems,
+            "thickness": t,
+            "options": suggestions(part.grade)[:8]}
 
 
 def _payload(part, pdf_path, details, siblings, sheet_id=""):
@@ -98,6 +120,13 @@ def _payload(part, pdf_path, details, siblings, sheet_id=""):
                      if part.assembly_mark not in ("", sheet_id) else None),
         "parent": part.parent_mark,
         "designation": part.designation or "",
+        # The thicknesses a fabricator reads off the view, said in words as
+        # well as drawn on it.
+        "grade": part.grade or "",
+        "material": _material(part),
+        "t": part.thickness_mm,
+        "tw": part.web_thickness_mm,
+        "tf": part.flange_thickness_mm,
         "type": part.part_type,
         "qty": part.quantity,
         "length": part.length_mm,
@@ -106,8 +135,11 @@ def _payload(part, pdf_path, details, siblings, sheet_id=""):
         "box": list(box),
         "wide": wide_uri,
         "widebox": list(wide_box),
+        # What each hole is, not only how big: a slot listed as a 22 is a
+        # 22 hole as far as anybody reading the table can tell.
         "holes": [
             {"id": h.feature_id, "d": h.diameter_mm, "x": h.x_mm, "y": h.y_mm,
+             "kind": h.kind, "travel": h.slot_length_mm,
              "face": h.face, "status": h.coordinate_status, "raw": h.raw_value,
              "ink": list(h.ink) if h.ink else None}
             for h in part.holes
@@ -122,6 +154,19 @@ def _payload(part, pdf_path, details, siblings, sheet_id=""):
              "label": c.label, "raw": c.raw_value, "note": c.note,
              "ink": list(c.ink) if c.ink else None}
             for c in part.corner_cuts
+        ],
+        "bends": [
+            {"id": b.bend_id, "at": b.at_mm, "angle": b.angle_deg,
+             "along": b.along, "legs": list(b.leg_mm or []),
+             "developed": b.developed_mm, "evidence": b.evidence}
+            for b in getattr(part, "bends", None) or []
+        ],
+        "notches": [
+            {"id": n.notch_id, "edge": n.edge, "start": n.start_mm,
+             "length": n.length_mm, "depth": n.depth_mm, "radius": n.radius_mm,
+             "label": n.label, "raw": n.raw_value, "note": n.note,
+             "ink": list(n.ink) if n.ink else None}
+            for n in part.notches
         ],
         "ends": [
             {"id": e.cut_id, "end": e.end, "angle": e.angle_deg,
@@ -149,16 +194,71 @@ _CSS = """
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);
 font:14px/1.55 ui-sans-serif,-apple-system,"Segoe UI",system-ui,sans-serif}
-header{padding:12px 16px;border-bottom:1px solid var(--line);
-display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+/* The header carries three things and says which is which: who the product
+   is, which document is open, and what is left to do. The counts that used
+   to sit here - holes, clips, notches, ends - are facts about the sheet, not
+   work, and they moved to where the work is. */
+header{padding:9px 16px;border-bottom:1px solid var(--line);
+display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.brand{display:flex;gap:9px;align-items:center;min-width:0}
+.brand img{height:22px;width:auto;display:block}
+.brand .name{font:650 13px/1.2 inherit;white-space:nowrap}
+.brand .what{color:var(--soft);font-size:11px;white-space:nowrap}
+.doc{display:flex;gap:8px;align-items:baseline;min-width:0}
+.doc b{font-size:14px;font-weight:650}
 h1{font-size:15px;margin:0;font-weight:650}
 .sub{color:var(--soft);font-size:12.5px}
-.wrap{display:grid;grid-template-columns:225px minmax(0,1fr) minmax(0,400px)}
+.grow{flex:1 1 auto}
+/* Progress, because "how much is left" is the question a reviewer actually
+   has and counting badges in a list is not an answer to it. */
+.prog{display:flex;gap:9px;align-items:center;font-size:12.5px}
+.prog .bar{width:120px;height:6px;border-radius:3px;background:var(--line);
+overflow:hidden}
+.prog .bar i{display:block;height:100%;background:var(--ok)}
+.prog.open .bar i{background:var(--warn)}
+.iconbtn{border:1px solid var(--line);background:var(--panel);color:var(--ink);
+border-radius:5px;padding:4px 9px;font:inherit;font-size:12.5px;cursor:pointer}
+.iconbtn:hover{border-color:var(--pick)}
+.iconbtn[aria-pressed="true"]{border-color:var(--pick);color:var(--pick);
+font-weight:650}
+/* Units sit in the open, not in settings: a fabricator changes them while
+   reading, and burying a control that is used every minute is not tidying. */
+.units{display:inline-flex;border:1px solid var(--line);border-radius:5px;
+overflow:hidden}
+.units button{border:0;background:var(--panel);color:var(--soft);
+font:inherit;font-size:12px;padding:4px 10px;cursor:pointer}
+.units button[aria-pressed="true"]{background:var(--pick);color:#fff;
+font-weight:650}
+/* Settings: everything that is set once and then forgotten. Off to one side,
+   dismissed with Escape, and never in the way of the drawing. */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.28);z-index:40}
+.scrim[hidden]{display:none}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(330px,92vw);
+background:var(--panel);border-left:1px solid var(--line);z-index:41;
+padding:16px;overflow:auto;box-shadow:-8px 0 24px rgba(0,0,0,.12)}
+.drawer[hidden]{display:none}
+.drawer h2{margin-top:18px}
+.drawer h2:first-of-type{margin-top:8px}
+.drawer .row{display:flex;justify-content:space-between;align-items:center;
+gap:10px;padding:5px 0;font-size:13px}
+.drawer .hint{color:var(--soft);font-size:11.5px;margin:2px 0 0}
+.drawer .close{float:right}
+/* The guide is onboarding. It is shown once, then it is in the way. */
+.guide{position:relative}
+.guide .dismiss{position:absolute;top:8px;right:10px}
+.wrap{display:grid;grid-template-columns:235px minmax(0,1fr) minmax(0,400px)}
+.navcol{display:flex;flex-direction:column;border-right:1px solid var(--line);
+min-height:0;max-height:calc(100vh - 49px)}
+.navfind{padding:8px 10px;border-bottom:1px solid var(--line);
+display:flex;gap:8px;align-items:center}
+.navfind input{flex:1 1 auto;min-width:0;padding:5px 8px;border-radius:5px;
+border:1px solid var(--line);background:var(--panel);color:var(--ink);
+font:inherit;font-size:12.5px}
+.navfind input:focus{outline:2px solid var(--pick);outline-offset:-1px}
 @media (max-width:980px){.wrap{grid-template-columns:1fr}
-nav,aside{max-height:none!important;border:0!important;
+.navcol,nav,aside{max-height:none!important;border:0!important;
 border-bottom:1px solid var(--line)!important}}
-nav{border-right:1px solid var(--line);overflow:auto;
-max-height:calc(100vh - 49px)}
+nav{overflow:auto;flex:1 1 auto;min-height:0}
 nav button{display:block;width:100%;text-align:left;padding:7px 14px;border:0;
 background:none;color:var(--ink);font:inherit;cursor:pointer;
 border-bottom:1px solid var(--line)}
@@ -199,6 +299,21 @@ stroke-dasharray:4 2;cursor:pointer}
 .cut:hover{fill-opacity:.3;stroke:var(--pick);stroke-width:1.8}
 .cut[data-on="1"]{fill:var(--pick);fill-opacity:.42;stroke:var(--pick);
 stroke-width:2.2;stroke-dasharray:none}
+{_THREE_CSS}
+/* A fold. Drawn as a chain line across the plate and never filled: no
+   steel is removed at a bend, and shading it would read as a cut. */
+.bend{fill:none;stroke:var(--pick);stroke-width:1.6;
+      stroke-dasharray:14 3 3 3;cursor:pointer}
+.bend:hover{stroke-width:2.6}
+.bend[data-on="1"]{stroke-width:2.8}
+
+/* A notch is steel taken out of an edge. Drawn solid-edged rather than
+   dashed, because unlike a clip it is a square-sided pocket. */
+.notch{fill:var(--ink);fill-opacity:.14;stroke:var(--ink);stroke-width:1.1;
+cursor:pointer}
+.notch:hover{fill-opacity:.28;stroke:var(--pick);stroke-width:1.8}
+.notch[data-on="1"]{fill:var(--pick);fill-opacity:.4;stroke:var(--pick);
+stroke-width:2.2}
 /* A raked end: the wedge is what comes off, the heavier line is where the saw
    goes. Drawn apart from a corner clip because they are different features -
    one is dimensioned in two legs, the other is an angle. */
@@ -210,6 +325,10 @@ stroke-width:2.2;stroke-dasharray:none}
 .endcut[data-on="1"] .endwedge{fill:var(--pick);fill-opacity:.34}
 .endcut[data-on="1"] .endplane{stroke:var(--pick);stroke-width:2.8}
 .facelabel{fill:var(--soft);font:11px ui-monospace,monospace}
+/* The material edge. Thin and dashed so it reads as "the steel ends here"
+   rather than as another contour the part actually has. */
+.thick{stroke:var(--soft);stroke-width:0.9;stroke-dasharray:6 3}
+.thicklabel{fill:var(--soft);font:9.5px ui-monospace,monospace}
 table{border-collapse:collapse;width:100%;font-size:13px;
 font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:4px 8px 4px 0;border-bottom:1px solid var(--line)}
@@ -242,6 +361,9 @@ cursor:pointer}
 .editbar .on{border-color:var(--pick);color:var(--pick);font-weight:650}
 .hole[data-added="1"]{stroke-dasharray:3 2}
 .none{color:var(--soft);font-size:12.5px}
+/* A grade that does not check out is not a quiet footnote. */
+.warnline{color:var(--warn);background:var(--warnbg);border-radius:4px;
+padding:6px 9px;font-size:12.5px;margin:6px 0}
 h2{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;
 color:var(--soft);margin:18px 0 6px;font-weight:650}
 h2:first-child{margin-top:0}
@@ -290,14 +412,96 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g,
   c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const key = (p, c) => p + '|' + c;
 
+// -- what the reviewer has set ------------------------------------------
+//
+// Browser storage is per-viewer and can throw in a private window, so every
+// read and write is guarded and the page renders correctly without it.
+const PREFS = { units: 'mm', theme: 'auto', crop: true, empty: false,
+                guide: false, seen: false };
+function loadPrefs() {
+  try {
+    Object.assign(PREFS, JSON.parse(localStorage.getItem('review.prefs') || '{}'));
+  } catch (e) { /* no storage: the defaults above are a working page */ }
+}
+function savePrefs() {
+  try { localStorage.setItem('review.prefs', JSON.stringify(PREFS)); }
+  catch (e) { /* nothing to do: the session still works, it just forgets */ }
+}
+
+// -- millimetres, or feet and inches ------------------------------------
+//
+// A fabricator reading an imperial sheet should not be converting in their
+// head, and one reading a metric sheet should never see a fraction. The
+// model is millimetres throughout; this is display only, so nothing that is
+// measured, written or sent anywhere changes with it.
+const SIXTEENTHS = 16;
+function fmt(mm) {
+  if (mm === null || mm === undefined || mm === '') return '—';
+  const v = Number(mm);
+  if (!isFinite(v)) return esc(mm);
+  if (PREFS.units !== 'imperial') return String(Math.round(v * 100) / 100);
+  const neg = v < 0 ? '-' : '';
+  let total = Math.round(Math.abs(v) / 25.4 * SIXTEENTHS);
+  const feet = Math.floor(total / (12 * SIXTEENTHS));
+  total -= feet * 12 * SIXTEENTHS;
+  const inches = Math.floor(total / SIXTEENTHS);
+  let num = total - inches * SIXTEENTHS, den = SIXTEENTHS;
+  while (num && num % 2 === 0) { num /= 2; den /= 2; }
+  const frac = num ? inches + ' ' + num + '/' + den : String(inches);
+  return neg + (feet ? feet + "'-" + frac + '"' : frac + '"');
+}
+
+// A section earns its heading by having something in it. A part with no
+// notch does not need a line telling you so on every visit.
+function section(el, title, rows, emptyText) {
+  const show = rows || PREFS.empty;
+  el.hidden = !show;
+  el.innerHTML = show
+    ? '<h2>' + title + '</h2>' + (rows || '<p class="none">' + emptyText + '</p>')
+    : '';
+}
+
 function counts(p) {
   const total = p.questions.length;
   const done = p.questions.filter(q => given[key(p.mark, q.code)]).length;
   return { total, done, left: total - done };
 }
 
+function show(i) {
+  if (i < 0 || i >= D.length || i === cur) return;
+  cur = i; pick = null;
+  nav(); draw();
+  // The solid follows the part, and frames it. Without this the 3D view
+  // stays looking at the whole rack while the flat views move on, and on a
+  // sheet laid out over 37 metres the selected piece is a few pixels.
+  if (typeof window.show3d === 'function') {
+    try { window.show3d(D[i].mark); } catch (err) { /* no solid on this page */ }
+  }
+  const b = $('#nav button[data-i="' + i + '"]');
+  if (b) b.scrollIntoView({ block: 'nearest' });
+}
+
+let filter = '';
+
+function matches(p) {
+  if (!filter) return true;
+  // Mark, profile and assembly, because a reviewer looks for a part by
+  // whichever of those they happen to have in front of them.
+  return [p.identity, p.mark, p.designation, p.assembly, p.parent]
+    .filter(Boolean).join(' ').toLowerCase().includes(filter);
+}
+
 function nav() {
-  $('#nav').innerHTML = D.map((p, i) => {
+  const shown = D.map((p, i) => [p, i]).filter(([p]) => matches(p));
+  const count = $('#findcount');
+  if (count) count.textContent = filter
+    ? shown.length + ' of ' + D.length : '';
+  if (!shown.length) {
+    $('#nav').innerHTML =
+      '<p class="none" style="padding:10px 14px">Nothing matches that.</p>';
+    return;
+  }
+  $('#nav').innerHTML = shown.map(([p, i]) => {
     const c = counts(p);
     let badge = '';
     if (c.total && c.left) badge =
@@ -346,7 +550,10 @@ function draw() {
   $('#meta').textContent =
     [p.assembly ? 'in assembly ' + p.assembly : null,
      p.own_mark ? null : 'no mark of its own on the sheet',
-     p.designation, p.type.toLowerCase().replace(/_/g, ' '),
+     p.designation,
+     p.tw && p.tf ? 'web ' + fmt(p.tw) + ', flange ' + fmt(p.tf)
+                  : (p.t ? fmt(p.t) + ' thick' : null),
+     p.type.toLowerCase().replace(/_/g, ' '),
      '×' + p.qty,
      p.length ? p.length + ' mm' : null,
      p.parent ? 'inside ' + p.parent : null]
@@ -360,36 +567,97 @@ function draw() {
     : '<div class="pad"><p class="none">Nothing to decide on this part. ' +
       'Everything drawn on the sheet was read and placed.</p></div>';
 
-  $('#holes').innerHTML = p.holes.length
-    ? '<table><thead><tr><th>id</th><th>&#216;</th><th>along</th>' +
+  const m = p.material;
+  section($('#sec-material'), 'Material and thickness',
+    '<table><tbody>' +
+      '<tr><td>grade</td><td>' + (m.stated ? esc(m.stated) :
+        '<b>not stated on the sheet</b>') + '</td></tr>' +
+      '<tr><td>thickness</td><td>' + (m.thickness ? fmt(m.thickness) :
+        '<b>not read</b>') + '</td></tr>' +
+      (m.yield ? '<tr><td>yield here</td><td>' + esc(m.yield) +
+        ' N/mm&sup2;</td></tr>' : '') +
+      (m.impact !== null && m.impact !== undefined
+        ? '<tr><td>impact at</td><td>' + esc(m.impact) + ' &deg;C</td></tr>' : '') +
+    '</tbody></table>' +
+    '<p class="' + (m.known && !m.problems.length ? 'none' : 'warnline') + '">' +
+      esc(m.summary) + '</p>' +
+    '<div class="editbar"><button id="setmat">' +
+      (m.stated ? 'Correct the grade' : 'State the grade') + '</button>' +
+      '<button id="setthk">' +
+      (m.thickness ? 'Correct the thickness' : 'State the thickness') +
+      '</button></div>',
+    'No material stated.');
+
+  section($('#sec-holes'), 'Holes', p.holes.length &&
+    '<table><thead><tr><th>id</th><th>&#216;</th><th>along</th>' +
       '<th>across</th><th>face</th></tr></thead><tbody>' +
       p.holes.map(h => '<tr data-id="' + h.id + '"><td>' + esc(h.id) +
-        '</td><td>' + esc(h.d) + '</td><td>' + esc(h.x) + '</td><td>' +
-        esc(h.y) + '</td><td>' + esc(h.face) + '</td></tr>').join('') +
-      '</tbody></table>'
-    : '<p class="none">No holes read on this part.</p>';
+        // A slot says it is one, with what it travels. Listed as a bare
+        // diameter it reads as a round hole and the travel is invisible.
+        '</td><td>' + (h.kind === 'SLOT' && h.travel
+            ? fmt(h.d) + ' &times; ' + fmt(h.d + h.travel) + ' slot'
+            : fmt(h.d)) +
+        '</td><td>' + fmt(h.x) + '</td><td>' +
+        fmt(h.y) + '</td><td>' + esc(h.face) + '</td></tr>').join('') +
+      '</tbody></table>', 'No holes read on this part.');
 
   // Cuts get their own table rather than a line in the holes one: a clip is
   // dimensioned along and across from an end, not from a datum, so its two
   // numbers do not mean what the hole columns mean.
-  $('#cuts').innerHTML = p.cuts.length
-    ? '<table><thead><tr><th>end</th><th>edge</th><th>along</th>' +
-      '<th>across</th><th>leg</th></tr></thead><tbody>' +
+  section($('#sec-cuts'), 'Clipped corners', p.cuts.length &&
+    '<table><thead><tr><th>end</th><th>edge</th><th>cut</th><th>size</th>' +
+      '<th>leg</th></tr></thead><tbody>' +
       p.cuts.map(c => '<tr data-id="' + c.id + '"><td>' + esc(c.end.toLowerCase()) +
-        '</td><td>' + esc(c.corner.toLowerCase()) + '</td><td>' + esc(c.along) +
-        '</td><td>' + esc(c.across) + '</td><td>' + esc(c.leg || '—') +
-        '</td></tr>').join('') + '</tbody></table>'
-    : '<p class="none">No clipped corners read on this part.</p>';
+        '</td><td>' + esc(c.corner.toLowerCase()) + '</td><td>' +
+        esc((c.kind || 'CHAMFER').toLowerCase()) + '</td><td>' +
+        (c.kind === 'RADIUS' ? 'R' + fmt(c.radius)
+                             : fmt(c.along) + ' &#215; ' + fmt(c.across)) +
+        '</td><td>' + esc(c.leg || '—') +
+        '</td></tr>').join('') + '</tbody></table>',
+    'No clipped corners read on this part.');
 
-  $('#ends').innerHTML = p.ends.length
-    ? '<table><thead><tr><th>end</th><th>off square</th><th>on the axis</th>' +
+  section($('#sec-bends'), 'Bends', p.bends.length &&
+      '<table><tbody>' +
+      p.bends.map(b => '<tr data-id="' + b.id + '"><td>' +
+        b.angle + '° fold at ' + b.at + ' mm along the ' +
+        String(b.along).toLowerCase() + '</td><td class="sub">legs ' +
+        b.legs.join(' + ') + ' = ' + b.developed + ' mm developed</td></tr>')
+        .join('') +
+      '</tbody></table>', 'No fold read on this part.');
+
+  section($('#sec-notches'), 'Notches', p.notches.length &&
+    '<table><thead><tr><th>edge</th><th>at</th><th>length</th>' +
+      '<th>depth</th></tr></thead><tbody>' +
+      p.notches.map(n => '<tr data-id="' + n.id + '"><td>' +
+        esc(n.edge.toLowerCase()) + '</td><td>' + fmt(n.start) + '</td><td>' +
+        fmt(n.length) + '</td><td>' + fmt(n.depth) + '</td></tr>').join('') +
+      '</tbody></table>', 'No notch read on this part.');
+
+  section($('#sec-ends'), 'Raked ends', p.ends.length &&
+    '<table><thead><tr><th>end</th><th>off square</th><th>on the axis</th>' +
       '<th>direction</th></tr></thead><tbody>' +
       p.ends.map(e => '<tr data-id="' + e.id + '"><td>' + esc(e.end.toLowerCase()) +
-        '</td><td>' + esc(e.angle) + '&#176;</td><td>' + esc(e.x) +
+        '</td><td>' + esc(e.angle) + '&#176;</td><td>' + fmt(e.x) +
         '</td><td>' + (e.known ? esc(e.source.toLowerCase().replace(/_/g, ' '))
                                : '<b>not read</b>') +
-        '</td></tr>').join('') + '</tbody></table>'
-    : '<p class="none">No raked or mitred end read on this part.</p>';
+        '</td></tr>').join('') + '</tbody></table>',
+    'No raked or mitred end read on this part.');
+
+  const sm = $('#setmat'), st = $('#setthk');
+  if (sm) sm.onclick = () => {
+    const v = window.prompt(
+      'Steel grade for ' + p.mark + ' (EN 10025-2), e.g. ' +
+      (p.material.options.join(', ') || 'S355J2') + ':',
+      p.material.stated || 'S355J2');
+    if (v && v.trim()) answer('MATERIAL', 'grade:' + v.trim(), false, null);
+  };
+  if (st) st.onclick = () => {
+    const v = window.prompt(
+      'Material thickness for ' + p.mark + ' in mm:',
+      p.material.thickness || '');
+    const t = parseFloat(v);
+    if (!isNaN(t) && t > 0) answer('MATERIAL', 'thickness:' + t, false, null);
+  };
 
   $('#ev').innerHTML = '';
   editbar();
@@ -406,6 +674,7 @@ function select(id) {
   const h = D[cur].holes.find(x => x.id === pick);
   const k = D[cur].cuts.find(x => x.id === pick);
   const e = D[cur].ends.find(x => x.id === pick);
+  const nh = D[cur].notches.find(x => x.id === pick);
   $('#ev').innerHTML = h
     ? '<h2>Read from</h2><p><code>' + esc(h.raw || '—') + '</code></p>' +
       '<p class="none">' + esc(h.status || '') + '</p>'
@@ -419,6 +688,9 @@ function select(id) {
         ? '<p class="none">The sheet details this leg separately; which face ' +
           'of the section it is was not read, so it is drawn on the second ' +
           'view.</p>' : '')
+    : nh
+    ? '<h2>Read from</h2><p><code>' + esc(nh.raw || '—') + '</code></p>' +
+      '<p class="none">' + esc(nh.note || '') + '</p>'
     : e
     ? '<h2>Read from</h2><p><code>' + esc(e.raw || '—') + '</code></p>' +
       '<p class="none">' + esc(e.note || '') + '</p>' +
@@ -578,11 +850,18 @@ function drawCrop(wide) {
   const p = D[cur];
   const src = wide ? p.wide : p.crop;
   const box = wide ? p.widebox : p.box;
+  const head = $('#crophead');
   if (!src) {
+    // Same rule as the feature sections: a heading over nothing is furniture.
+    // The reason is still said, once, because "no ink was recorded for this
+    // part" is a fact about the reading and not an empty space.
+    if (head) head.hidden = true;
     $('#crop').innerHTML =
-      '<p class="none">No crop &#8212; this part carries no ink coordinates.</p>';
+      '<p class="none">The sheet it came from is not shown: this part carries '
+      + 'no ink coordinates, so there is nothing to crop around.</p>';
     return;
   }
+  if (head) head.hidden = !PREFS.crop;
   const bar = wide
     ? '<div class="pickbar"><span>Drag a box round the detail.</span>' +
       '<b id="selsize"></b>' +
@@ -678,8 +957,22 @@ async function answer(code, option, teaches, value) {
 function tally() {
   let total = 0, done = 0;
   D.forEach(p => { const c = counts(p); total += c.total; done += c.done; });
-  $('#tally').textContent = total
-    ? done + ' of ' + total + ' questions answered' : 'nothing outstanding';
+  // Progress, not a count. "24 clipped corners" is a fact about the sheet;
+  // "3 parts still need a decision" is the work, and it is the only number
+  // that should be competing for attention in a header.
+  const parts = D.filter(p => counts(p).total).length;
+  const settled = D.filter(p => { const c = counts(p); return c.total && c.done >= c.total; }).length;
+  const left = parts - settled;
+  const pc = parts ? Math.round(100 * settled / parts) : 100;
+  const prog = $('#prog');
+  if (prog) {
+    prog.className = 'prog' + (left ? ' open' : '');
+    prog.innerHTML = parts
+      ? '<span>' + (left ? left + ' of ' + parts + ' parts need a decision'
+                         : 'all ' + parts + ' decided') + '</span>' +
+        '<span class="bar"><i style="width:' + pc + '%"></i></span>'
+      : '<span class="sub">nothing outstanding</span>';
+  }
   const ex = $('#export');
   if (ex) {
     ex.disabled = done === 0;
@@ -690,12 +983,17 @@ function tally() {
 }
 
 function wire() {
-  document.querySelectorAll('.hole, .cut, tr[data-id]').forEach(
+  document.querySelectorAll('.hole, .cut, .notch, .bend, tr[data-id]').forEach(
     e => e.onclick = ev => { ev.stopPropagation(); select(e.dataset.id); });
 
   // Placing a hole: the face view is true to scale in both directions, so a
   // click on it is a position in millimetres and not an approximation.
-  document.querySelectorAll('g.face rect.outline').forEach(r => {
+  //
+  // Matched on the class and not on `rect`, because a face whose outline was
+  // traced is drawn as a polygon. Selecting the tag meant that the moment a
+  // plate got its real shape it stopped accepting a click, and the parts a
+  // reviewer most wants to add a hole to are exactly the ones with a shape.
+  document.querySelectorAll('g.face .outline').forEach(r => {
     r.onclick = ev => {
       if (!adding) return;
       const svg = r.ownerSVGElement;
@@ -720,7 +1018,7 @@ function wire() {
 $('#nav').onclick = e => {
   const b = e.target.closest('button');
   if (!b) return;
-  cur = +b.dataset.i; pick = null; nav(); draw();
+  show(+b.dataset.i);
 };
 
 function exportable() {
@@ -753,15 +1051,140 @@ if (!LIVE) {
   }
   nav(); draw(); tally();
 })();
+
+// -- the chrome ---------------------------------------------------------
+//
+// Everything below is set once and then forgotten, which is exactly why it
+// is not on the page beside the drawing.
+function applyPrefs() {
+  document.documentElement.setAttribute(
+    'data-theme', PREFS.theme === 'auto' ? '' : PREFS.theme);
+  $('#u-mm').setAttribute('aria-pressed', String(PREFS.units !== 'imperial'));
+  $('#u-imp').setAttribute('aria-pressed', String(PREFS.units === 'imperial'));
+  const crop = $('#crop'), ch = $('#crophead');
+  if (crop) crop.hidden = !PREFS.crop;
+  if (ch) ch.hidden = !PREFS.crop;
+  const g = $('#guide');
+  if (g) g.hidden = !(PREFS.guide || !PREFS.seen);
+}
+
+function openSettings(on) {
+  $('#drawer').hidden = !on;
+  $('#scrim').hidden = !on;
+  $('#setbtn').setAttribute('aria-expanded', String(on));
+  if (on) $('#setclose').focus();
+  else $('#setbtn').focus();
+}
+
+function wireChrome() {
+  loadPrefs();
+  ['theme'].forEach(id => { const el = $('#' + id); if (el) el.value = PREFS.theme; });
+  [['s-crop', 'crop'], ['s-empty', 'empty'], ['s-guide', 'guide']].forEach(
+    ([id, k]) => { const el = $('#' + id); if (el) el.checked = !!PREFS[k]; });
+
+  $('#u-mm').onclick = () => { PREFS.units = 'mm'; savePrefs(); applyPrefs(); draw(); };
+  $('#u-imp').onclick = () => { PREFS.units = 'imperial'; savePrefs(); applyPrefs(); draw(); };
+  $('#setbtn').onclick = () => openSettings($('#drawer').hidden);
+  $('#setclose').onclick = () => openSettings(false);
+  $('#scrim').onclick = () => openSettings(false);
+  $('#theme').onchange = e => { PREFS.theme = e.target.value; savePrefs(); applyPrefs(); };
+  [['s-crop', 'crop'], ['s-empty', 'empty'], ['s-guide', 'guide']].forEach(
+    ([id, k]) => {
+      $('#' + id).onchange = e => {
+        PREFS[k] = e.target.checked; savePrefs(); applyPrefs(); draw();
+      };
+    });
+  const find = $('#find');
+  if (find) {
+    find.oninput = () => { filter = find.value.trim().toLowerCase(); nav(); };
+    // Escape clears the box rather than closing the drawer, when the box has
+    // focus - otherwise a filtered list is cleared by a key that was aimed
+    // at something else.
+    find.onkeydown = e => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        find.value = ''; filter = ''; nav();
+      }
+    };
+  }
+
+  $('#guidebtn').onclick = () => {
+    const g = $('#guide'); g.hidden = !g.hidden;
+    if (!g.hidden) g.scrollIntoView({ block: 'nearest' });
+  };
+  $('#guidex').onclick = () => {
+    PREFS.seen = true; PREFS.guide = false; savePrefs();
+    $('#s-guide').checked = false; applyPrefs();
+  };
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !$('#drawer').hidden) { openSettings(false); return; }
+    if (e.target.matches('input, select, textarea')) return;
+    // j/k and the arrows walk the part list, because a reviewer works
+    // through it in order and reaching for the mouse each time is friction
+    // that adds up over thirty parts.
+    if (e.key === '/' && $('#find')) { $('#find').focus(); e.preventDefault(); return; }
+    if (e.key === 'j' || e.key === 'ArrowDown') { show(Math.min(cur + 1, D.length - 1)); e.preventDefault(); }
+    if (e.key === 'k' || e.key === 'ArrowUp') { show(Math.max(cur - 1, 0)); e.preventDefault(); }
+  });
+  applyPrefs();
+}
+wireChrome();
 """
 
 
-def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False) -> str:
+def _solid_for(sheet: Sheet) -> dict:
+    """The tessellated model, or an honest reason there is none.
+
+    Never raises. A review page with no 3D in it is still a review page, and
+    a traceback out of the geometry kernel in the middle of one is not.
+    """
+    from .viewer3d import EMPTY
+
+    path = getattr(sheet, "ifc_path", None)
+    if not path:
+        return dict(EMPTY, why="this page was built without a model file")
+    try:
+        from .mesh import build as build_mesh
+        from .mesh import nominal
+
+        got = build_mesh(path)
+        # Parts the writer would not place have no solid, and on an assembly
+        # drawing that can be every one of them - K323 writes sixteen pieces
+        # and none can be seen. They are laid on a rack for the view only,
+        # flagged so the page says so, and never written to the model.
+        placed = {i["id"] for i in got.get("instances") or []}
+        missing = [p for p in sheet.parts if p.part_mark not in placed]
+        if missing:
+            start = (got.get("bbox") or [0, 0, 0, 0, 0, 0])[4] + 400.0
+            rack = nominal(missing, start_at=start if got.get("instances") else 0.0)
+            if rack:
+                got["meshes"].update(rack["meshes"])
+                got["instances"].extend(rack["instances"])
+                bb, rb = got.get("bbox"), rack["bbox"]
+                if got.get("instances") and bb and any(bb):
+                    got["bbox"] = [min(bb[i], rb[i]) for i in range(3)] +                                   [max(bb[i], rb[i]) for i in range(3, 6)]
+                else:
+                    got["bbox"] = rb
+                got["nominal"] = len(rack["instances"])
+                got["why"] = (got.get("why", "") +
+                              f"; {len(rack['instances'])} piece(s) laid on a "
+                              f"nominal rack because the drawing never placed "
+                              f"them - for viewing only, not an erection "
+                              f"position")
+        return got
+    except Exception as exc:                                # noqa: BLE001
+        return dict(EMPTY, why=f"the solid could not be built: {exc}")
+
+
+def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False,
+          brand: Brand | None = None) -> str:
     """One page showing every part, with the open questions put as questions.
 
     Parts needing a decision come first: the reader already knows which those
     are, so a reviewer should never have to hunt for them.
     """
+    solid = _solid_for(sheet)
     order = sorted(sheet.parts,
                    key=lambda p: (not p.open_questions, p.assembly_mark,
                                   p.part_mark))
@@ -771,25 +1194,75 @@ def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False) -> str:
     holes = sum(len(p.holes) for p in order)
     cuts = sum(len(p.corner_cuts) for p in order)
     ends = sum(len(p.end_cuts) for p in order)
+    notches = sum(len(p.notches) for p in order)
+    bends = sum(len(getattr(p, "bends", None) or []) for p in order)
     saved = ("Answers are saved as you make them."
              if live else
              "Read-only — start the review server to save answers.")
 
+    # Whose product this is. Nothing below hard-codes a name, so a deployment
+    # can ship it as their own by dropping a rules/brand.json beside it.
+    brand = brand or load_brand()
+    product = html.escape(brand.product)
+    descriptor = html.escape(brand.descriptor)
+    sheet_id = html.escape(sheet.sheet_id)
+    company = html.escape(brand.company) if brand.company else ""
+    logo = (f'<img src="{html.escape(brand.logo_data_uri)}" alt="">'
+            if brand.logo_data_uri else "")
+
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{html.escape(sheet.sheet_id)} review</title>
-<style>{_CSS}</style></head><body>
+<title>{sheet_id} &#183; {product}</title>
+<meta name="generator" content="{product}{' - ' + company if company else ''}">
+<style>{_CSS}{brand.css}</style></head><body>
 <header>
-  <h1>{html.escape(sheet.sheet_id)}</h1>
-  <span class="sub">{len(order)} parts &#183; {holes} holes &#183;
-    {cuts} clipped corners &#183; {ends} raked ends &#183;
-    {asking} questions</span>
-  <span class="sub" id="tally"></span>
+  <div class="brand">{logo}<div>
+    <div class="name">{product}</div>
+    <div class="what">{company or descriptor}</div>
+  </div></div>
+  <div class="doc"><b>{sheet_id}</b>
+    <span class="sub">{len(order)} parts</span></div>
+  <div class="grow"></div>
+  <div class="prog" id="prog"></div>
+  <div class="units" role="group" aria-label="Units">
+    <button id="u-mm" aria-pressed="true">mm</button>
+    <button id="u-imp" aria-pressed="false">ft&#8201;in</button>
+  </div>
+  <button class="iconbtn" id="guidebtn" title="Show the guide">?</button>
+  <button class="iconbtn" id="setbtn" aria-expanded="false">Settings</button>
   <span class="sub" id="saved">{saved}</span>
 </header>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-label="Settings">
+  <button class="iconbtn close" id="setclose">Close</button>
+  <h2>Appearance</h2>
+  <div class="row"><label for="theme">Theme</label>
+    <select id="theme"><option value="auto">Match system</option>
+      <option value="light">Light</option><option value="dark">Dark</option>
+    </select></div>
+  <h2>Show</h2>
+  <div class="row"><label for="s-crop">The sheet it came from</label>
+    <input type="checkbox" id="s-crop" checked></div>
+  <p class="hint">The crop of the drawing under each part.</p>
+  <div class="row"><label for="s-empty">Sections with nothing in them</label>
+    <input type="checkbox" id="s-empty"></div>
+  <p class="hint">Off by default: a part with no notch does not need a
+     heading saying so.</p>
+  <div class="row"><label for="s-guide">The guide, every time</label>
+    <input type="checkbox" id="s-guide"></div>
+  <h2>This copy</h2>
+  <div id="aboutbox"></div>
+</aside>
 <div class="wrap">
-  <nav id="nav"></nav>
+  <div class="navcol">
+    <div class="navfind">
+      <input id="find" type="search" placeholder="Find a part or profile"
+             autocomplete="off" aria-label="Find a part">
+      <span class="sub" id="findcount"></span>
+    </div>
+    <nav id="nav"></nav>
+  </div>
   <main>
     <div class="readonly" id="ro" hidden>
       <b>This copy cannot save your answers.</b>
@@ -798,7 +1271,8 @@ def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False) -> str:
       <code>py tools/review.py &lt;model.ifc&gt;</code>
       <div><button id="export" disabled>Download the answers made here</button></div>
     </div>
-    <div class="help">
+    <div class="help guide" id="guide" hidden>
+      <button class="iconbtn dismiss" id="guidex">Got it</button>
       <b>What you are looking at.</b> Each part is drawn flat, one view per
       face, exactly as an NC file describes it &#8212; then the piece of the
       drawing it was read from, underneath.
@@ -821,16 +1295,20 @@ def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False) -> str:
     <h1 id="title"></h1>
     <p class="sub" id="meta"></p>
     <div id="views"></div>
+{_THREE_HTML}
     <div id="editbar"></div>
-    <h2>As drawn on the sheet</h2>
+    <h2 id="crophead">As drawn on the sheet</h2>
     <div id="crop"></div>
   </main>
   <aside>
     <div id="asks"></div>
     <div class="pad">
-      <h2>Holes</h2><div id="holes"></div>
-      <h2>Clipped corners</h2><div id="cuts"></div>
-      <h2>Raked ends</h2><div id="ends"></div>
+      <section id="sec-material"></section>
+      <section id="sec-holes"></section>
+      <section id="sec-cuts"></section>
+      <section id="sec-notches"></section>
+      <section id="sec-bends"></section>
+      <section id="sec-ends"></section>
       <div id="ev"></div>
     </div>
   </aside>
@@ -839,8 +1317,10 @@ def build(sheet: Sheet, pdf_path: str | None = None, live: bool = False) -> str:
 window.__PARTS__ = {json.dumps(parts)};
 window.__SHEET__ = {json.dumps(sheet.sheet_id)};
 window.__LIVE__ = {json.dumps(bool(live))};
+window.__MESH__ = {json.dumps(solid, separators=(",", ":"))};
 </script>
 <script>{_JS}</script>
+<script>{_THREE_JS}</script>
 </body></html>"""
 
 

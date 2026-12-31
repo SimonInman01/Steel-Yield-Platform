@@ -1,0 +1,96 @@
+name: voortman_weldment
+title: Voortman weldment drawing (Autodesk Inventor, metric)
+description: 'A weldment drawn in Inventor on the Voortman template: a bill reading
+  upward from its header (No / Qty / Material / Material description / Raw material),
+  ISO 2768 tolerances and a revision table. Bracketed reference figures are drawn
+  as strokes, not text, and the visible outline pen differs from sheet to sheet, so
+  it is chosen per sheet by which pen draws the bill''s sizes.
+
+  '
+notation: default
+identify:
+  text_must:
+  - - voortman
+  - - Material description
+  text_any:
+  - Document Id
+  - Weldment
+  - ISO 2768
+  - Raw material
+sheet:
+  units: mm
+reading:
+  note: 'src/voortman_sheet.py. Later "Step" pages of a weldment carry no bill and
+    are refused. When the parts cannot all be placed from the views they are laid
+    out beside one another, marked not placed, and nothing is released.
+
+    '
+learned:
+  sheets:
+  - 012-5871.pdf
+  - 012-5965.pdf
+  - 012-6315.pdf
+  - 012-6316.pdf
+  - 012-6325.pdf
+  - 012-6345.pdf
+  - 012-6355.pdf
+  - 012-6566.pdf
+  - 012-6638.pdf
+  - 012-6730.pdf
+  - 012-6741.pdf
+  - 012-6873.pdf
+  parameters:
+    title_block_scale_holds:
+      value: true
+      agreed: 7
+      from: 012-5871.pdf
+      disagreed:
+      - value: false
+        'on': 012-6316.pdf
+      - value: false
+        'on': 012-6325.pdf
+      - value: false
+        'on': 012-6566.pdf
+      - value: false
+        'on': 012-6741.pdf
+      - value: false
+        'on': 012-6873.pdf
+    steel_pen_pt:
+      value: 0.96
+      agreed: 10
+      from: 012-5871.pdf
+      disagreed:
+      - value: 0.72
+        'on': 012-5965.pdf
+      - value: 0.72
+        'on': 012-6730.pdf
+    units:
+      value: mm
+      agreed: 12
+      from: 012-5871.pdf
+  seen:
+    reader_kind:
+      VOORTMAN: 12
+    views_drawn_at:
+      1:2, as the title block says: 1
+      1:5, as the title block says: 2
+      1:20, as the title block says: 1
+      1:5 under a 1:10 title block: 2
+      1:10, as the title block says: 3
+      1:20 under a 1:10 title block: 1
+      1:2 under a 2:1 title block: 2
+    layout:
+      laid out (no reading placed it): 3
+      angle at 45 degrees in an end section: 1
+      build steps: 2
+      plan view: 2
+      open box of folded walls: 1
+      plan, front and end view: 1
+      frame of profiled plates: 2
+    bill_read_by:
+      words under the header row (the frame's grid swallows the table): 12
+    placed:
+      laid out: 3
+      all parts placed: 9
+  last_seen: '2026-12-11'
+reader: voortman

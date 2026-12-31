@@ -1,0 +1,2 @@
+AssemblyMark;PartMark;PartType;Profile;Material;QtyPerAssembly;QtyInProject;Length_mm;Mass_kg;GeometryStatus;NCReleaseState;CandidateRoute;HoleCount;HoleDiameters;NCBlockReason;Reviewer
+UNKNOWN;112B60;MAIN_MEMBER;W18X55;A992;1;UNRESOLVED;12766.7;2309;BASE_SOLID_ONLY;BLOCKED_RFI;NONE;0;;"DRAWING_REVISION_UNKNOWN (112B60 - BEAM - Rev A.pdf): no revision identified in the title block. | DRAWING_STATUS_UNKNOWN (112B60 - BEAM - Rev A.pdf): the title block status field is empty or unresolved; approval state cannot be established. | REVIEWER_APPROVAL_NOT_RECORDED";

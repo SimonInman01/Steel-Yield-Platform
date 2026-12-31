@@ -1,0 +1,746 @@
+{
+ "format": "LogicSteel fabrication feature evidence",
+ "version": "0.1",
+ "sheets": [
+  {
+   "sheet_id": "10147490",
+   "source_file": "012-6873.pdf",
+   "source_path": "/Users/simoninman/PDF Skills/PDF Mech/012-6873.pdf",
+   "sha256": "9ae8f0680091fd1c1ddd4c50eb2de0d040d6e755fb129e79f0e15a946ff4a68e",
+   "plate_details": [],
+   "assemblies": [
+    {
+     "assembly_mark": "012-6873",
+     "parts": [
+      {
+       "part_mark": "012-6872",
+       "parent_mark": null,
+       "mark_kind": "PART",
+       "assembly_mark": "012-6873",
+       "part_type": "PLATE",
+       "designation": "PLT10*455.5",
+       "grade": "S235JR",
+       "profile_width_mm": 455.5,
+       "profile_depth_mm": null,
+       "profile_family": "PLT",
+       "web_thickness_mm": null,
+       "flange_thickness_mm": null,
+       "fillet_radius_mm": null,
+       "length_mm": 773.0,
+       "thickness_mm": 10.0,
+       "width_mm": 455.5,
+       "quantity": 1,
+       "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+       "validation_messages": [
+        "PARTS_LIST_ROW: item 12, 1 off, 'Cutting plate 773x455,5x10', version 00"
+       ],
+       "evidence": {
+        "raw_value": "Cutting plate 773x455,5x10",
+        "ink": [
+         3038.8798828125,
+         2006.581298828125,
+         3323.526611328125,
+         2016.8599853515625
+        ]
+       },
+       "holes": [],
+       "end_cuts": [],
+       "notches": [],
+       "corner_cuts": [],
+       "bends": [],
+       "contours": [
+        {
+         "contour_id": "012-6872-BLANK",
+         "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+         "area_mm2": 352101.5,
+         "points": [
+          [
+           0.0,
+           0.0
+          ],
+          [
+           773.0,
+           0.0
+          ],
+          [
+           773.0,
+           455.5
+          ],
+          [
+           0.0,
+           455.5
+          ],
+          [
+           0.0,
+           0.0
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "part_mark": "011-7223",
+       "parent_mark": null,
+       "mark_kind": "PART",
+       "assembly_mark": "012-6873",
+       "part_type": "PLATE",
+       "designation": "PLT10*202.5",
+       "grade": "S235JR",
+       "profile_width_mm": 202.5,
+       "profile_depth_mm": null,
+       "profile_family": "PLT",
+       "web_thickness_mm": null,
+       "flange_thickness_mm": null,
+       "fillet_radius_mm": null,
+       "length_mm": 773.0,
+       "thickness_mm": 10.0,
+       "width_mm": 202.5,
+       "quantity": 1,
+       "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+       "validation_messages": [
+        "PARTS_LIST_ROW: item 11, 1 off, 'Cutting plate 773x202,5x10', version 00"
+       ],
+       "evidence": {
+        "raw_value": "Cutting plate 773x202,5x10",
+        "ink": [
+         3038.8798828125,
+         2021.4613037109375,
+         3323.526611328125,
+         2031.739990234375
+        ]
+       },
+       "holes": [],
+       "end_cuts": [],
+       "notches": [],
+       "corner_cuts": [],
+       "bends": [],
+       "contours": [
+        {
+         "contour_id": "011-7223-BLANK",
+         "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+         "area_mm2": 156532.5,
+         "points": [
+          [
+           0.0,
+           0.0
+          ],
+          [
+           773.0,
+           0.0
+          ],
+          [
+           773.0,
+           202.5
+          ],
+          [
+           0.0,
+           202.5
+          ],
+          [
+           0.0,
+           0.0
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "part_mark": "011-7168",
+       "parent_mark": null,
+       "mark_kind": "PART",
+       "assembly_mark": "012-6873",
+       "part_type": "PLATE",
+       "designation": "PLT10*80",
+       "grade": "S235JR",
+       "profile_width_mm": 80.0,
+       "profile_depth_mm": null,
+       "profile_family": "PLT",
+       "web_thickness_mm": null,
+       "flange_thickness_mm": null,
+       "fillet_radius_mm": null,
+       "length_mm": 100.0,
+       "thickness_mm": 10.0,
+       "width_mm": 80.0,
+       "quantity": 1,
+       "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+       "validation_messages": [
+        "PARTS_LIST_ROW: item 10, 1 off, 'Cutting plate 100x80x10', version 00"
+       ],
+       "evidence": {
+        "raw_value": "Cutting plate 100x80x10",
+        "ink": [
+         3038.8798828125,
+         2036.2213134765625,
+         3352.39697265625,
+         2048.181884765625
+        ]
+       },
+       "holes": [],
+       "end_cuts": [],
+       "notches": [],
+       "corner_cuts": [],
+       "bends": [],
+       "contours": [
+        {
+         "contour_id": "011-7168-BLANK",
+         "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+         "area_mm2": 8000.0,
+         "points": [
+          [
+           0.0,
+           0.0
+          ],
+          [
+           100.0,
+           0.0
+          ],
+          [
+           100.0,
+           80.0
+          ],
+          [
+           0.0,
+           80.0
+          ],
+          [
+           0.0,
+           0.0
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "part_mark": "009-6899",
+       "parent_mark": null,
+       "mark_kind": "PART",
+       "assembly_mark": "012-6873",
+       "part_type": "PLATE",
+       "designation": "PLT10*87",
+       "grade": "S235JR",
+       "profile_width_mm": 87.0,
+       "profile_depth_mm": null,
+       "profile_family": "PLT",
+       "web_thickness_mm": null,
+       "flange_thickness_mm": null,
+       "fillet_radius_mm": null,
+       "length_mm": 263.0,
+       "thickness_mm": 10.0,
+       "width_mm": 87.0,
+       "quantity": 1,
+       "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+       "validation_messages": [
+        "PARTS_LIST_ROW: item 9, 1 off, 'Cutting plate 87x263x10', version 00"
+       ],
+       "evidence": {
+        "raw_value": "Cutting plate 87x263x10",
+        "ink": [
+         3043.31982421875,
+         2051.101318359375,
+         3323.526611328125,
+         2061.380126953125
+        ]
+       },
+       "holes": [],
+       "end_cuts": [],
+       "notches": [],
+       "corner_cuts": [],
+       "bends": [],
+       "contours": [
+        {
+         "contour_id": "009-6899-BLANK",
+         "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+         "area_mm2": 22881.0,
+         "points": [
+          [
+           0.0,
+           0.0
+          ],
+          [
+           263.0,
+           0.0
+          ],
+          [
+           263.0,
+           87.0
+          ],
+          [
+           0.0,
+           87.0
+          ],
+          [
+           0.0,
+           0.0
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "part_mark": "006-8890",
+       "parent_mark": null,
+       "mark_kind": "PART",
+       "assembly_mark": "012-6873",
+       "part_type": "PLATE",
+       "designation": "PLT10*90",
+       "grade": "S235JR",
+       "profile_width_mm": 90.0,
+       "profile_depth_mm": null,
+       "profile_family": "PLT",
+       "web_thickness_mm": null,
+       "flange_thickness_mm": null,
+       "fillet_radius_mm": null,
+       "length_mm": 270.0,
+       "thickness_mm": 10.0,
+       "width_mm": 90.0,
+       "quantity": 1,
+       "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+       "validation_messages": [
+        "PARTS_LIST_ROW: item 8, 1 off, 'Cutting plate 270x90x10', version 00"
+       ],
+       "evidence": {
+        "raw_value": "Cutting plate 270x90x10",
+        "ink": [
+         3043.31982421875,
+         2065.9814453125,
+         3323.526611328125,
+         2076.26025390625
+        ]
+       },
+       "holes": [],
+       "end_cuts": [],
+       "notches": [],
+       "corner_cuts": [],
+       "bends": [],
+       "contours": [
+        {
+         "contour_id": "006-8890-BLANK",
+         "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+         "area_mm2": 24300.0,
+         "points": [
+          [
+           0.0,
+           0.0
+          ],
+          [
+           270.0,
+           0.0
+          ],
+          [
+           270.0,
+           90.0
+          ],
+          [
+           0.0,
+           90.0
+          ],
+          [
+           0.0,
+           0.0
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "part_mark": "006-8886",
+       "parent_mark": null,
+       "mark_kind": "PART",
+       "assembly_mark": "012-6873",
+       "part_type": "PLATE",
+       "designation": "PLT10*55",
+       "grade": "S235JR",
+       "profile_width_mm": 55.0,
+       "profile_depth_mm": null,
+       "profile_family": "PLT",
+       "web_thickness_mm": null,
+       "flange_thickness_mm": null,
+       "fillet_radius_mm": null,
+       "length_mm": 60.0,
+       "thickness_mm": 10.0,
+       "width_mm": 55.0,
+       "quantity": 1,
+       "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+       "validation_messages": [
+        "PARTS_LIST_ROW: item 7, 1 off, 'Cutting plate 60x55x10', version 00"
+       ],
+       "evidence": {
+        "raw_value": "Cutting plate 60x55x10",
+        "ink": [
+         3043.31982421875,
+         2080.861328125,
+         3323.526611328125,
+         2091.14013671875
+        ]
+       },
+       "holes": [],
+       "end_cuts": [],
+       "notches": [],
+       "corner_cuts": [],
+       "bends": [],
+       "contours": [
+        {
+         "contour_id": "006-8886-BLANK",
+         "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+         "area_mm2": 3300.0,
+         "points": [
+          [
+           0.0,
+           0.0
+          ],
+          [
+           60.0,
+           0.0
+          ],
+          [
+           60.0,
+           55.0
+          ],
+          [
+           0.0,
+           55.0
+          ],
+          [
+           0.0,
+           0.0
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "part_mark": "006-5905",
+       "parent_mark": null,
+       "mark_kind": "PART",
+       "assembly_mark": "012-6873",
+       "part_type": "PLATE",
+       "designation": "PLT10*80",
+       "grade": "S235JR",
+       "profile_width_mm": 80.0,
+       "profile_depth_mm": null,
+       "profile_family": "PLT",
+       "web_thickness_mm": null,
+       "flange_thickness_mm": null,
+       "fillet_radius_mm": null,
+       "length_mm": 107.5,
+       "thickness_mm": 10.0,
+       "width_mm": 80.0,
+       "quantity": 1,
+       "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+       "validation_messages": [
+        "PARTS_LIST_ROW: item 6, 1 off, 'Cutting plate 80x107,5x10', version 01"
+       ],
+       "evidence": {
+        "raw_value": "Cutting plate 80x107,5x10",
+        "ink": [
+         3043.31982421875,
+         2095.7412109375,
+         3323.526611328125,
+         2106.02001953125
+        ]
+       },
+       "holes": [],
+       "end_cuts": [],
+       "notches": [],
+       "corner_cuts": [],
+       "bends": [],
+       "contours": [
+        {
+         "contour_id": "006-5905-BLANK",
+         "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+         "area_mm2": 8600.0,
+         "points": [
+          [
+           0.0,
+           0.0
+          ],
+          [
+           107.5,
+           0.0
+          ],
+          [
+           107.5,
+           80.0
+          ],
+          [
+           0.0,
+           80.0
+          ],
+          [
+           0.0,
+           0.0
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "part_mark": "006-5903",
+       "parent_mark": null,
+       "mark_kind": "PART",
+       "assembly_mark": "012-6873",
+       "part_type": "PLATE",
+       "designation": "PLT10*90",
+       "grade": "S235JR",
+       "profile_width_mm": 90.0,
+       "profile_depth_mm": null,
+       "profile_family": "PLT",
+       "web_thickness_mm": null,
+       "flange_thickness_mm": null,
+       "fillet_radius_mm": null,
+       "length_mm": 192.5,
+       "thickness_mm": 10.0,
+       "width_mm": 90.0,
+       "quantity": 1,
+       "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+       "validation_messages": [
+        "PARTS_LIST_ROW: item 5, 1 off, 'Cutting plate 90x192,5x10', version 01"
+       ],
+       "evidence": {
+        "raw_value": "Cutting plate 90x192,5x10",
+        "ink": [
+         3043.31982421875,
+         2110.501220703125,
+         3323.526611328125,
+         2120.780029296875
+        ]
+       },
+       "holes": [],
+       "end_cuts": [],
+       "notches": [],
+       "corner_cuts": [],
+       "bends": [],
+       "contours": [
+        {
+         "contour_id": "006-5903-BLANK",
+         "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+         "area_mm2": 17325.0,
+         "points": [
+          [
+           0.0,
+           0.0
+          ],
+          [
+           192.5,
+           0.0
+          ],
+          [
+           192.5,
+           90.0
+          ],
+          [
+           0.0,
+           90.0
+          ],
+          [
+           0.0,
+           0.0
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "part_mark": "006-3683",
+       "parent_mark": null,
+       "mark_kind": "PART",
+       "assembly_mark": "012-6873",
+       "part_type": "PLATE",
+       "designation": "PLT10*133",
+       "grade": "S235JR",
+       "profile_width_mm": 133.0,
+       "profile_depth_mm": null,
+       "profile_family": "PLT",
+       "web_thickness_mm": null,
+       "flange_thickness_mm": null,
+       "fillet_radius_mm": null,
+       "length_mm": 225.0,
+       "thickness_mm": 10.0,
+       "width_mm": 133.0,
+       "quantity": 1,
+       "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+       "validation_messages": [
+        "PARTS_LIST_ROW: item 4, 1 off, 'Cutting plate 225x133x10', version 00"
+       ],
+       "evidence": {
+        "raw_value": "Cutting plate 225x133x10",
+        "ink": [
+         3043.31982421875,
+         2125.38134765625,
+         3323.526611328125,
+         2135.66015625
+        ]
+       },
+       "holes": [],
+       "end_cuts": [],
+       "notches": [],
+       "corner_cuts": [],
+       "bends": [],
+       "contours": [
+        {
+         "contour_id": "006-3683-BLANK",
+         "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+         "area_mm2": 29925.0,
+         "points": [
+          [
+           0.0,
+           0.0
+          ],
+          [
+           225.0,
+           0.0
+          ],
+          [
+           225.0,
+           133.0
+          ],
+          [
+           0.0,
+           133.0
+          ],
+          [
+           0.0,
+           0.0
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "part_mark": "004-8103",
+       "parent_mark": null,
+       "mark_kind": "PART",
+       "assembly_mark": "012-6873",
+       "part_type": "PLATE",
+       "designation": "PLT10*100",
+       "grade": "S235JR",
+       "profile_width_mm": 100.0,
+       "profile_depth_mm": null,
+       "profile_family": "PLT",
+       "web_thickness_mm": null,
+       "flange_thickness_mm": null,
+       "fillet_radius_mm": null,
+       "length_mm": 100.0,
+       "thickness_mm": 10.0,
+       "width_mm": 100.0,
+       "quantity": 2,
+       "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+       "validation_messages": [
+        "PARTS_LIST_ROW: item 3, 2 off, 'Cutting plate 100x100x10', version 01"
+       ],
+       "evidence": {
+        "raw_value": "Cutting plate 100x100x10",
+        "ink": [
+         3043.31982421875,
+         2140.26123046875,
+         3323.526611328125,
+         2150.5400390625
+        ]
+       },
+       "holes": [],
+       "end_cuts": [],
+       "notches": [],
+       "corner_cuts": [],
+       "bends": [],
+       "contours": [
+        {
+         "contour_id": "004-8103-BLANK",
+         "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+         "area_mm2": 10000.0,
+         "points": [
+          [
+           0.0,
+           0.0
+          ],
+          [
+           100.0,
+           0.0
+          ],
+          [
+           100.0,
+           100.0
+          ],
+          [
+           0.0,
+           100.0
+          ],
+          [
+           0.0,
+           0.0
+          ]
+         ]
+        }
+       ]
+      },
+      {
+       "part_mark": "004-8100",
+       "parent_mark": null,
+       "mark_kind": "PART",
+       "assembly_mark": "012-6873",
+       "part_type": "PLATE",
+       "designation": "PLT10*244",
+       "grade": "S235JR",
+       "profile_width_mm": 244.0,
+       "profile_depth_mm": null,
+       "profile_family": "PLT",
+       "web_thickness_mm": null,
+       "flange_thickness_mm": null,
+       "fillet_radius_mm": null,
+       "length_mm": 397.0,
+       "thickness_mm": 10.0,
+       "width_mm": 244.0,
+       "quantity": 1,
+       "placement_status": "LAID_OUT_FOR_VIEWING_NOT_ERECTION",
+       "validation_messages": [
+        "PARTS_LIST_ROW: item 2, 1 off, 'Cutting plate 244x397x10', version 04"
+       ],
+       "evidence": {
+        "raw_value": "Cutting plate 244x397x10",
+        "ink": [
+         3043.31982421875,
+         2155.141357421875,
+         3323.526611328125,
+         2165.420166015625
+        ]
+       },
+       "holes": [],
+       "end_cuts": [],
+       "notches": [],
+       "corner_cuts": [],
+       "bends": [],
+       "contours": [
+        {
+         "contour_id": "004-8100-BLANK",
+         "status": "STATED_BLANK_NOT_FINISHED_OUTLINE",
+         "area_mm2": 96868.0,
+         "points": [
+          [
+           0.0,
+           0.0
+          ],
+          [
+           397.0,
+           0.0
+          ],
+          [
+           397.0,
+           244.0
+          ],
+          [
+           0.0,
+           244.0
+          ],
+          [
+           0.0,
+           0.0
+          ]
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
